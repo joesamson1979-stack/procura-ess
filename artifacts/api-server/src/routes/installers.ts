@@ -12,7 +12,6 @@ import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 
-// Admin-only (no public installer directory in V1)
 router.get("/installers", requireAuth, async (_req, res): Promise<void> => {
   const installers = await db
     .select()
@@ -27,10 +26,7 @@ router.post("/installers", requireAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [installer] = await db
-    .insert(installersTable)
-    .values(parsed.data)
-    .returning();
+  const [installer] = await db.insert(installersTable).values(parsed.data).returning();
   res.status(201).json(installer);
 });
 
@@ -64,9 +60,10 @@ router.patch("/installers/:id", requireAuth, async (req, res): Promise<void> => 
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  // updatedAt handled by Drizzle $onUpdate()
   const [updated] = await db
     .update(installersTable)
-    .set({ ...parsed.data, updatedAt: new Date() })
+    .set(parsed.data)
     .where(eq(installersTable.id, params.data.id))
     .returning();
   if (!updated) {

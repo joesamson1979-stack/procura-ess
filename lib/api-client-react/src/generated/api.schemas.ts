@@ -250,6 +250,105 @@ export interface InstallerUpdate {
   notes?: string;
 }
 
+export type QuoteStatus = typeof QuoteStatus[keyof typeof QuoteStatus];
+
+
+export const QuoteStatus = {
+  Draft: 'Draft',
+  Sent: 'Sent',
+  Accepted: 'Accepted',
+  Rejected: 'Rejected',
+  Cancelled: 'Cancelled',
+} as const;
+
+export interface Quote {
+  id: number;
+  rfqId: number;
+  quoteNumber: string;
+  status: QuoteStatus;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  terms?: string | null;
+  /** @nullable */
+  validUntil?: string | null;
+  /** @nullable */
+  shippingCost?: number | null;
+  /** @nullable */
+  vatPercent?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QuoteItem {
+  id: number;
+  quoteId: number;
+  productId: number;
+  /** @nullable */
+  productName?: string | null;
+  quantity: number;
+  /** @nullable */
+  unitCost?: number | null;
+  /** @nullable */
+  freightCost?: number | null;
+  /** @nullable */
+  unitPrice?: number | null;
+  /** @nullable */
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type QuoteWithItems = Quote & {
+  items?: QuoteItem[];
+};
+
+export interface QuoteInput {
+  rfqId: number;
+  notes?: string;
+  terms?: string;
+  validUntil?: string;
+  shippingCost?: number;
+  vatPercent?: number;
+}
+
+export type QuoteUpdateStatus = typeof QuoteUpdateStatus[keyof typeof QuoteUpdateStatus];
+
+
+export const QuoteUpdateStatus = {
+  Draft: 'Draft',
+  Sent: 'Sent',
+  Accepted: 'Accepted',
+  Rejected: 'Rejected',
+  Cancelled: 'Cancelled',
+} as const;
+
+export interface QuoteUpdate {
+  status?: QuoteUpdateStatus;
+  notes?: string;
+  terms?: string;
+  validUntil?: string;
+  shippingCost?: number;
+  vatPercent?: number;
+}
+
+export interface QuoteItemInput {
+  productId: number;
+  quantity: number;
+  unitCost?: number;
+  freightCost?: number;
+  unitPrice?: number;
+  notes?: string;
+}
+
+export interface QuoteItemUpdate {
+  quantity?: number;
+  unitCost?: number;
+  freightCost?: number;
+  unitPrice?: number;
+  notes?: string;
+}
+
 export type ListRfqsParams = {
 status?: string;
 limit?: number;
@@ -263,5 +362,12 @@ limit?: number;
 export type ListProductsParams = {
 manufacturerId?: number;
 category?: string;
+};
+
+export type ListQuotesParams = {
+rfqId?: number;
+status?: string;
+limit?: number;
+offset?: number;
 };
 

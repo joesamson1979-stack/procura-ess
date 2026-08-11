@@ -1,0 +1,5 @@
+- [Zod/Orval codegen patch](zod-orval-patch.md) — after every codegen run, two sed patches are required before the build passes
+- [API server zod import rule](api-server-zod.md) — never import zod directly in api-server routes; use @workspace/api-zod schemas instead
+- [Private procurement data boundary](private-data-boundary.md) — supplier pricing and quote item costs have a strict access boundary; utility in api-server/src/lib/private-fields.ts
+- [RFQ and quote number sequences](rfq-quote-sequences.md) — both use Postgres sequences for concurrency-safe unique numbering; sequences are created idempotently at server startup
+- [CORS production strategy](cors-strategy.md) — CORS_ORIGINS env var controls production allowed origins; always allows *.replit.dev and *.replit.app; dev reflects all

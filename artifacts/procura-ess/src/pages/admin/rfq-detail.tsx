@@ -1,17 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation, useParams, Link } from "wouter";
 import { AdminLayout } from "@/components/admin-layout";
-import { useGetRfq, useUpdateRfq, getGetRfqQueryKey } from "@workspace/api-client-react";
+import { useGetRfq, useUpdateRfq, getGetRfqQueryKey, useListQuotes, useCreateQuote, getListQuotesQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
-import { ArrowLeft, Building2, User, MapPin, Zap, Calendar, Battery, Phone, Mail, Loader2, Save, Users, Factory } from "lucide-react";
+import { ArrowLeft, Building2, User, MapPin, Zap, Calendar, Battery, Phone, Mail, Loader2, Save, Users, Factory, FileText, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { StatusBadge } from "./dashboard";
-import { RfqUpdateStatus } from "@workspace/api-client-react/src/generated/api.schemas";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { RfqUpdateStatus } from "@workspace/api-client-react";
 
 const STATUSES: RfqUpdateStatus[] = ['New', 'InReview', 'Quoted', 'Won', 'Lost', 'Cancelled'];
 
@@ -24,6 +25,9 @@ export default function RfqDetailPage() {
   
   const { data: rfq, isLoading } = useGetRfq(id, { query: { enabled: !!id, queryKey: getGetRfqQueryKey(id) } });
   const updateRfq = useUpdateRfq();
+  
+  const { data: quotes, isLoading: quotesLoading } = useListQuotes({ rfqId: id }, { query: { enabled: !!id, queryKey: getListQuotesQueryKey({ rfqId: id }) } });
+  const createQuote = useCreateQuote();
 
   const [notes, setNotes] = useState("");
   const initializedForId = useRef<number | null>(null);
@@ -95,6 +99,21 @@ export default function RfqDetailPage() {
             title: "Update failed",
             description: "Could not save notes",
           });
+        }
+      }
+    );
+  };
+
+  const handleCreateQuote = () => {
+    createQuote.mutate(
+      { data: { rfqId: id } },
+      {
+        onSuccess: (newQuote) => {
+          toast({ title: "Quote created", description: "Navigating to quote builder..." });
+          setLocation(`/admin/quotes/${newQuote.id}`);
+        },
+        onError: () => {
+          toast({ variant: "destructive", title: "Error", description: "Failed to create quote" });
         }
       }
     );
@@ -229,6 +248,86 @@ export default function RfqDetailPage() {
             </Card>
           </div>
         </div>
+
+        {/* Quotes Section */}
+        <Card className="border-border shadow-sm">
+          <CardHeader className="bg-muted/10 border-b border-border flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle>Quotes</CardTitle>
+              <CardDescription>Manage commercial proposals for this RFQ</CardDescription>
+            </div>
+            {quotes && quotes.some(q => q.status === 'Sent' || q.status === 'Accepted') ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div>
+                    <Button disabled className="gap-2">
+                      <Plus className="w-4 h-4" />
+                      Create Quote
+                    </Button>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>Cannot create new quotes (existing quote is Sent or Accepted)</TooltipContent>
+              </Tooltip>
+            ) : rfq.status === 'Won' || rfq.status === 'Lost' || rfq.status === 'Cancelled' ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div>
+                    <Button disabled className="gap-2">
+                      <Plus className="w-4 h-4" />
+                      Create Quote
+                    </Button>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>Cannot create quotes for finalised RFQs</TooltipContent>
+              </Tooltip>
+            ) : (
+              <Button onClick={handleCreateQuote} disabled={createQuote.isPending} className="gap-2">
+                {createQuote.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                Create Quote
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="p-0">
+            {quotesLoading ? (
+              <div className="py-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
+            ) : quotes && quotes.length > 0 ? (
+              <div className="divide-y divide-border">
+                {quotes.map((quote) => (
+                  <Link key={quote.id} href={`/admin/quotes/${quote.id}`}>
+                    <div className="flex items-center justify-between p-4 hover:bg-muted/50 cursor-pointer transition-colors">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                          <FileText className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="font-semibold text-foreground">{quote.quoteNumber}</div>
+                          <div className="text-sm text-muted-foreground">
+                            {quote.validUntil ? `Valid until ${format(new Date(quote.validUntil), "MMM d, yyyy")}` : 'No expiry set'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <StatusBadge status={quote.status} />
+                        <ArrowLeft className="w-4 h-4 text-muted-foreground rotate-180" />
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="py-12 text-center">
+                <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-3">
+                  <FileText className="w-6 h-6 text-muted-foreground" />
+                </div>
+                <h3 className="text-lg font-medium text-foreground">No quotes yet</h3>
+                <p className="text-muted-foreground text-sm mt-1 max-w-sm mx-auto mb-4">
+                  Create the first commercial proposal for this RFQ.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
       </div>
     </AdminLayout>
   );

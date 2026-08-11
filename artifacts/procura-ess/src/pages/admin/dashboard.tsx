@@ -84,7 +84,7 @@ export default function AdminDashboard() {
                         {rfq.rfqNumber}
                       </Link>
                       <span className="text-sm text-muted-foreground">
-                        {rfq.company} • {rfq.municipality} • {rfq.capacityKwh ? `${rfq.capacityKwh}kWh` : 'TBD capacity'}
+                        {rfq.company} • {rfq.municipality} • {rfq.requestedCapacityKwh ? `${rfq.requestedCapacityKwh}kWh` : 'TBD capacity'}
                       </span>
                     </div>
                     <div className="flex items-center gap-4">
@@ -134,8 +134,12 @@ export function StatusBadge({ status }: { status: string }) {
     'InReview': "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800",
     'Quoted': "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300 border-purple-200 dark:border-purple-800",
     'Won': "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+    'Accepted': "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
     'Lost': "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700",
+    'Rejected': "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300 border-red-200 dark:border-red-800",
     'Cancelled': "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300 border-red-200 dark:border-red-800",
+    'Draft': "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700",
+    'Sent': "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300 border-blue-200 dark:border-blue-800",
   };
   
   const className = styles[status] || "bg-muted text-muted-foreground border-border";

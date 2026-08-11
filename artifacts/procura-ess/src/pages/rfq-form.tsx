@@ -21,7 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { useCreateRfq } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Loader2 } from "lucide-react";
-import { RfqInputCustomerType } from "@workspace/api-client-react/src/generated/api.schemas";
+import type { RfqInputCustomerType } from "@workspace/api-client-react";
 
 const formSchema = z.object({
   company: z.string().min(1, "Company name is required"),

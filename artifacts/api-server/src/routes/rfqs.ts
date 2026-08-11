@@ -9,9 +9,19 @@ import {
   UpdateRfqBody,
 } from "@workspace/api-zod";
 import { requireAuth } from "../lib/auth";
-import { generateRfqNumber } from "../lib/rfqNumber";
 
 const router: IRouter = Router();
+
+// Ensure the RFQ sequence exists — idempotent, runs once per server start.
+// Using a sequence guarantees each concurrent INSERT gets a unique number atomically.
+async function ensureRfqSequence(): Promise<void> {
+  await db.execute(
+    sql`CREATE SEQUENCE IF NOT EXISTS rfq_number_seq START 1 INCREMENT 1`
+  );
+}
+ensureRfqSequence().catch((err) =>
+  console.error("[rfq-sequence] failed to create sequence:", err)
+);
 
 // POST /rfqs — public, anyone can submit
 router.post("/rfqs", async (req, res): Promise<void> => {
@@ -21,14 +31,13 @@ router.post("/rfqs", async (req, res): Promise<void> => {
     return;
   }
 
-  // Generate unique RFQ number
+  // Atomically claim the next sequence value — concurrent requests get different values
+  const [{ seqVal }] = await db.execute<{ seqVal: string }>(
+    sql`SELECT nextval('rfq_number_seq') AS "seqVal"`
+  );
+  const seq = String(seqVal).padStart(4, "0");
   const year = new Date().getFullYear();
-  const countResult = await db
-    .select({ count: sql<number>`count(*)` })
-    .from(rfqsTable)
-    .where(sql`extract(year from created_at) = ${year}`);
-  const sequence = Number(countResult[0]?.count ?? 0) + 1;
-  const rfqNumber = generateRfqNumber(year, sequence);
+  const rfqNumber = `RFQ-${year}-${seq}`;
 
   const [rfq] = await db
     .insert(rfqsTable)
@@ -53,7 +62,6 @@ router.get("/rfqs", requireAuth, async (req, res): Promise<void> => {
   const { status, limit = 50, offset = 0 } = parsed.data;
 
   let query = db.select().from(rfqsTable).orderBy(desc(rfqsTable.createdAt)).$dynamic();
-
   if (status) {
     query = query.where(eq(rfqsTable.status, status));
   }
@@ -99,10 +107,16 @@ router.patch("/rfqs/:id", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
-  const updateData: Record<string, unknown> = { updatedAt: new Date() };
+  const updateData: Record<string, unknown> = {};
   if (parsed.data.status !== undefined) updateData.status = parsed.data.status;
   if (parsed.data.adminNotes !== undefined) updateData.adminNotes = parsed.data.adminNotes;
 
+  if (Object.keys(updateData).length === 0) {
+    res.status(400).json({ error: "No valid fields to update" });
+    return;
+  }
+
+  // updatedAt is handled by Drizzle's $onUpdate() — do NOT set it manually
   const [updated] = await db
     .update(rfqsTable)
     .set(updateData)

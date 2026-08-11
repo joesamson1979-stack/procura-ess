@@ -664,3 +664,232 @@ export const DeleteInstallerParams = zod.object({
 export const DeleteInstallerResponse = zod.void()
 
 
+/**
+ * @summary List quotes (admin) — optionally filter by rfqId
+ */
+export const listQuotesQueryLimitDefault = 50;
+export const listQuotesQueryOffsetDefault = 0;
+
+export const ListQuotesQueryParams = zod.object({
+  "rfqId": zod.coerce.number().int().optional(),
+  "status": zod.coerce.string().optional(),
+  "limit": zod.coerce.number().int().default(listQuotesQueryLimitDefault),
+  "offset": zod.coerce.number().int().default(listQuotesQueryOffsetDefault)
+})
+
+export const ListQuotesResponseItem = zod.object({
+  "id": zod.number().int(),
+  "rfqId": zod.number().int(),
+  "quoteNumber": zod.string(),
+  "status": zod.enum(['Draft', 'Sent', 'Accepted', 'Rejected', 'Cancelled']),
+  "notes": zod.string().nullish(),
+  "terms": zod.string().nullish(),
+  "validUntil": zod.string().nullish(),
+  "shippingCost": zod.number().nullish(),
+  "vatPercent": zod.number().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListQuotesResponse = zod.array(ListQuotesResponseItem)
+
+
+/**
+ * @summary Create a quote for an RFQ (admin)
+ */
+export const CreateQuoteBody = zod.object({
+  "rfqId": zod.number().int(),
+  "notes": zod.string().optional(),
+  "terms": zod.string().optional(),
+  "validUntil": zod.string().optional(),
+  "shippingCost": zod.number().optional(),
+  "vatPercent": zod.number().optional()
+})
+
+export const CreateQuoteResponse = zod.object({
+  "id": zod.number().int(),
+  "rfqId": zod.number().int(),
+  "quoteNumber": zod.string(),
+  "status": zod.enum(['Draft', 'Sent', 'Accepted', 'Rejected', 'Cancelled']),
+  "notes": zod.string().nullish(),
+  "terms": zod.string().nullish(),
+  "validUntil": zod.string().nullish(),
+  "shippingCost": zod.number().nullish(),
+  "vatPercent": zod.number().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get a quote with all line items (admin)
+ */
+export const GetQuoteParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const GetQuoteResponse = zod.object({
+  "id": zod.number().int(),
+  "rfqId": zod.number().int(),
+  "quoteNumber": zod.string(),
+  "status": zod.enum(['Draft', 'Sent', 'Accepted', 'Rejected', 'Cancelled']),
+  "notes": zod.string().nullish(),
+  "terms": zod.string().nullish(),
+  "validUntil": zod.string().nullish(),
+  "shippingCost": zod.number().nullish(),
+  "vatPercent": zod.number().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "quoteId": zod.number().int(),
+  "productId": zod.number().int(),
+  "productName": zod.string().nullish(),
+  "quantity": zod.number().int(),
+  "unitCost": zod.number().nullish(),
+  "freightCost": zod.number().nullish(),
+  "unitPrice": zod.number().nullish(),
+  "notes": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).optional()
+}))
+
+
+/**
+ * @summary Update quote header fields (admin)
+ */
+export const UpdateQuoteParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const UpdateQuoteBody = zod.object({
+  "status": zod.enum(['Draft', 'Sent', 'Accepted', 'Rejected', 'Cancelled']).optional(),
+  "notes": zod.string().optional(),
+  "terms": zod.string().optional(),
+  "validUntil": zod.string().optional(),
+  "shippingCost": zod.number().optional(),
+  "vatPercent": zod.number().optional()
+})
+
+export const UpdateQuoteResponse = zod.object({
+  "id": zod.number().int(),
+  "rfqId": zod.number().int(),
+  "quoteNumber": zod.string(),
+  "status": zod.enum(['Draft', 'Sent', 'Accepted', 'Rejected', 'Cancelled']),
+  "notes": zod.string().nullish(),
+  "terms": zod.string().nullish(),
+  "validUntil": zod.string().nullish(),
+  "shippingCost": zod.number().nullish(),
+  "vatPercent": zod.number().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a quote (admin)
+ */
+export const DeleteQuoteParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const DeleteQuoteResponse = zod.void()
+
+
+/**
+ * @summary List items for a quote (admin)
+ */
+export const ListQuoteItemsParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ListQuoteItemsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "quoteId": zod.number().int(),
+  "productId": zod.number().int(),
+  "productName": zod.string().nullish(),
+  "quantity": zod.number().int(),
+  "unitCost": zod.number().nullish(),
+  "freightCost": zod.number().nullish(),
+  "unitPrice": zod.number().nullish(),
+  "notes": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListQuoteItemsResponse = zod.array(ListQuoteItemsResponseItem)
+
+
+/**
+ * @summary Add a line item to a quote (admin)
+ */
+export const CreateQuoteItemParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const CreateQuoteItemBody = zod.object({
+  "productId": zod.number().int(),
+  "quantity": zod.number().int(),
+  "unitCost": zod.number().optional(),
+  "freightCost": zod.number().optional(),
+  "unitPrice": zod.number().optional(),
+  "notes": zod.string().optional()
+})
+
+export const CreateQuoteItemResponse = zod.object({
+  "id": zod.number().int(),
+  "quoteId": zod.number().int(),
+  "productId": zod.number().int(),
+  "productName": zod.string().nullish(),
+  "quantity": zod.number().int(),
+  "unitCost": zod.number().nullish(),
+  "freightCost": zod.number().nullish(),
+  "unitPrice": zod.number().nullish(),
+  "notes": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update a quote line item (admin)
+ */
+export const UpdateQuoteItemParams = zod.object({
+  "id": zod.coerce.number().int(),
+  "itemId": zod.coerce.number().int()
+})
+
+export const UpdateQuoteItemBody = zod.object({
+  "quantity": zod.number().int().optional(),
+  "unitCost": zod.number().optional(),
+  "freightCost": zod.number().optional(),
+  "unitPrice": zod.number().optional(),
+  "notes": zod.string().optional()
+})
+
+export const UpdateQuoteItemResponse = zod.object({
+  "id": zod.number().int(),
+  "quoteId": zod.number().int(),
+  "productId": zod.number().int(),
+  "productName": zod.string().nullish(),
+  "quantity": zod.number().int(),
+  "unitCost": zod.number().nullish(),
+  "freightCost": zod.number().nullish(),
+  "unitPrice": zod.number().nullish(),
+  "notes": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a quote line item (admin)
+ */
+export const DeleteQuoteItemParams = zod.object({
+  "id": zod.coerce.number().int(),
+  "itemId": zod.coerce.number().int()
+})
+
+export const DeleteQuoteItemResponse = zod.void()
+
+

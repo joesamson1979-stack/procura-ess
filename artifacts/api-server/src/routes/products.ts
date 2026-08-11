@@ -13,6 +13,20 @@ import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 
+// Public product columns — never joins supplier_products, never includes pricing
+const publicProductColumns = {
+  id: productsTable.id,
+  name: productsTable.name,
+  category: productsTable.category,
+  manufacturerId: productsTable.manufacturerId,
+  manufacturerName: manufacturersTable.name,
+  description: productsTable.description,
+  capacityKwh: productsTable.capacityKwh,
+  powerKw: productsTable.powerKw,
+  createdAt: productsTable.createdAt,
+  updatedAt: productsTable.updatedAt,
+};
+
 // GET /products — public
 router.get("/products", async (req, res): Promise<void> => {
   const parsed = ListProductsQueryParams.safeParse(req.query);
@@ -23,33 +37,19 @@ router.get("/products", async (req, res): Promise<void> => {
 
   const { manufacturerId, category } = parsed.data;
 
-  // Join with manufacturers to get manufacturer name
-  const rows = await db
-    .select({
-      id: productsTable.id,
-      name: productsTable.name,
-      category: productsTable.category,
-      manufacturerId: productsTable.manufacturerId,
-      manufacturerName: manufacturersTable.name,
-      description: productsTable.description,
-      capacityKwh: productsTable.capacityKwh,
-      powerKw: productsTable.powerKw,
-      createdAt: productsTable.createdAt,
-      updatedAt: productsTable.updatedAt,
-    })
+  let query = db
+    .select(publicProductColumns)
     .from(productsTable)
     .leftJoin(manufacturersTable, eq(productsTable.manufacturerId, manufacturersTable.id))
-    .where(
-      manufacturerId
-        ? eq(productsTable.manufacturerId, manufacturerId)
-        : undefined
-    )
-    .orderBy(productsTable.name);
+    .orderBy(productsTable.name)
+    .$dynamic();
 
-  const filtered = category
-    ? rows.filter((r) => r.category === category)
-    : rows;
+  if (manufacturerId) {
+    query = query.where(eq(productsTable.manufacturerId, manufacturerId));
+  }
 
+  const rows = await query;
+  const filtered = category ? rows.filter((r) => r.category === category) : rows;
   res.json(filtered);
 });
 
@@ -60,10 +60,7 @@ router.post("/products", requireAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [product] = await db
-    .insert(productsTable)
-    .values(parsed.data)
-    .returning();
+  const [product] = await db.insert(productsTable).values(parsed.data).returning();
   res.status(201).json({ ...product, manufacturerName: null });
 });
 
@@ -76,22 +73,10 @@ router.get("/products/:id", async (req, res): Promise<void> => {
     return;
   }
   const [row] = await db
-    .select({
-      id: productsTable.id,
-      name: productsTable.name,
-      category: productsTable.category,
-      manufacturerId: productsTable.manufacturerId,
-      manufacturerName: manufacturersTable.name,
-      description: productsTable.description,
-      capacityKwh: productsTable.capacityKwh,
-      powerKw: productsTable.powerKw,
-      createdAt: productsTable.createdAt,
-      updatedAt: productsTable.updatedAt,
-    })
+    .select(publicProductColumns)
     .from(productsTable)
     .leftJoin(manufacturersTable, eq(productsTable.manufacturerId, manufacturersTable.id))
     .where(eq(productsTable.id, params.data.id));
-
   if (!row) {
     res.status(404).json({ error: "Product not found" });
     return;
@@ -112,9 +97,10 @@ router.patch("/products/:id", requireAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  // updatedAt handled by Drizzle $onUpdate()
   const [updated] = await db
     .update(productsTable)
-    .set({ ...parsed.data, updatedAt: new Date() })
+    .set(parsed.data)
     .where(eq(productsTable.id, params.data.id))
     .returning();
   if (!updated) {

@@ -67,9 +67,10 @@ router.patch("/manufacturers/:id", requireAuth, async (req, res): Promise<void> 
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  // updatedAt handled by Drizzle $onUpdate()
   const [updated] = await db
     .update(manufacturersTable)
-    .set({ ...parsed.data, updatedAt: new Date() })
+    .set(parsed.data)
     .where(eq(manufacturersTable.id, params.data.id))
     .returning();
   if (!updated) {

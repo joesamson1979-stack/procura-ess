@@ -22,6 +22,8 @@ tags:
     description: Installer operations
   - name: admin
     description: Admin dashboard operations
+  - name: quotes
+    description: Quote operations (admin only — all responses include internal cost fields, never expose publicly)
 
 paths:
   /healthz:
@@ -635,6 +637,265 @@ paths:
         "404":
           description: Not found
 
+  # ─── Quotes (admin only) ──────────────────────────────────────────────────
+  /quotes:
+    get:
+      operationId: listQuotes
+      tags: [quotes]
+      summary: List quotes (admin) — optionally filter by rfqId
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: rfqId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of quotes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Quote"
+        "401":
+          description: Unauthorized
+    post:
+      operationId: createQuote
+      tags: [quotes]
+      summary: Create a quote for an RFQ (admin)
+      security:
+        - clerkAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteInput"
+      responses:
+        "201":
+          description: Created quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        "400":
+          description: Validation error
+        "401":
+          description: Unauthorized
+
+  /quotes/{id}:
+    get:
+      operationId: getQuote
+      tags: [quotes]
+      summary: Get a quote with all line items (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Quote detail with items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteWithItems"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    patch:
+      operationId: updateQuote
+      tags: [quotes]
+      summary: Update quote header fields (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteUpdate"
+      responses:
+        "200":
+          description: Updated quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        "400":
+          description: Validation error
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteQuote
+      tags: [quotes]
+      summary: Delete a quote (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+
+  /quotes/{id}/items:
+    get:
+      operationId: listQuoteItems
+      tags: [quotes]
+      summary: List items for a quote (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of quote items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QuoteItem"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    post:
+      operationId: createQuoteItem
+      tags: [quotes]
+      summary: Add a line item to a quote (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteItemInput"
+      responses:
+        "201":
+          description: Created item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteItem"
+        "400":
+          description: Validation error
+        "401":
+          description: Unauthorized
+
+  /quotes/{id}/items/{itemId}:
+    patch:
+      operationId: updateQuoteItem
+      tags: [quotes]
+      summary: Update a quote line item (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteItemUpdate"
+      responses:
+        "200":
+          description: Updated item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteItem"
+        "400":
+          description: Validation error
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteQuoteItem
+      tags: [quotes]
+      summary: Delete a quote line item (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+
 components:
   securitySchemes:
     clerkAuth:
@@ -1084,5 +1345,159 @@ components:
           type: string
         website:
           type: string
+        notes:
+          type: string
+
+    # ─── Quote schemas (admin only — includes internal cost fields) ───────────
+    # SECURITY: QuoteItem.unitCost and QuoteItem.freightCost are private procurement
+    # fields. These schemas must ONLY appear in admin-authenticated endpoints.
+    Quote:
+      type: object
+      required:
+        - id
+        - rfqId
+        - quoteNumber
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        rfqId:
+          type: integer
+        quoteNumber:
+          type: string
+        status:
+          type: string
+          enum: [Draft, Sent, Accepted, Rejected, Cancelled]
+        notes:
+          type: ["string", "null"]
+        terms:
+          type: ["string", "null"]
+        validUntil:
+          type: ["string", "null"]
+        shippingCost:
+          type: ["number", "null"]
+        vatPercent:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    QuoteWithItems:
+      allOf:
+        - $ref: "#/components/schemas/Quote"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/QuoteItem"
+
+    QuoteInput:
+      type: object
+      required:
+        - rfqId
+      properties:
+        rfqId:
+          type: integer
+        notes:
+          type: string
+        terms:
+          type: string
+        validUntil:
+          type: string
+        shippingCost:
+          type: number
+        vatPercent:
+          type: number
+
+    QuoteUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [Draft, Sent, Accepted, Rejected, Cancelled]
+        notes:
+          type: string
+        terms:
+          type: string
+        validUntil:
+          type: string
+        shippingCost:
+          type: number
+        vatPercent:
+          type: number
+
+    QuoteItem:
+      type: object
+      required:
+        - id
+        - quoteId
+        - productId
+        - quantity
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        quoteId:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: ["string", "null"]
+        quantity:
+          type: integer
+        # INTERNAL — never expose via public endpoint
+        unitCost:
+          type: ["number", "null"]
+        freightCost:
+          type: ["number", "null"]
+        # Customer-facing
+        unitPrice:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    QuoteItemInput:
+      type: object
+      required:
+        - productId
+        - quantity
+      properties:
+        productId:
+          type: integer
+        quantity:
+          type: integer
+        unitCost:
+          type: number
+        freightCost:
+          type: number
+        unitPrice:
+          type: number
+        notes:
+          type: string
+
+    QuoteItemUpdate:
+      type: object
+      properties:
+        quantity:
+          type: integer
+        unitCost:
+          type: number
+        freightCost:
+          type: number
+        unitPrice:
+          type: number
         notes:
           type: string

@@ -18,6 +18,8 @@ import ManufacturersPage from './pages/admin/manufacturers';
 import ProductsPage from './pages/admin/products';
 import InstallersPage from './pages/admin/installers';
 import SuppliersPage from './pages/admin/suppliers';
+import QuoteListPage from './pages/admin/quote-list';
+import QuoteDetailPage from './pages/admin/quote-detail';
 import NotFound from './pages/not-found';
 
 const queryClient = new QueryClient();
@@ -162,6 +164,12 @@ function AppRouter() {
             </Route>
             <Route path="/admin/suppliers">
               <AdminGuard><SuppliersPage /></AdminGuard>
+            </Route>
+            <Route path="/admin/quotes">
+              <AdminGuard><QuoteListPage /></AdminGuard>
+            </Route>
+            <Route path="/admin/quotes/:id">
+              <AdminGuard><QuoteDetailPage /></AdminGuard>
             </Route>
 
             <Route component={NotFound} />

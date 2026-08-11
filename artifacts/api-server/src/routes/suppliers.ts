@@ -12,7 +12,7 @@ import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 
-// All supplier routes are admin-only (pricing is private)
+// All supplier routes are admin-only — contact info and pricing links are private
 router.get("/suppliers", requireAuth, async (_req, res): Promise<void> => {
   const suppliers = await db
     .select()
@@ -27,10 +27,7 @@ router.post("/suppliers", requireAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [supplier] = await db
-    .insert(suppliersTable)
-    .values(parsed.data)
-    .returning();
+  const [supplier] = await db.insert(suppliersTable).values(parsed.data).returning();
   res.status(201).json(supplier);
 });
 
@@ -64,9 +61,10 @@ router.patch("/suppliers/:id", requireAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  // updatedAt handled by Drizzle $onUpdate()
   const [updated] = await db
     .update(suppliersTable)
-    .set({ ...parsed.data, updatedAt: new Date() })
+    .set(parsed.data)
     .where(eq(suppliersTable.id, params.data.id))
     .returning();
   if (!updated) {

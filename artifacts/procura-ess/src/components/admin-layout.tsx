@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/rfqs", label: "RFQs", icon: FileText },
+  { href: "/admin/quotes", label: "Quotes", icon: FileText },
   { href: "/admin/manufacturers", label: "Manufacturers", icon: Factory },
   { href: "/admin/products", label: "Products", icon: Box },
   { href: "/admin/installers", label: "Installers", icon: PenTool },

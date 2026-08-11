@@ -9,8 +9,13 @@ export const quoteItemsTable = pgTable("quote_items", {
   quoteId: integer("quote_id").notNull().references(() => quotesTable.id),
   productId: integer("product_id").notNull().references(() => productsTable.id),
   quantity: integer("quantity").notNull().default(1),
-  // Pricing stored internally — never exposed in public API
-  unitCost: real("unit_cost"),
+  // === INTERNAL — NEVER EXPOSE VIA PUBLIC API ===
+  // These fields represent Procura's acquisition cost and are commercially sensitive.
+  // They MUST only be returned from admin-authenticated endpoints.
+  unitCost: real("unit_cost"),     // Net cost to Procura from supplier
+  freightCost: real("freight_cost"), // Per-item freight/logistics cost to Procura
+  // ==============================================
+  // Customer-facing: what the customer pays
   unitPrice: real("unit_price"),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
