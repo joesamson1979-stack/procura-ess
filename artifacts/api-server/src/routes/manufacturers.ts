@@ -8,7 +8,7 @@ import {
   UpdateManufacturerBody,
   DeleteManufacturerParams,
 } from "@workspace/api-zod";
-import { requireAuth } from "../lib/auth";
+import { requireAdminAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 
@@ -22,7 +22,7 @@ router.get("/manufacturers", async (_req, res): Promise<void> => {
 });
 
 // POST /manufacturers — admin only
-router.post("/manufacturers", requireAuth, async (req, res): Promise<void> => {
+router.post("/manufacturers", requireAdminAuth, async (req, res): Promise<void> => {
   const parsed = CreateManufacturerBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -55,7 +55,7 @@ router.get("/manufacturers/:id", async (req, res): Promise<void> => {
 });
 
 // PATCH /manufacturers/:id — admin only
-router.patch("/manufacturers/:id", requireAuth, async (req, res): Promise<void> => {
+router.patch("/manufacturers/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = UpdateManufacturerParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
@@ -81,7 +81,7 @@ router.patch("/manufacturers/:id", requireAuth, async (req, res): Promise<void> 
 });
 
 // DELETE /manufacturers/:id — admin only
-router.delete("/manufacturers/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/manufacturers/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = DeleteManufacturerParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
-import { ArrowLeft, Building2, User, MapPin, Zap, Calendar, Battery, Phone, Mail, Loader2, Save, Users, Factory, FileText, Plus } from "lucide-react";
+import { ArrowLeft, Building2, User, MapPin, Zap, Calendar, Battery, Phone, Mail, Loader2, Save, Users, Factory, FileText, Plus, FolderKanban } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { StatusBadge } from "./dashboard";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -30,6 +30,9 @@ export default function RfqDetailPage() {
   const createQuote = useCreateQuote();
 
   const [notes, setNotes] = useState("");
+  const [qualifying, setQualifying] = useState(false);
+  const [qualifyError, setQualifyError] = useState<string | null>(null);
+  const [qualifiedProject, setQualifiedProject] = useState<{ id: number; projectNumber: string } | null>(null);
   const initializedForId = useRef<number | null>(null);
 
   useEffect(() => {
@@ -102,6 +105,33 @@ export default function RfqDetailPage() {
         }
       }
     );
+  };
+
+  const handleQualify = async () => {
+    setQualifying(true);
+    setQualifyError(null);
+    try {
+      const res = await fetch(`/api/rfqs/${id}/qualify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+      if (res.status === 409) {
+        const data = await res.json();
+        setQualifiedProject({ id: data.projectId, projectNumber: data.projectNumber });
+        toast({ title: "Project already exists", description: `Project ${data.projectNumber} was created earlier.` });
+        return;
+      }
+      if (!res.ok) throw new Error(await res.text());
+      const project = await res.json();
+      setQualifiedProject({ id: project.id, projectNumber: project.projectNumber });
+      queryClient.setQueryData(getGetRfqQueryKey(id), (old: any) => old ? { ...old, status: "InReview" } : old);
+      toast({ title: "Project created", description: `${project.projectNumber} is ready for the tender pipeline.` });
+    } catch (e: any) {
+      setQualifyError(e.message || "Failed to qualify RFQ");
+    } finally {
+      setQualifying(false);
+    }
   };
 
   const handleCreateQuote = () => {
@@ -248,6 +278,48 @@ export default function RfqDetailPage() {
             </Card>
           </div>
         </div>
+
+        {/* Qualify to Project */}
+        <Card className="border-border shadow-sm">
+          <CardHeader className="bg-muted/10 border-b border-border flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle>Tender Pipeline</CardTitle>
+              <CardDescription>Qualify this RFQ into the sealed-tender project pipeline</CardDescription>
+            </div>
+            {qualifiedProject ? (
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-emerald-700 font-medium">Project created</span>
+                <Button size="sm" variant="outline" asChild>
+                  <a href={`/admin/projects/${qualifiedProject.id}`}>
+                    <FolderKanban className="w-4 h-4 mr-2" />
+                    Open {qualifiedProject.projectNumber}
+                  </a>
+                </Button>
+              </div>
+            ) : (
+              <Button
+                size="sm"
+                onClick={handleQualify}
+                disabled={qualifying || rfq.status === 'Won' || rfq.status === 'Lost' || rfq.status === 'Cancelled'}
+                className="gap-2"
+              >
+                {qualifying ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderKanban className="w-4 h-4" />}
+                Qualify to Project
+              </Button>
+            )}
+          </CardHeader>
+          {qualifyError && (
+            <div className="px-6 py-3 bg-destructive/10 border-b border-destructive/20 text-sm text-destructive">{qualifyError}</div>
+          )}
+          <CardContent className="p-6">
+            <p className="text-sm text-muted-foreground">
+              Qualifying creates a project pre-populated with all RFQ details. You can then invite approved installers to submit sealed tenders.
+              {rfq.status === 'Won' || rfq.status === 'Lost' || rfq.status === 'Cancelled'
+                ? " This RFQ is finalised and cannot be qualified."
+                : ""}
+            </p>
+          </CardContent>
+        </Card>
 
         {/* Quotes Section */}
         <Card className="border-border shadow-sm">

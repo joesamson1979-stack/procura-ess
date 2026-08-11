@@ -8,11 +8,11 @@ import {
   UpdateInstallerBody,
   DeleteInstallerParams,
 } from "@workspace/api-zod";
-import { requireAuth } from "../lib/auth";
+import { requireAdminAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 
-router.get("/installers", requireAuth, async (_req, res): Promise<void> => {
+router.get("/installers", requireAdminAuth, async (_req, res): Promise<void> => {
   const installers = await db
     .select()
     .from(installersTable)
@@ -20,7 +20,7 @@ router.get("/installers", requireAuth, async (_req, res): Promise<void> => {
   res.json(installers);
 });
 
-router.post("/installers", requireAuth, async (req, res): Promise<void> => {
+router.post("/installers", requireAdminAuth, async (req, res): Promise<void> => {
   const parsed = CreateInstallerBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -30,7 +30,7 @@ router.post("/installers", requireAuth, async (req, res): Promise<void> => {
   res.status(201).json(installer);
 });
 
-router.get("/installers/:id", requireAuth, async (req, res): Promise<void> => {
+router.get("/installers/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = GetInstallerParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
@@ -48,7 +48,7 @@ router.get("/installers/:id", requireAuth, async (req, res): Promise<void> => {
   res.json(installer);
 });
 
-router.patch("/installers/:id", requireAuth, async (req, res): Promise<void> => {
+router.patch("/installers/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = UpdateInstallerParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
@@ -73,7 +73,7 @@ router.patch("/installers/:id", requireAuth, async (req, res): Promise<void> => 
   res.json(updated);
 });
 
-router.delete("/installers/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/installers/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = DeleteInstallerParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {

@@ -15,7 +15,7 @@ import {
   UpdateQuoteItemBody,
   DeleteQuoteItemParams,
 } from "@workspace/api-zod";
-import { requireAuth } from "../lib/auth";
+import { requireAdminAuth } from "../lib/auth";
 import { adminQuoteItemColumns } from "../lib/private-fields";
 
 const router: IRouter = Router();
@@ -38,7 +38,7 @@ function parseId(raw: string | string[] | undefined): number | null {
 }
 
 // ── GET /quotes ───────────────────────────────────────────────────────────────
-router.get("/quotes", requireAuth, async (req, res): Promise<void> => {
+router.get("/quotes", requireAdminAuth, async (req, res): Promise<void> => {
   const parsed = ListQuotesQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -55,17 +55,17 @@ router.get("/quotes", requireAuth, async (req, res): Promise<void> => {
 });
 
 // ── POST /quotes ──────────────────────────────────────────────────────────────
-router.post("/quotes", requireAuth, async (req, res): Promise<void> => {
+router.post("/quotes", requireAdminAuth, async (req, res): Promise<void> => {
   const parsed = CreateQuoteBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  const [{ seqVal }] = await db.execute<{ seqVal: string }>(
+  const quoteSeqResult = await db.execute<{ seqVal: string }>(
     sql`SELECT nextval('quote_number_seq') AS "seqVal"`
   );
-  const seq = String(seqVal).padStart(4, "0");
+  const seq = String(quoteSeqResult.rows[0].seqVal).padStart(4, "0");
   const year = new Date().getFullYear();
   const quoteNumber = `QT-${year}-${seq}`;
 
@@ -78,7 +78,7 @@ router.post("/quotes", requireAuth, async (req, res): Promise<void> => {
 });
 
 // ── GET /quotes/:id — with items ──────────────────────────────────────────────
-router.get("/quotes/:id", requireAuth, async (req, res): Promise<void> => {
+router.get("/quotes/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   if (id === null) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -100,7 +100,7 @@ router.get("/quotes/:id", requireAuth, async (req, res): Promise<void> => {
 });
 
 // ── PATCH /quotes/:id ─────────────────────────────────────────────────────────
-router.patch("/quotes/:id", requireAuth, async (req, res): Promise<void> => {
+router.patch("/quotes/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   if (id === null) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -129,7 +129,7 @@ router.patch("/quotes/:id", requireAuth, async (req, res): Promise<void> => {
 });
 
 // ── DELETE /quotes/:id ────────────────────────────────────────────────────────
-router.delete("/quotes/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/quotes/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   if (id === null) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -142,7 +142,7 @@ router.delete("/quotes/:id", requireAuth, async (req, res): Promise<void> => {
 });
 
 // ── GET /quotes/:id/items ─────────────────────────────────────────────────────
-router.get("/quotes/:id/items", requireAuth, async (req, res): Promise<void> => {
+router.get("/quotes/:id/items", requireAdminAuth, async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   if (id === null) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -163,7 +163,7 @@ router.get("/quotes/:id/items", requireAuth, async (req, res): Promise<void> => 
 });
 
 // ── POST /quotes/:id/items ────────────────────────────────────────────────────
-router.post("/quotes/:id/items", requireAuth, async (req, res): Promise<void> => {
+router.post("/quotes/:id/items", requireAdminAuth, async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   if (id === null) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -192,7 +192,7 @@ router.post("/quotes/:id/items", requireAuth, async (req, res): Promise<void> =>
 });
 
 // ── PATCH /quotes/:id/items/:itemId ──────────────────────────────────────────
-router.patch("/quotes/:id/items/:itemId", requireAuth, async (req, res): Promise<void> => {
+router.patch("/quotes/:id/items/:itemId", requireAdminAuth, async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   const itemId = parseId(req.params.itemId);
   if (id === null || itemId === null) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -228,7 +228,7 @@ router.patch("/quotes/:id/items/:itemId", requireAuth, async (req, res): Promise
 });
 
 // ── DELETE /quotes/:id/items/:itemId ─────────────────────────────────────────
-router.delete("/quotes/:id/items/:itemId", requireAuth, async (req, res): Promise<void> => {
+router.delete("/quotes/:id/items/:itemId", requireAdminAuth, async (req, res): Promise<void> => {
   const itemId = parseId(req.params.itemId);
   if (itemId === null) { res.status(400).json({ error: "Invalid id" }); return; }
 

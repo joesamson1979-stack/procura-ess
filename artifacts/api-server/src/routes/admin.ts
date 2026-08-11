@@ -2,12 +2,12 @@ import { Router, type IRouter } from "express";
 import { sql, desc } from "drizzle-orm";
 import { db, rfqsTable, manufacturersTable, productsTable, suppliersTable, installersTable } from "@workspace/db";
 import { GetRfqActivityQueryParams } from "@workspace/api-zod";
-import { requireAuth } from "../lib/auth";
+import { requireAdminAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 
 // GET /admin/stats — admin dashboard statistics
-router.get("/admin/stats", requireAuth, async (_req, res): Promise<void> => {
+router.get("/admin/stats", requireAdminAuth, async (_req, res): Promise<void> => {
   const [rfqStats] = await db
     .select({
       totalRfqs: sql<number>`count(*)`,
@@ -48,7 +48,7 @@ router.get("/admin/stats", requireAuth, async (_req, res): Promise<void> => {
 });
 
 // GET /admin/rfq-activity — recent RFQs feed
-router.get("/admin/rfq-activity", requireAuth, async (req, res): Promise<void> => {
+router.get("/admin/rfq-activity", requireAdminAuth, async (req, res): Promise<void> => {
   const parsed = GetRfqActivityQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });

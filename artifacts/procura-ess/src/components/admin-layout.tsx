@@ -1,22 +1,59 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
-import { Battery, LogOut, LayoutDashboard, FileText, Factory, Box, PenTool, Users } from "lucide-react";
+import {
+  Battery, LogOut, LayoutDashboard, FileText, Factory, Box,
+  Users, FolderKanban, ClipboardList, Building2, Truck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
-const NAV_ITEMS = [
+const PROCUREMENT_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/rfqs", label: "RFQs", icon: FileText },
+  { href: "/admin/projects", label: "Projects", icon: FolderKanban },
+  { href: "/admin/installer-applications", label: "Applications", icon: ClipboardList },
   { href: "/admin/quotes", label: "Quotes", icon: FileText },
-  { href: "/admin/manufacturers", label: "Manufacturers", icon: Factory },
-  { href: "/admin/products", label: "Products", icon: Box },
-  { href: "/admin/installers", label: "Installers", icon: PenTool },
-  { href: "/admin/suppliers", label: "Suppliers", icon: Users },
+  { href: "/admin/rfqs", label: "Enquiries / RFQs", icon: FileText },
 ];
 
-export function AdminLayout({ children }: { children: ReactNode }) {
+const CATALOGUE_ITEMS = [
+  { href: "/admin/manufacturers", label: "Manufacturers", icon: Factory },
+  { href: "/admin/products", label: "Products", icon: Box },
+];
+
+const SUPPLY_CHAIN_ITEMS = [
+  { href: "/admin/installers", label: "Installers (Legacy)", icon: Building2 },
+  { href: "/admin/suppliers", label: "Suppliers", icon: Truck },
+];
+
+function NavSection({ title, items }: { title: string; items: { href: string; label: string; icon: React.ElementType }[] }) {
   const [location] = useLocation();
+  return (
+    <div className="mb-4">
+      <p className="text-xs font-semibold text-sidebar-foreground/50 uppercase tracking-wider mb-1.5 px-2">{title}</p>
+      {items.map((item) => {
+        const Icon = item.icon;
+        const active = location === item.href || (item.href !== "/admin" && location.startsWith(item.href));
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
+              active
+                ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+            }`}
+          >
+            <Icon className="w-4 h-4 flex-shrink-0" />
+            {item.label}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+export function AdminLayout({ children }: { children: ReactNode }) {
   const { signOut } = useClerk();
   const { user } = useUser();
 
@@ -32,72 +69,41 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <span className="font-bold text-lg text-sidebar-foreground tracking-tight">Procura ESS</span>
           </Link>
         </div>
-        
-        <div className="flex-1 py-6 px-4 flex flex-col gap-1 overflow-y-auto">
-          <div className="text-xs font-semibold text-sidebar-foreground/50 uppercase tracking-wider mb-2 px-2">
-            Overview
-          </div>
-          {NAV_ITEMS.map((item) => {
-            const isActive = location === item.href || (location.startsWith(item.href) && item.href !== "/admin");
-            const Icon = item.icon;
-            
-            return (
-              <Link 
-                key={item.href} 
-                href={item.href}
-                className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium ${
-                  isActive 
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground" 
-                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {item.label}
-              </Link>
-            );
-          })}
+
+        <div className="flex-1 py-6 px-4 flex flex-col overflow-y-auto gap-0">
+          <NavSection title="Procurement" items={PROCUREMENT_ITEMS} />
+          <Separator className="my-2 opacity-30" />
+          <NavSection title="Catalogue" items={CATALOGUE_ITEMS} />
+          <Separator className="my-2 opacity-30" />
+          <NavSection title="Supply Chain" items={SUPPLY_CHAIN_ITEMS} />
         </div>
 
-        <div className="p-4 border-t border-sidebar-border">
-          <div className="flex items-center gap-3 px-2 mb-4">
-            <div className="w-8 h-8 rounded-full bg-sidebar-primary/20 flex items-center justify-center text-sidebar-primary font-bold text-xs">
-              {user?.firstName?.charAt(0) || "A"}
+        {/* User footer */}
+        <div className="border-t border-sidebar-border p-4">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-8 h-8 rounded-full bg-sidebar-accent flex items-center justify-center text-sm font-bold text-sidebar-accent-foreground flex-shrink-0">
+              {user?.firstName?.[0] ?? user?.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() ?? "A"}
             </div>
-            <div className="flex flex-col flex-1 overflow-hidden">
-              <span className="text-sm font-medium text-sidebar-foreground truncate">
-                {user?.fullName || "Admin User"}
-              </span>
-              <span className="text-xs text-sidebar-foreground/50 truncate">
-                {user?.primaryEmailAddress?.emailAddress}
-              </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-sidebar-foreground truncate">
+                {user?.fullName ?? user?.emailAddresses?.[0]?.emailAddress ?? "Admin"}
+              </p>
+              <p className="text-xs text-sidebar-foreground/50">Admin</p>
             </div>
           </div>
-          <Button 
-            variant="ghost" 
-            className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50" 
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
             onClick={() => signOut()}
           >
-            <LogOut className="w-4 h-4 mr-2" />
-            Sign Out
+            <LogOut className="w-4 h-4 mr-2" />Sign out
           </Button>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 flex flex-col overflow-hidden">
-        {/* Top Header Placeholder (optional) */}
-        <header className="h-16 flex items-center justify-between px-8 bg-card border-b border-border">
-          <h2 className="text-sm font-medium text-muted-foreground capitalize">
-            {location.split('/').filter(Boolean).join(' / ')}
-          </h2>
-        </header>
-        
-        <div className="flex-1 overflow-y-auto p-8">
-          <div className="max-w-6xl mx-auto">
-            {children}
-          </div>
-        </div>
-      </main>
+      {/* Main content */}
+      <main className="flex-1 overflow-auto">{children}</main>
     </div>
   );
 }

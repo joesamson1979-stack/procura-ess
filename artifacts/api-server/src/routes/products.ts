@@ -9,7 +9,7 @@ import {
   UpdateProductBody,
   DeleteProductParams,
 } from "@workspace/api-zod";
-import { requireAuth } from "../lib/auth";
+import { requireAdminAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 
@@ -54,7 +54,7 @@ router.get("/products", async (req, res): Promise<void> => {
 });
 
 // POST /products — admin only
-router.post("/products", requireAuth, async (req, res): Promise<void> => {
+router.post("/products", requireAdminAuth, async (req, res): Promise<void> => {
   const parsed = CreateProductBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -85,7 +85,7 @@ router.get("/products/:id", async (req, res): Promise<void> => {
 });
 
 // PATCH /products/:id — admin only
-router.patch("/products/:id", requireAuth, async (req, res): Promise<void> => {
+router.patch("/products/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = UpdateProductParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
@@ -111,7 +111,7 @@ router.patch("/products/:id", requireAuth, async (req, res): Promise<void> => {
 });
 
 // DELETE /products/:id — admin only
-router.delete("/products/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/products/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = DeleteProductParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {

@@ -1,4 +1,4 @@
-import { ClerkProvider, SignIn, SignUp, Show, useClerk } from '@clerk/react';
+import { ClerkProvider, SignIn, SignUp, Show, useClerk, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { useEffect, useRef } from 'react';
@@ -20,6 +20,12 @@ import InstallersPage from './pages/admin/installers';
 import SuppliersPage from './pages/admin/suppliers';
 import QuoteListPage from './pages/admin/quote-list';
 import QuoteDetailPage from './pages/admin/quote-detail';
+import ProjectListPage from './pages/admin/project-list';
+import ProjectDetailPage from './pages/admin/project-detail';
+import InstallerApplicationListPage from './pages/admin/installer-application-list';
+import InstallerApplicationDetailPage from './pages/admin/installer-application-detail';
+import InstallerRegisterPage from './pages/installer/register';
+import InstallerPortalPage from './pages/installer/portal';
 import NotFound from './pages/not-found';
 
 const queryClient = new QueryClient();
@@ -107,12 +113,21 @@ function SignUpPage() {
 }
 
 function AdminGuard({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <Show when="signed-in">{children}</Show>
-      <Show when="signed-out"><Redirect to="/sign-in" /></Show>
-    </>
-  );
+  const { isLoaded, isSignedIn, user } = useUser();
+  if (!isLoaded) return null;
+  if (!isSignedIn) return <Redirect to="/sign-in" />;
+  const role = (user?.publicMetadata as Record<string, unknown>)?.role;
+  if (role !== "admin") {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="text-center max-w-sm px-4">
+          <p className="text-lg font-semibold mb-2">Access Denied</p>
+          <p className="text-muted-foreground text-sm">Your account does not have admin privileges.</p>
+        </div>
+      </div>
+    );
+  }
+  return <>{children}</>;
 }
 
 function RoutedErrorBoundary({ children }: { children: React.ReactNode }) {
@@ -138,9 +153,15 @@ function AppRouter() {
         <RoutedErrorBoundary>
           <Switch>
             <Route path="/" component={HomePage} />
+            {/* Quote request — two paths for same form */}
             <Route path="/rfq" component={RfqFormPage} />
+            <Route path="/quote-request" component={RfqFormPage} />
             <Route path="/rfq/success" component={RfqSuccessPage} />
-            
+
+            {/* Installer public routes */}
+            <Route path="/installer/register" component={InstallerRegisterPage} />
+            <Route path="/installer/portal" component={InstallerPortalPage} />
+
             <Route path='/sign-in/*?' component={SignInPage} />
             <Route path='/sign-up/*?' component={SignUpPage} />
 
@@ -170,6 +191,18 @@ function AppRouter() {
             </Route>
             <Route path="/admin/quotes/:id">
               <AdminGuard><QuoteDetailPage /></AdminGuard>
+            </Route>
+            <Route path="/admin/projects">
+              <AdminGuard><ProjectListPage /></AdminGuard>
+            </Route>
+            <Route path="/admin/projects/:id">
+              <AdminGuard><ProjectDetailPage /></AdminGuard>
+            </Route>
+            <Route path="/admin/installer-applications">
+              <AdminGuard><InstallerApplicationListPage /></AdminGuard>
+            </Route>
+            <Route path="/admin/installer-applications/:id">
+              <AdminGuard><InstallerApplicationDetailPage /></AdminGuard>
             </Route>
 
             <Route component={NotFound} />

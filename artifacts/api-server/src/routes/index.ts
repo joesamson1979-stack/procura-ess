@@ -7,6 +7,9 @@ import suppliersRouter from "./suppliers";
 import installersRouter from "./installers";
 import adminRouter from "./admin";
 import quotesRouter from "./quotes";
+import installerApplicationsRouter from "./installer-applications";
+import projectsRouter from "./projects";
+import installerPortalRouter from "./installer-portal";
 
 const router: IRouter = Router();
 
@@ -18,5 +21,8 @@ router.use(suppliersRouter);
 router.use(installersRouter);
 router.use(adminRouter);
 router.use(quotesRouter);
+router.use(installerApplicationsRouter);
+router.use(projectsRouter);
+router.use(installerPortalRouter);
 
 export default router;

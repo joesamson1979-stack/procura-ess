@@ -8,12 +8,12 @@ import {
   UpdateSupplierBody,
   DeleteSupplierParams,
 } from "@workspace/api-zod";
-import { requireAuth } from "../lib/auth";
+import { requireAdminAuth } from "../lib/auth";
 
 const router: IRouter = Router();
 
 // All supplier routes are admin-only — contact info and pricing links are private
-router.get("/suppliers", requireAuth, async (_req, res): Promise<void> => {
+router.get("/suppliers", requireAdminAuth, async (_req, res): Promise<void> => {
   const suppliers = await db
     .select()
     .from(suppliersTable)
@@ -21,7 +21,7 @@ router.get("/suppliers", requireAuth, async (_req, res): Promise<void> => {
   res.json(suppliers);
 });
 
-router.post("/suppliers", requireAuth, async (req, res): Promise<void> => {
+router.post("/suppliers", requireAdminAuth, async (req, res): Promise<void> => {
   const parsed = CreateSupplierBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -31,7 +31,7 @@ router.post("/suppliers", requireAuth, async (req, res): Promise<void> => {
   res.status(201).json(supplier);
 });
 
-router.get("/suppliers/:id", requireAuth, async (req, res): Promise<void> => {
+router.get("/suppliers/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = GetSupplierParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
@@ -49,7 +49,7 @@ router.get("/suppliers/:id", requireAuth, async (req, res): Promise<void> => {
   res.json(supplier);
 });
 
-router.patch("/suppliers/:id", requireAuth, async (req, res): Promise<void> => {
+router.patch("/suppliers/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = UpdateSupplierParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
@@ -74,7 +74,7 @@ router.patch("/suppliers/:id", requireAuth, async (req, res): Promise<void> => {
   res.json(updated);
 });
 
-router.delete("/suppliers/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/suppliers/:id", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = DeleteSupplierParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
