@@ -1,11 +1,15 @@
 import { Router, type IRouter } from "express";
 import { eq, sql, desc } from "drizzle-orm";
-import { db, installerApplicationsTable } from "@workspace/db";
-import { requireAdminAuth } from "../lib/auth";
+import { db, installerApplicationsTable, installerAppDraftsTable } from "@workspace/db";
+import { requireAdminAuth, requireAuth } from "../lib/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { getAuth } from "@clerk/express";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
+
+// File-size limit: 20 MB
+const MAX_BYTES = 20 * 1024 * 1024;
 
 // Ensure app_number_seq exists
 async function ensureAppSequence(): Promise<void> {
@@ -17,13 +21,76 @@ ensureAppSequence().catch((err) =>
   console.error("[app-sequence] failed to create sequence:", err)
 );
 
+// ── GET /installer-applications/draft — authenticated, returns saved draft ──
+router.get("/installer-applications/draft", requireAuth, async (req, res): Promise<void> => {
+  const { userId } = getAuth(req);
+  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+
+  const [draft] = await db
+    .select()
+    .from(installerAppDraftsTable)
+    .where(eq(installerAppDraftsTable.clerkUserId, userId));
+
+  if (!draft) { res.status(404).json({ error: "No draft found" }); return; }
+
+  let parsedData: unknown;
+  try { parsedData = JSON.parse(draft.draftData); } catch { parsedData = null; }
+  res.json({ draftData: parsedData, updatedAt: draft.updatedAt });
+});
+
+// ── PUT /installer-applications/draft — authenticated, upserts draft ────────
+router.put("/installer-applications/draft", requireAuth, async (req, res): Promise<void> => {
+  const { userId } = getAuth(req);
+  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+
+  const { draftData } = req.body;
+  if (draftData === undefined) { res.status(400).json({ error: "draftData is required" }); return; }
+
+  const draftStr = typeof draftData === "string" ? draftData : JSON.stringify(draftData);
+
+  const [existing] = await db
+    .select({ id: installerAppDraftsTable.id })
+    .from(installerAppDraftsTable)
+    .where(eq(installerAppDraftsTable.clerkUserId, userId));
+
+  if (existing) {
+    const [updated] = await db
+      .update(installerAppDraftsTable)
+      .set({ draftData: draftStr })
+      .where(eq(installerAppDraftsTable.id, existing.id))
+      .returning({ updatedAt: installerAppDraftsTable.updatedAt });
+    res.json({ ok: true, updatedAt: updated.updatedAt });
+  } else {
+    const [inserted] = await db
+      .insert(installerAppDraftsTable)
+      .values({ clerkUserId: userId, draftData: draftStr })
+      .returning({ updatedAt: installerAppDraftsTable.updatedAt });
+    res.json({ ok: true, updatedAt: inserted.updatedAt });
+  }
+});
+
+// ── DELETE /installer-applications/draft — authenticated, deletes draft ─────
+router.delete("/installer-applications/draft", requireAuth, async (req, res): Promise<void> => {
+  const { userId } = getAuth(req);
+  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+
+  await db
+    .delete(installerAppDraftsTable)
+    .where(eq(installerAppDraftsTable.clerkUserId, userId));
+
+  res.json({ ok: true });
+});
+
 // POST /installer-applications/upload-url — no auth (registration form is public)
-// Returns a presigned GCS upload URL for a single document file.
-// Only PDF, JPEG, and PNG are accepted. The resulting objectPath must be
-// included in the uploadedDocuments array on final form submission.
 router.post("/installer-applications/upload-url", async (req, res): Promise<void> => {
-  const { contentType } = req.body;
+  const { contentType, fileSize } = req.body;
   const allowed = ["application/pdf", "image/jpeg", "image/png"];
+
+  if (fileSize && fileSize > MAX_BYTES) {
+    res.status(400).json({ error: "File exceeds the 20 MB limit" });
+    return;
+  }
+
   if (!contentType || !allowed.includes(contentType)) {
     res.status(400).json({ error: "Only PDF, JPEG, and PNG files are allowed" });
     return;
@@ -38,7 +105,7 @@ router.post("/installer-applications/upload-url", async (req, res): Promise<void
   }
 });
 
-// POST /installer-applications — public (no auth)
+// POST /installer-applications — public (no auth required, but clerkUserId linked if present)
 router.post("/installer-applications", async (req, res): Promise<void> => {
   const {
     companyName, businessId, website, yearsInBusiness,
@@ -52,12 +119,19 @@ router.post("/installer-applications", async (req, res): Promise<void> => {
     hasProfessionalIndemnity, professionalIndemnityInsurer, professionalIndemnityExpiry,
     hasIso9001, otherCertifications,
     teamDescription, uploadedDocuments,
+    pricingProfile,
+    clerkUserId: bodyClerkUserId,
   } = req.body;
 
   if (!companyName || !contactName || !email || !phone || !municipality) {
     res.status(400).json({ error: "companyName, contactName, email, phone, and municipality are required" });
     return;
   }
+
+  // Link Clerk user — prefer body value (installer provides after signing up at start of flow);
+  // fall back to session cookie for backward compat.
+  const auth = getAuth(req);
+  const clerkUserId = bodyClerkUserId ?? auth?.userId ?? null;
 
   const result = await db.execute<{ seqVal: string }>(
     sql`SELECT nextval('app_number_seq') AS "seqVal"`
@@ -83,9 +157,19 @@ router.post("/installer-applications", async (req, res): Promise<void> => {
       hasIso9001, otherCertifications,
       teamDescription,
       uploadedDocuments: typeof uploadedDocuments === "string" ? uploadedDocuments : JSON.stringify(uploadedDocuments ?? []),
+      pricingProfile: typeof pricingProfile === "string" ? pricingProfile : (pricingProfile ? JSON.stringify(pricingProfile) : null),
+      clerkUserId,
       status: "Pending",
     })
     .returning();
+
+  // Delete the installer's draft after successful submission
+  if (clerkUserId) {
+    await db
+      .delete(installerAppDraftsTable)
+      .where(eq(installerAppDraftsTable.clerkUserId, clerkUserId))
+      .catch(() => { /* non-fatal */ });
+  }
 
   res.status(201).json({ id: app.id, applicationNumber: app.applicationNumber, status: app.status });
 });

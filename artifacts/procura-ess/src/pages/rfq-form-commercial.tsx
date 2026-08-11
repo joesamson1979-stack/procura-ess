@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2 } from "lucide-react";
+import { useUser, SignIn, SignUp } from "@clerk/react";
 
 // ─── Options ──────────────────────────────────────────────────────────────────
 
@@ -76,6 +77,8 @@ interface Attachment {
 interface CommercialSurvey {
   // Step 0: Organisation
   company: string;
+  businessId: string;   // Finnish Y-tunnus 1234567-8
+  vatNumber: string;    // Optional VAT/ALV number
   contactName: string;
   contactRole: string;
   email: string;
@@ -154,7 +157,8 @@ interface CommercialSurvey {
 }
 
 const INIT: CommercialSurvey = {
-  company: "", contactName: "", contactRole: "", email: "", phone: "", postcode: "", municipality: "",
+  company: "", businessId: "", vatNumber: "",
+  contactName: "", contactRole: "", email: "", phone: "", postcode: "", municipality: "",
   siteOwnership: "", projectStage: "",
   scope: [], scopeOther: "",
   essPowerBand: "", essEnergyBand: "", essNotes: "",
@@ -192,6 +196,17 @@ function getActiveIndices(scope: string[]): number[] {
   return indices;
 }
 
+const DRAFT_KEY = 'procura_draft_commercial';
+const BASE = import.meta.env.BASE_URL.replace(/\/$/g, '');
+
+// ─── HEIC/HEIF helper ─────────────────────────────────────────────────────────
+
+function resolveContentType(file: File): string {
+  const n = file.name.toLowerCase();
+  if (n.endsWith('.heic') || n.endsWith('.heif')) return 'image/heic';
+  return file.type || 'application/octet-stream';
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function CommercialRfqForm() {
@@ -203,10 +218,15 @@ export default function CommercialRfqForm() {
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showSignUp, setShowSignUp] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(false);
+
+  const { isLoaded: clerkLoaded, isSignedIn } = useUser();
 
   const activeIndices = getActiveIndices(survey.scope);
   const currentStep = activeIndices[stepIndex];
   const totalVisible = activeIndices.length;
+  const isFinalStep = stepIndex === totalVisible - 1;
 
   const set = (field: keyof CommercialSurvey, value: string) =>
     setSurvey(s => ({ ...s, [field]: value }));
@@ -223,6 +243,72 @@ export default function CommercialRfqForm() {
       objectives: s.objectives.includes(obj) ? s.objectives.filter(o => o !== obj) : [...s.objectives, obj],
     }));
 
+  // ─── LocalStorage draft restore on mount ──────────────────────────────────
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.survey && (parsed.survey.company || parsed.survey.scope?.length > 0)) {
+          setSurvey(s => ({ ...INIT, ...parsed.survey }));
+          if (parsed.attachments) setAttachments(parsed.attachments);
+          if (typeof parsed.stepIndex === 'number') setStepIndex(parsed.stepIndex);
+        }
+      }
+    } catch (_) {}
+  }, []);
+
+  // ─── LocalStorage draft save on changes ───────────────────────────────────
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ survey, attachments, stepIndex }));
+    } catch (_) {}
+  }, [survey, attachments, stepIndex]);
+
+  // ─── Server autosave (debounced 2.5s) ────────────────────────────────────
+
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = setTimeout(async () => {
+      try {
+        await fetch(`${BASE}/api/customer-portal/draft/commercial`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ survey, attachments, stepIndex }),
+        });
+      } catch (_) {}
+    }, 2500);
+    return () => {
+      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    };
+  }, [survey, attachments, stepIndex, isSignedIn]);
+
+  // ─── Load server draft when signed in ────────────────────────────────────
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    (async () => {
+      try {
+        const res = await fetch(`${BASE}/api/customer-portal/draft/commercial`);
+        if (res.ok) {
+          const parsed = await res.json();
+          if (parsed.survey && (parsed.survey.company || parsed.survey.scope?.length > 0)) {
+            setSurvey(s => ({ ...INIT, ...parsed.survey }));
+            if (parsed.attachments) setAttachments(parsed.attachments);
+            if (typeof parsed.stepIndex === 'number') setStepIndex(parsed.stepIndex);
+          }
+        }
+      } catch (_) {}
+    })();
+  }, [isSignedIn]);
+
+  // ─── Upload helpers ───────────────────────────────────────────────────────
+
   const COMMERCIAL_UPLOAD_ALLOWED = [
     "application/pdf", "image/jpeg", "image/png", "image/heic", "image/heif",
     "application/vnd.ms-excel",
@@ -231,7 +317,11 @@ export default function CommercialRfqForm() {
   ];
 
   async function uploadFile(slotId: string, label: string, file: File) {
-    const ct = file.type || "application/octet-stream";
+    if (file.size > 20 * 1024 * 1024) {
+      setUploadErrors(p => ({ ...p, [slotId]: "File is too large (max 20 MB)." }));
+      return;
+    }
+    const ct = resolveContentType(file);
     if (!COMMERCIAL_UPLOAD_ALLOWED.includes(ct)) {
       setUploadErrors(p => ({ ...p, [slotId]: "Accepted: PDF, JPG, PNG, HEIC, XLS, XLSX, CSV" }));
       return;
@@ -298,6 +388,13 @@ export default function CommercialRfqForm() {
         throw new Error(data.error || "Submission failed");
       }
       const data = await res.json();
+      // Clear draft on success
+      try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+      if (isSignedIn) {
+        try {
+          await fetch(`${BASE}/api/customer-portal/draft/commercial`, { method: 'DELETE' });
+        } catch (_) {}
+      }
       setLocation(`/rfq/success?rfqNumber=${encodeURIComponent(data.rfqNumber)}`);
     } catch (e: any) {
       setError(e.message || "Submission failed. Please try again.");
@@ -306,9 +403,28 @@ export default function CommercialRfqForm() {
     }
   }
 
+  async function handleSaveDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ survey, attachments, stepIndex }));
+      if (isSignedIn) {
+        await fetch(`${BASE}/api/customer-portal/draft/commercial`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ survey, attachments, stepIndex }),
+        });
+      }
+      setDraftSaved(true);
+      setTimeout(() => setDraftSaved(false), 3000);
+    } catch (_) {
+      setDraftSaved(true);
+      setTimeout(() => setDraftSaved(false), 3000);
+    }
+  }
+
   const canGoNext = () => {
     if (currentStep === 0) return !!(survey.company && survey.contactName && survey.email && survey.phone && survey.municipality);
     if (currentStep === 1) return survey.scope.length > 0;
+    if (currentStep === 2) return !!(survey.essPowerBand);
     return true;
   };
 
@@ -361,6 +477,12 @@ export default function CommercialRfqForm() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <Field label="Company / Organisation Name *">
                         <Input value={survey.company} onChange={e => set("company", e.target.value)} placeholder="Yritys Oy" />
+                      </Field>
+                      <Field label="Finnish Business ID (Y-tunnus)" hint="Format: 1234567-8 — optional for small businesses">
+                        <Input value={survey.businessId} onChange={e => set("businessId", e.target.value)} placeholder="1234567-8" />
+                      </Field>
+                      <Field label="VAT / ALV Number" hint="optional">
+                        <Input value={survey.vatNumber} onChange={e => set("vatNumber", e.target.value)} placeholder="FI12345678" />
                       </Field>
                       <Field label="Contact Name *">
                         <Input value={survey.contactName} onChange={e => set("contactName", e.target.value)} placeholder="Matti Meikäläinen" />
@@ -445,6 +567,11 @@ export default function CommercialRfqForm() {
                       Select the power band that best describes your requirement. This covers modular / pallet-transportable commercial systems (50–1,000 kW).
                     </p>
                     <RadioGrid name="essPower" value={survey.essPowerBand} onChange={v => set("essPowerBand", v)} options={ESS_POWER_BANDS} cols={1} />
+                    {!survey.essPowerBand && (
+                      <p className="text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                        Please select a power band to continue.
+                      </p>
+                    )}
                   </section>
 
                   <section className="space-y-4">
@@ -515,16 +642,18 @@ export default function CommercialRfqForm() {
 
                   <section className="space-y-3">
                     <h2 className="text-lg font-semibold">Energy Data Uploads <span className="text-sm font-normal text-muted-foreground">(optional)</span></h2>
-                    <p className="text-sm text-muted-foreground">Upload up to 12 months of bills and any interval / half-hourly load data. Accepted: PDF, XLS, XLSX, CSV.</p>
+                    <p className="text-sm text-muted-foreground">Upload up to 12 months of electricity bills. Accepted: PDF, XLS, XLSX, CSV.</p>
                     <div className="space-y-2">
-                      <UploadSlot slotId="bill_1" label="Electricity bill 1" hint="PDF, XLS or CSV"
-                        accept=".pdf,.xls,.xlsx,.csv" attached={attachments.find(a => a.slotId === "bill_1")}
-                        uploading={uploading["bill_1"]} error={uploadErrors["bill_1"]}
-                        onFile={f => uploadFile("bill_1", "Electricity bill 1", f)} />
-                      <UploadSlot slotId="bill_2" label="Electricity bill 2"
-                        accept=".pdf,.xls,.xlsx,.csv" attached={attachments.find(a => a.slotId === "bill_2")}
-                        uploading={uploading["bill_2"]} error={uploadErrors["bill_2"]}
-                        onFile={f => uploadFile("bill_2", "Electricity bill 2", f)} />
+                      {Array.from({ length: 12 }, (_, i) => {
+                        const slotId = `bill_${i + 1}`;
+                        const label = `Electricity bill ${i + 1}`;
+                        return (
+                          <UploadSlot key={slotId} slotId={slotId} label={label} hint="PDF, XLS or CSV"
+                            accept=".pdf,.xls,.xlsx,.csv" attached={attachments.find(a => a.slotId === slotId)}
+                            uploading={uploading[slotId]} error={uploadErrors[slotId]}
+                            onFile={f => uploadFile(slotId, label, f)} />
+                        );
+                      })}
                       <UploadSlot slotId="interval_data" label="Interval / half-hourly load data (CSV or XLSX)"
                         accept=".csv,.xls,.xlsx" attached={attachments.find(a => a.slotId === "interval_data")}
                         uploading={uploading["interval_data"]} error={uploadErrors["interval_data"]}
@@ -799,6 +928,8 @@ export default function CommercialRfqForm() {
 
                   <SummarySection title="Organisation & Contact">
                     <SR label="Company" value={survey.company} />
+                    {survey.businessId && <SR label="Business ID" value={survey.businessId} />}
+                    {survey.vatNumber && <SR label="VAT Number" value={survey.vatNumber} />}
                     <SR label="Contact" value={survey.contactName} />
                     {survey.contactRole && <SR label="Role" value={survey.contactRole} />}
                     <SR label="Email" value={survey.email} />
@@ -871,6 +1002,31 @@ export default function CommercialRfqForm() {
                     </SummarySection>
                   )}
 
+                  {/* Clerk auth gate */}
+                  {!isSignedIn && (
+                    <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="px-4 py-3 bg-muted/40 border-b border-border">
+                        <p className="text-sm font-semibold">Sign in or create an account to submit</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Your project data is preserved. Sign up to submit and track your projects.</p>
+                      </div>
+                      <div className="p-4">
+                        <div className="flex gap-2 mb-4">
+                          <button
+                            onClick={() => setShowSignUp(false)}
+                            className={`text-sm px-3 py-1.5 rounded border transition-colors ${!showSignUp ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-muted/30"}`}>
+                            Sign In
+                          </button>
+                          <button
+                            onClick={() => setShowSignUp(true)}
+                            className={`text-sm px-3 py-1.5 rounded border transition-colors ${showSignUp ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-muted/30"}`}>
+                            Create Account
+                          </button>
+                        </div>
+                        {showSignUp ? <SignUp routing="hash" /> : <SignIn routing="hash" />}
+                      </div>
+                    </div>
+                  )}
+
                   {error && (
                     <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">{error}</div>
                   )}
@@ -885,19 +1041,26 @@ export default function CommercialRfqForm() {
                 <Button variant="outline" onClick={() => setStepIndex(i => Math.max(0, i - 1))} disabled={stepIndex === 0}>
                   <ArrowLeft className="w-4 h-4 mr-2" />Previous
                 </Button>
-                {stepIndex < totalVisible - 1 ? (
-                  <Button onClick={() => setStepIndex(i => i + 1)} disabled={!canGoNext()}>
-                    Next<ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={handleSubmit}
-                    disabled={submitting || !survey.company || !survey.contactName || !survey.email || !survey.phone || !survey.municipality}>
-                    {submitting
-                      ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting…</>
-                      : "Submit Project RFQ"}
-                  </Button>
-                )}
+                <div className="flex items-center gap-2">
+                  {stepIndex > 0 && !isFinalStep && (
+                    <Button variant="outline" size="sm" onClick={handleSaveDraft}>
+                      {draftSaved ? "Saved ✓" : "Save Draft"}
+                    </Button>
+                  )}
+                  {!isFinalStep ? (
+                    <Button onClick={() => setStepIndex(i => i + 1)} disabled={!canGoNext()}>
+                      Next<ArrowRight className="w-4 h-4 ml-2" />
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={handleSubmit}
+                      disabled={submitting || !isSignedIn || !survey.company || !survey.contactName || !survey.email || !survey.phone || !survey.municipality}>
+                      {submitting
+                        ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting…</>
+                        : "Submit Project RFQ"}
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
           </div>

@@ -53,6 +53,29 @@ async function applyStartupMigration(): Promise<void> {
     )
   `);
 
+  // Idempotent column additions for installer_applications (added in later sessions)
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS business_id TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS website TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS years_in_business TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS regions_served TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS operating_area_description TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS electrical_contractor_licence TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS licence_holder_name TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS licence_registration_number TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS tukes_registration_number TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS seti_or_kiwa_number TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS brands_installed TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS ess_installations_last_12_months TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS largest_project_kwh TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS public_liability_policy_number TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS has_professional_indemnity TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS has_iso9001 TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS other_certifications TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS team_description TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS uploaded_documents TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS pricing_profile TEXT`);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS admin_info_request_message TEXT`);
+
   // ── projects ──────────────────────────────────────────────────────────────
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS projects (
@@ -112,17 +135,21 @@ async function applyStartupMigration(): Promise<void> {
       invite_id                   INTEGER NOT NULL REFERENCES tender_invites(id),
       project_id                  INTEGER NOT NULL REFERENCES projects(id),
       installer_application_id    INTEGER NOT NULL REFERENCES installer_applications(id),
-      total_amount_excl_vat       REAL NOT NULL,
+      is_draft                    BOOLEAN NOT NULL DEFAULT TRUE,
+      total_amount_excl_vat       REAL,
       vat_treatment               TEXT NOT NULL DEFAULT 'standard',
       vat_explanation             TEXT,
       labour_total                REAL,
       equipment_total             REAL,
+      commercial_breakdown        TEXT,
       proposed_start_date         TEXT,
+      proposed_commissioning_date TEXT,
       installation_duration_days  INTEGER,
       lead_time_weeks             INTEGER,
       scope_inclusions            TEXT,
       scope_exclusions            TEXT,
       assumptions                 TEXT,
+      payment_terms               TEXT,
       workmanship_warranty_years  INTEGER,
       additional_warranty_details TEXT,
       installer_notes             TEXT,
@@ -131,6 +158,44 @@ async function applyStartupMigration(): Promise<void> {
       submitted_at                TIMESTAMPTZ,
       created_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at                  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  // Idempotent column additions for tenders (backwards-compat with older schema)
+  await db.execute(sql`ALTER TABLE tenders ADD COLUMN IF NOT EXISTS is_draft BOOLEAN NOT NULL DEFAULT FALSE`);
+  await db.execute(sql`ALTER TABLE tenders ADD COLUMN IF NOT EXISTS commercial_breakdown TEXT`);
+  await db.execute(sql`ALTER TABLE tenders ADD COLUMN IF NOT EXISTS proposed_commissioning_date TEXT`);
+  await db.execute(sql`ALTER TABLE tenders ADD COLUMN IF NOT EXISTS payment_terms TEXT`);
+  await db.execute(sql`ALTER TABLE tenders ALTER COLUMN submitted_at DROP NOT NULL`);
+  await db.execute(sql`ALTER TABLE tenders ALTER COLUMN total_amount_excl_vat DROP NOT NULL`);
+
+  // ── rfqs ─ add clerk_user_id for customer account linkage ─────────────────
+  await db.execute(sql`ALTER TABLE rfqs ADD COLUMN IF NOT EXISTS clerk_user_id TEXT`);
+
+  // ── rfq_drafts — customer RFQ draft storage ───────────────────────────────
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS rfq_drafts (
+      id            SERIAL PRIMARY KEY,
+      clerk_user_id TEXT NOT NULL,
+      rfq_type      TEXT NOT NULL,
+      draft_data    TEXT NOT NULL,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS rfq_drafts_user_type_unique
+      ON rfq_drafts(clerk_user_id, rfq_type)
+  `);
+
+  // ── installer_app_drafts — installer application draft storage ────────────
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS installer_app_drafts (
+      id            SERIAL PRIMARY KEY,
+      clerk_user_id TEXT NOT NULL UNIQUE,
+      draft_data    TEXT NOT NULL,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
 

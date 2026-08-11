@@ -9,8 +9,13 @@
  *   - adminComparisonNotes
  *   - supplier costs or Procura margins
  *
- * Only the installer's OWN submitted tender data is returned — and only as
- * an "already submitted" confirmation, never for comparison purposes.
+ * Only the installer's OWN tender data is returned — and only as an
+ * "already submitted / draft" confirmation, never for comparison purposes.
+ *
+ * Tender draft lifecycle:
+ *   Save Draft  → POST /tender        (isDraft=true, invite stays "Accepted")
+ *   Submit      → POST /tender/submit (isDraft=false, invite→"Submitted", submittedAt set)
+ *   Update draft → PATCH /tender      (isDraft stays true)
  */
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
@@ -23,7 +28,6 @@ import {
 } from "@workspace/db";
 import { getAuth, clerkClient } from "@clerk/express";
 import { requireAuth } from "../lib/auth";
-import { or } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -33,43 +37,30 @@ function parseId(raw: string | string[]): number {
 }
 
 /**
- * Finds the approved installer application for a given Clerk user.
- *
- * First tries a direct clerkUserId match. If not found, fetches the user's
- * primary email from Clerk and tries to match an approved application by email.
- * On a successful email match, writes the clerkUserId back to the application
- * so future lookups are instant (auto-linking on first portal sign-in).
+ * Finds the installer application for a given Clerk user.
+ * Fast path: direct clerkUserId match.
+ * Slow path: email lookup (auto-links only Approved applications).
  */
 async function getInstallerApp(clerkUserId: string) {
-  // 1. Fast path: direct clerkUserId match
   const [byClerk] = await db
     .select()
     .from(installerApplicationsTable)
     .where(eq(installerApplicationsTable.clerkUserId, clerkUserId));
   if (byClerk) return byClerk;
 
-  // 2. Slow path: look up Clerk user's primary email, find any matching application.
-  //    All statuses are returned so the portal can show the correct status banner
-  //    (Pending → "Under Review", MoreInfoRequired → "Additional Info Needed", etc.).
-  //    Auto-linking (writing clerkUserId) is deferred until the application is Approved
-  //    so the unique clerk_user_id constraint is not prematurely consumed.
   try {
     const clerkUser = await clerkClient.users.getUser(clerkUserId);
     const primaryEmail = clerkUser.emailAddresses.find(
       e => e.id === clerkUser.primaryEmailAddressId
     )?.emailAddress;
-
     if (!primaryEmail) return null;
 
     const [byEmail] = await db
       .select()
       .from(installerApplicationsTable)
       .where(eq(installerApplicationsTable.email, primaryEmail));
-
     if (!byEmail) return null;
 
-    // Auto-link only for Approved applications; all others can read their status
-    // but the clerkUserId is written only once approval is confirmed.
     if (byEmail.status === "Approved" && !byEmail.clerkUserId) {
       await db
         .update(installerApplicationsTable)
@@ -77,14 +68,13 @@ async function getInstallerApp(clerkUserId: string) {
         .where(eq(installerApplicationsTable.id, byEmail.id));
       byEmail.clerkUserId = clerkUserId;
     }
-
     return byEmail;
   } catch {
     return null;
   }
 }
 
-// GET /installer-portal/me
+// ── GET /installer-portal/me ─────────────────────────────────────────────────
 router.get("/installer-portal/me", requireAuth, async (req, res): Promise<void> => {
   const clerkUserId = getAuth(req)?.userId;
   if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
@@ -108,7 +98,7 @@ router.get("/installer-portal/me", requireAuth, async (req, res): Promise<void> 
   });
 });
 
-// GET /installer-portal/invitations
+// ── GET /installer-portal/invitations ────────────────────────────────────────
 router.get("/installer-portal/invitations", requireAuth, async (req, res): Promise<void> => {
   const clerkUserId = getAuth(req)?.userId;
   if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
@@ -135,18 +125,30 @@ router.get("/installer-portal/invitations", requireAuth, async (req, res): Promi
       .from(projectsTable)
       .where(eq(projectsTable.id, inv.projectId));
 
-    // Only return own tender, only safe fields
-    let ownTender: { id: number; totalAmountExclVat: number; submittedAt: Date } | null = null;
-    if (["Submitted", "Awarded", "Unsuccessful"].includes(inv.status)) {
+    // Return own tender for all statuses where a tender may exist.
+    // For "Accepted" status this includes draft tenders.
+    let ownTender: {
+      id: number;
+      isDraft: boolean;
+      totalAmountExclVat: number | null;
+      submittedAt: Date | null;
+    } | null = null;
+
+    if (["Accepted", "Submitted", "Awarded", "Unsuccessful"].includes(inv.status)) {
       const [t] = await db
         .select({
           id: tendersTable.id,
+          isDraft: tendersTable.isDraft,
           totalAmountExclVat: tendersTable.totalAmountExclVat,
           submittedAt: tendersTable.submittedAt,
         })
         .from(tendersTable)
         .where(eq(tendersTable.inviteId, inv.id));
-      ownTender = t ?? null;
+
+      // Only expose draft for installer's own Accepted invite
+      if (t && (!t.isDraft || inv.status === "Accepted")) {
+        ownTender = t;
+      }
     }
 
     return {
@@ -163,7 +165,7 @@ router.get("/installer-portal/invitations", requireAuth, async (req, res): Promi
   res.json(result);
 });
 
-// PATCH /installer-portal/invitations/:inviteId — accept or decline
+// ── PATCH /installer-portal/invitations/:inviteId — accept or decline ────────
 router.patch("/installer-portal/invitations/:inviteId", requireAuth, async (req, res): Promise<void> => {
   const clerkUserId = getAuth(req)?.userId;
   if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
@@ -186,7 +188,6 @@ router.patch("/installer-portal/invitations/:inviteId", requireAuth, async (req,
 
   const { status: newStatus, declineReason } = req.body;
 
-  // Enforce valid state transitions — installers cannot revert finalized states
   const ALLOWED_TRANSITIONS: Record<string, string[]> = {
     Invited: ["Accepted", "Declined"],
     Accepted: ["Declined"],
@@ -210,7 +211,9 @@ router.patch("/installer-portal/invitations/:inviteId", requireAuth, async (req,
   res.json({ id: updated.id, status: updated.status });
 });
 
-// POST /installer-portal/invitations/:inviteId/tender — submit tender
+// ── POST /installer-portal/invitations/:inviteId/tender ──────────────────────
+// Saves or updates a DRAFT tender. Invite status stays "Accepted".
+// Safe to call multiple times — upserts the draft.
 router.post("/installer-portal/invitations/:inviteId/tender", requireAuth, async (req, res): Promise<void> => {
   const clerkUserId = getAuth(req)?.userId;
   if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
@@ -231,11 +234,11 @@ router.post("/installer-portal/invitations/:inviteId/tender", requireAuth, async
     ));
   if (!invite) { res.status(404).json({ error: "Invitation not found" }); return; }
 
-  // Tender submission is only allowed from Accepted state.
-  // Invited → must accept first; Declined/Awarded/Unsuccessful are terminal.
-  if (invite.status !== "Accepted" && invite.status !== "Submitted") {
+  if (!["Accepted"].includes(invite.status)) {
     res.status(400).json({
-      error: `Cannot submit tender: invitation must be Accepted first (current status: ${invite.status})`,
+      error: `Cannot save draft: invitation must be Accepted (current: ${invite.status}). ${
+        invite.status === "Submitted" ? "Use PATCH to update a submitted tender." : ""
+      }`,
     });
     return;
   }
@@ -245,70 +248,136 @@ router.post("/installer-portal/invitations/:inviteId/tender", requireAuth, async
     return;
   }
 
-  const { totalAmountExclVat } = req.body;
-  if (totalAmountExclVat === undefined || isNaN(parseFloat(String(totalAmountExclVat)))) {
-    res.status(400).json({ error: "totalAmountExclVat is required" });
-    return;
-  }
+  const fields = extractTenderFields(req.body);
 
+  // Check for existing tender (draft or submitted)
   const [existing] = await db
-    .select({ id: tendersTable.id })
+    .select({ id: tendersTable.id, isDraft: tendersTable.isDraft })
     .from(tendersTable)
     .where(eq(tendersTable.inviteId, inviteId));
+
   if (existing) {
-    res.status(409).json({ error: "A tender already exists. Use PATCH to update." });
+    if (!existing.isDraft) {
+      res.status(409).json({ error: "Tender already submitted. Use PATCH to update before the deadline." });
+      return;
+    }
+    // Update existing draft
+    const [updated] = await db
+      .update(tendersTable)
+      .set({ ...fields, isDraft: true })
+      .where(eq(tendersTable.id, existing.id))
+      .returning();
+    res.json({ id: updated.id, isDraft: true, saved: true });
     return;
   }
 
-  const {
-    vatTreatment, vatExplanation,
-    labourTotal, equipmentTotal,
-    proposedStartDate, installationDurationDays, leadTimeWeeks,
-    scopeInclusions, scopeExclusions, assumptions,
-    workmanshipWarrantyYears, additionalWarrantyDetails,
-    installerNotes, tenderValidUntil,
-  } = req.body;
-
+  // Create new draft
   const [tender] = await db
     .insert(tendersTable)
     .values({
       inviteId,
       projectId: invite.projectId,
       installerApplicationId: app.id,
-      totalAmountExclVat: parseFloat(String(totalAmountExclVat)),
-      vatTreatment: vatTreatment ?? "standard",
-      vatExplanation: vatExplanation ?? null,
-      labourTotal: labourTotal !== undefined ? parseFloat(String(labourTotal)) : null,
-      equipmentTotal: equipmentTotal !== undefined ? parseFloat(String(equipmentTotal)) : null,
-      proposedStartDate: proposedStartDate ?? null,
-      installationDurationDays: installationDurationDays !== undefined ? parseInt(String(installationDurationDays), 10) : null,
-      leadTimeWeeks: leadTimeWeeks !== undefined ? parseInt(String(leadTimeWeeks), 10) : null,
-      scopeInclusions: scopeInclusions ?? null,
-      scopeExclusions: scopeExclusions ?? null,
-      assumptions: assumptions ?? null,
-      workmanshipWarrantyYears: workmanshipWarrantyYears !== undefined ? parseInt(String(workmanshipWarrantyYears), 10) : null,
-      additionalWarrantyDetails: additionalWarrantyDetails ?? null,
-      installerNotes: installerNotes ?? null,
-      tenderValidUntil: tenderValidUntil ?? null,
-      submittedAt: new Date(),
+      isDraft: true,
+      ...fields,
     })
     .returning();
 
+  res.status(201).json({ id: tender.id, isDraft: true, saved: true });
+});
+
+// ── POST /installer-portal/invitations/:inviteId/tender/submit ──────────────
+// Explicitly finalises the sealed tender. Converts draft → submitted or creates
+// submitted directly. Invite advances to "Submitted".
+router.post("/installer-portal/invitations/:inviteId/tender/submit", requireAuth, async (req, res): Promise<void> => {
+  const clerkUserId = getAuth(req)?.userId;
+  if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
+
+  const app = await getInstallerApp(clerkUserId);
+  if (!app) { res.status(404).json({ error: "No installer application linked" }); return; }
+  if (app.status !== "Approved") { res.status(403).json({ error: "Account not approved" }); return; }
+
+  const inviteId = parseId(req.params.inviteId);
+  if (isNaN(inviteId)) { res.status(400).json({ error: "Invalid inviteId" }); return; }
+
+  const [invite] = await db
+    .select()
+    .from(tenderInvitesTable)
+    .where(and(
+      eq(tenderInvitesTable.id, inviteId),
+      eq(tenderInvitesTable.installerApplicationId, app.id),
+    ));
+  if (!invite) { res.status(404).json({ error: "Invitation not found" }); return; }
+
+  if (!["Accepted"].includes(invite.status)) {
+    res.status(400).json({
+      error: `Cannot submit: invitation must be Accepted (current: ${invite.status})`,
+    });
+    return;
+  }
+
+  if (invite.tenderDeadline && new Date() > invite.tenderDeadline) {
+    res.status(400).json({ error: "Tender deadline has passed" });
+    return;
+  }
+
+  // totalAmountExclVat required for final submission
+  const { totalAmountExclVat } = req.body;
+  if (totalAmountExclVat === undefined || isNaN(parseFloat(String(totalAmountExclVat)))) {
+    res.status(400).json({ error: "totalAmountExclVat is required to submit a tender" });
+    return;
+  }
+
+  const fields = extractTenderFields(req.body);
+  const now = new Date();
+
+  const [existing] = await db
+    .select({ id: tendersTable.id })
+    .from(tendersTable)
+    .where(eq(tendersTable.inviteId, inviteId));
+
+  let tender;
+  if (existing) {
+    // Convert draft to submitted
+    [tender] = await db
+      .update(tendersTable)
+      .set({ ...fields, isDraft: false, submittedAt: now })
+      .where(eq(tendersTable.id, existing.id))
+      .returning();
+  } else {
+    // Create and submit in one step
+    [tender] = await db
+      .insert(tendersTable)
+      .values({
+        inviteId,
+        projectId: invite.projectId,
+        installerApplicationId: app.id,
+        isDraft: false,
+        submittedAt: now,
+        ...fields,
+      })
+      .returning();
+  }
+
+  // Advance invite status to Submitted
   await db
     .update(tenderInvitesTable)
-    .set({ status: "Submitted", respondedAt: new Date() })
+    .set({ status: "Submitted", respondedAt: now })
     .where(eq(tenderInvitesTable.id, inviteId));
 
-  // Only return safe fields — never adminComparisonNotes
-  res.status(201).json({
+  // Return only safe fields — never adminComparisonNotes
+  res.status(200).json({
     id: tender.id,
     inviteId: tender.inviteId,
+    isDraft: false,
     totalAmountExclVat: tender.totalAmountExclVat,
     submittedAt: tender.submittedAt,
   });
 });
 
-// PATCH /installer-portal/invitations/:inviteId/tender — update own tender
+// ── PATCH /installer-portal/invitations/:inviteId/tender ─────────────────────
+// Updates an existing draft tender. Does not change submission state.
+// To submit, use POST /tender/submit instead.
 router.patch("/installer-portal/invitations/:inviteId/tender", requireAuth, async (req, res): Promise<void> => {
   const clerkUserId = getAuth(req)?.userId;
   if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
@@ -339,50 +408,61 @@ router.patch("/installer-portal/invitations/:inviteId/tender", requireAuth, asyn
   }
 
   const [existing] = await db
-    .select({ id: tendersTable.id })
+    .select({ id: tendersTable.id, isDraft: tendersTable.isDraft })
     .from(tendersTable)
     .where(eq(tendersTable.inviteId, inviteId));
-  if (!existing) { res.status(404).json({ error: "No tender found — submit first with POST" }); return; }
+  if (!existing) { res.status(404).json({ error: "No tender found — use POST to create first" }); return; }
 
-  const {
-    totalAmountExclVat, vatTreatment, vatExplanation,
-    labourTotal, equipmentTotal,
-    proposedStartDate, installationDurationDays, leadTimeWeeks,
-    scopeInclusions, scopeExclusions, assumptions,
-    workmanshipWarrantyYears, additionalWarrantyDetails,
-    installerNotes, tenderValidUntil,
-  } = req.body;
-
-  const patch: Record<string, unknown> = {};
-  if (totalAmountExclVat !== undefined) patch.totalAmountExclVat = parseFloat(String(totalAmountExclVat));
-  if (vatTreatment !== undefined) patch.vatTreatment = vatTreatment;
-  if (vatExplanation !== undefined) patch.vatExplanation = vatExplanation;
-  if (labourTotal !== undefined) patch.labourTotal = parseFloat(String(labourTotal));
-  if (equipmentTotal !== undefined) patch.equipmentTotal = parseFloat(String(equipmentTotal));
-  if (proposedStartDate !== undefined) patch.proposedStartDate = proposedStartDate;
-  if (installationDurationDays !== undefined) patch.installationDurationDays = parseInt(String(installationDurationDays), 10);
-  if (leadTimeWeeks !== undefined) patch.leadTimeWeeks = parseInt(String(leadTimeWeeks), 10);
-  if (scopeInclusions !== undefined) patch.scopeInclusions = scopeInclusions;
-  if (scopeExclusions !== undefined) patch.scopeExclusions = scopeExclusions;
-  if (assumptions !== undefined) patch.assumptions = assumptions;
-  if (workmanshipWarrantyYears !== undefined) patch.workmanshipWarrantyYears = parseInt(String(workmanshipWarrantyYears), 10);
-  if (additionalWarrantyDetails !== undefined) patch.additionalWarrantyDetails = additionalWarrantyDetails;
-  if (installerNotes !== undefined) patch.installerNotes = installerNotes;
-  if (tenderValidUntil !== undefined) patch.tenderValidUntil = tenderValidUntil;
-  patch.submittedAt = new Date();
+  const fields = extractTenderFields(req.body);
 
   const [updated] = await db
     .update(tendersTable)
-    .set(patch)
+    .set(fields)
     .where(eq(tendersTable.id, existing.id))
     .returning();
 
   res.json({
     id: updated.id,
     inviteId: updated.inviteId,
+    isDraft: updated.isDraft,
     totalAmountExclVat: updated.totalAmountExclVat,
     submittedAt: updated.submittedAt,
   });
 });
+
+// ── Shared field extractor (keeps routes DRY) ─────────────────────────────────
+function extractTenderFields(body: Record<string, unknown>) {
+  const {
+    totalAmountExclVat, vatTreatment, vatExplanation,
+    labourTotal, equipmentTotal, commercialBreakdown,
+    proposedStartDate, proposedCommissioningDate,
+    installationDurationDays, leadTimeWeeks,
+    scopeInclusions, scopeExclusions, assumptions,
+    paymentTerms,
+    workmanshipWarrantyYears, additionalWarrantyDetails,
+    installerNotes, tenderValidUntil,
+  } = body;
+
+  const patch: Record<string, unknown> = {};
+  if (totalAmountExclVat !== undefined) patch.totalAmountExclVat = parseFloat(String(totalAmountExclVat));
+  if (vatTreatment !== undefined) patch.vatTreatment = vatTreatment;
+  if (vatExplanation !== undefined) patch.vatExplanation = vatExplanation;
+  if (labourTotal !== undefined) patch.labourTotal = labourTotal !== null && labourTotal !== "" ? parseFloat(String(labourTotal)) : null;
+  if (equipmentTotal !== undefined) patch.equipmentTotal = equipmentTotal !== null && equipmentTotal !== "" ? parseFloat(String(equipmentTotal)) : null;
+  if (commercialBreakdown !== undefined) patch.commercialBreakdown = typeof commercialBreakdown === "string" ? commercialBreakdown : JSON.stringify(commercialBreakdown);
+  if (proposedStartDate !== undefined) patch.proposedStartDate = proposedStartDate;
+  if (proposedCommissioningDate !== undefined) patch.proposedCommissioningDate = proposedCommissioningDate;
+  if (installationDurationDays !== undefined) patch.installationDurationDays = installationDurationDays !== null && installationDurationDays !== "" ? parseInt(String(installationDurationDays), 10) : null;
+  if (leadTimeWeeks !== undefined) patch.leadTimeWeeks = leadTimeWeeks !== null && leadTimeWeeks !== "" ? parseInt(String(leadTimeWeeks), 10) : null;
+  if (scopeInclusions !== undefined) patch.scopeInclusions = scopeInclusions;
+  if (scopeExclusions !== undefined) patch.scopeExclusions = scopeExclusions;
+  if (assumptions !== undefined) patch.assumptions = assumptions;
+  if (paymentTerms !== undefined) patch.paymentTerms = paymentTerms;
+  if (workmanshipWarrantyYears !== undefined) patch.workmanshipWarrantyYears = workmanshipWarrantyYears !== null && workmanshipWarrantyYears !== "" ? parseInt(String(workmanshipWarrantyYears), 10) : null;
+  if (additionalWarrantyDetails !== undefined) patch.additionalWarrantyDetails = additionalWarrantyDetails;
+  if (installerNotes !== undefined) patch.installerNotes = installerNotes;
+  if (tenderValidUntil !== undefined) patch.tenderValidUntil = tenderValidUntil;
+  return patch;
+}
 
 export default router;

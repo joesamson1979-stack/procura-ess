@@ -49,8 +49,9 @@ interface Invitation {
   };
   tender?: {
     id: number;
-    totalAmountExclVat: number;
-    submittedAt: string;
+    isDraft: boolean;
+    totalAmountExclVat: number | null;
+    submittedAt: string | null;
   };
 }
 
@@ -115,6 +116,9 @@ function InviteCard({ invite, onAccept, onDecline }: {
     Declined: "bg-gray-100 text-gray-600",
   };
 
+  // Draft saved notice for Accepted invites with a draft tender
+  const hasDraftTender = invite.tender?.isDraft === true && invite.status === "Accepted";
+
   return (
     <div className="border border-border rounded-xl p-6 bg-card">
       <div className="flex items-start justify-between mb-4">
@@ -143,7 +147,7 @@ function InviteCard({ invite, onAccept, onDecline }: {
         )}
         {invite.project.customerType && (
           <div className="flex items-center gap-2 text-muted-foreground capitalize">
-            {invite.project.customerType === "commercial" ? "Commercial & Industrial" : "Residential"}
+            {invite.project.customerType === "commercial" ? "Commercial" : "Residential"}
           </div>
         )}
         {invite.project.targetInstallationDate && (
@@ -173,12 +177,16 @@ function InviteCard({ invite, onAccept, onDecline }: {
         </div>
       )}
 
-      {/* Submitted state */}
-      {invite.status === "Submitted" && invite.tender && (
+      {/* Submitted state (non-draft) */}
+      {invite.status === "Submitted" && invite.tender && !invite.tender.isDraft && (
         <div className="p-3 bg-muted/50 border border-border rounded-lg text-sm">
           <p className="font-medium mb-1">Tender Submitted</p>
-          <p className="text-muted-foreground">Total: €{invite.tender.totalAmountExclVat.toLocaleString()} excl. VAT</p>
-          <p className="text-muted-foreground text-xs mt-1">Submitted {new Date(invite.tender.submittedAt).toLocaleDateString("fi-FI")}</p>
+          {invite.tender.totalAmountExclVat != null && (
+            <p className="text-muted-foreground">Total: €{invite.tender.totalAmountExclVat.toLocaleString()} excl. VAT</p>
+          )}
+          {invite.tender.submittedAt && (
+            <p className="text-muted-foreground text-xs mt-1">Submitted {new Date(invite.tender.submittedAt).toLocaleDateString("fi-FI")}</p>
+          )}
           {!deadlinePast && (
             <Button variant="outline" size="sm" className="mt-3" onClick={() => onAccept(invite.id)}>
               Update Tender
@@ -187,8 +195,26 @@ function InviteCard({ invite, onAccept, onDecline }: {
         </div>
       )}
 
-      {/* Invited / Accepted — show actions */}
-      {(invite.status === "Invited" || invite.status === "Accepted") && (
+      {/* Draft saved notice — Accepted with a draft tender */}
+      {hasDraftTender && (
+        <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm">
+          <p className="font-medium text-amber-700">Draft Saved</p>
+          <p className="text-amber-600 text-xs mt-1 mb-3">Your draft tender is saved. Review and submit when ready.</p>
+          <Button
+            size="sm"
+            disabled={accepting}
+            onClick={async () => {
+              setAccepting(true);
+              try { await onAccept(invite.id); } finally { setAccepting(false); }
+            }}
+          >
+            {accepting ? <><Loader2 className="mr-2 w-4 h-4 animate-spin" />Opening...</> : "Continue & Submit →"}
+          </Button>
+        </div>
+      )}
+
+      {/* Invited / Accepted — show actions (when no draft tender notice) */}
+      {(invite.status === "Invited" || (invite.status === "Accepted" && !hasDraftTender)) && (
         <div className="space-y-3">
           {!declining ? (
             <div className="flex gap-3">
@@ -237,7 +263,12 @@ function InviteCard({ invite, onAccept, onDecline }: {
   );
 }
 
-function TenderForm({ invite, onSuccess }: { invite: Invitation; onSuccess: () => void }) {
+function TenderForm({ invite, onSuccess, isCommercial, hasSolar }: {
+  invite: Invitation;
+  onSuccess: () => void;
+  isCommercial: boolean;
+  hasSolar: boolean;
+}) {
   const qc = useQueryClient();
   const [form, setForm] = useState({
     totalAmountExclVat: invite.tender?.totalAmountExclVat?.toString() || "",
@@ -256,26 +287,97 @@ function TenderForm({ invite, onSuccess }: { invite: Invitation; onSuccess: () =
     installerNotes: "",
     tenderValidUntil: "",
   });
+  const [commercialBreakdown, setCb] = useState<Record<string, string>>({
+    essEquipment: "",
+    solarEquipment: "",
+    inverterPcs: "",
+    electricalBos: "",
+    installationLabour: "",
+    civilFoundation: "",
+    engineeringDesign: "",
+    gridConnectionCommissioning: "",
+    monitoringEms: "",
+    vppIntegration: "",
+    annualOm: "",
+    logisticsTravel: "",
+  });
+  const [proposedCommissioningDate, setProposedCommissioningDate] = useState("");
+  const [paymentTerms, setPaymentTerms] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [draftSaving, setDraftSaving] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+
+  // Determine if this tender is already submitted (non-draft) — show only Update button
+  const isSubmitted = invite.tender && !invite.tender.isDraft;
+
+  const breakdownSum = Object.entries(commercialBreakdown)
+    .filter(([key]) => key !== "annualOm") // annualOm is per year, exclude from one-time sum
+    .reduce((sum, [, v]) => sum + (parseFloat(v) || 0), 0);
+
+  function buildBody() {
+    const body: Record<string, unknown> = {
+      ...form,
+      totalAmountExclVat: parseFloat(form.totalAmountExclVat),
+      labourTotal: form.labourTotal ? parseFloat(form.labourTotal) : undefined,
+      equipmentTotal: form.equipmentTotal ? parseFloat(form.equipmentTotal) : undefined,
+      installationDurationDays: form.installationDurationDays ? parseInt(form.installationDurationDays) : undefined,
+      leadTimeWeeks: form.leadTimeWeeks ? parseInt(form.leadTimeWeeks) : undefined,
+      workmanshipWarrantyYears: form.workmanshipWarrantyYears ? parseInt(form.workmanshipWarrantyYears) : undefined,
+    };
+    if (isCommercial) {
+      body.commercialBreakdown = JSON.stringify(commercialBreakdown);
+      body.proposedCommissioningDate = proposedCommissioningDate;
+      body.paymentTerms = paymentTerms;
+    }
+    return body;
+  }
+
+  async function saveDraft() {
+    setDraftSaving(true);
+    setError(null);
+    try {
+      const method = invite.tender && !invite.tender.isDraft ? "PATCH" : "POST";
+      const r = await fetch(`${BASE}/api/installer-portal/invitations/${invite.id}/tender`, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(buildBody()),
+      });
+      if (r.ok) {
+        setDraftSavedAt(new Date().toLocaleTimeString());
+        qc.invalidateQueries({ queryKey: ["/api/installer-portal/invitations"] });
+      } else {
+        const text = await r.text().catch(() => "");
+        setError(`Save failed: ${text}`);
+      }
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setDraftSaving(false);
+    }
+  }
 
   async function submit() {
     setSubmitting(true);
     setError(null);
     try {
-      const body = {
-        ...form,
-        totalAmountExclVat: parseFloat(form.totalAmountExclVat),
-        labourTotal: form.labourTotal ? parseFloat(form.labourTotal) : undefined,
-        equipmentTotal: form.equipmentTotal ? parseFloat(form.equipmentTotal) : undefined,
-        installationDurationDays: form.installationDurationDays ? parseInt(form.installationDurationDays) : undefined,
-        leadTimeWeeks: form.leadTimeWeeks ? parseInt(form.leadTimeWeeks) : undefined,
-        workmanshipWarrantyYears: form.workmanshipWarrantyYears ? parseInt(form.workmanshipWarrantyYears) : undefined,
-      };
-      const method = invite.tender ? "PATCH" : "POST";
-      await apiFetch(`/api/installer-portal/invitations/${invite.id}/tender`, { method, body: JSON.stringify(body) });
+      const body = buildBody();
+      if (isSubmitted) {
+        // Already submitted, non-draft — use PATCH to update
+        await apiFetch(`/api/installer-portal/invitations/${invite.id}/tender`, {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        });
+      } else {
+        // New or draft — submit sealed tender
+        await apiFetch(`/api/installer-portal/invitations/${invite.id}/tender/submit`, {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+      }
       qc.invalidateQueries({ queryKey: ["/api/installer-portal/invitations"] });
       onSuccess();
     } catch (e: any) {
@@ -287,6 +389,71 @@ function TenderForm({ invite, onSuccess }: { invite: Invitation; onSuccess: () =
 
   return (
     <div className="space-y-8">
+      {/* Commercial Breakdown — shown before pricing section for commercial projects */}
+      {isCommercial && (
+        <div>
+          <h3 className="text-lg font-semibold border-b border-border pb-2 mb-4">Commercial Cost Breakdown</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <TField label="ESS Equipment (€)">
+              <Input type="number" value={commercialBreakdown.essEquipment}
+                onChange={e => setCb(p => ({ ...p, essEquipment: e.target.value }))} placeholder="0.00" />
+            </TField>
+            {hasSolar && (
+              <TField label="Solar PV Equipment (€)">
+                <Input type="number" value={commercialBreakdown.solarEquipment}
+                  onChange={e => setCb(p => ({ ...p, solarEquipment: e.target.value }))} placeholder="0.00" />
+              </TField>
+            )}
+            <TField label="Inverter/PCS (€)">
+              <Input type="number" value={commercialBreakdown.inverterPcs}
+                onChange={e => setCb(p => ({ ...p, inverterPcs: e.target.value }))} placeholder="0.00" />
+            </TField>
+            <TField label="Electrical/BOS (€)">
+              <Input type="number" value={commercialBreakdown.electricalBos}
+                onChange={e => setCb(p => ({ ...p, electricalBos: e.target.value }))} placeholder="0.00" />
+            </TField>
+            <TField label="Installation Labour (€)">
+              <Input type="number" value={commercialBreakdown.installationLabour}
+                onChange={e => setCb(p => ({ ...p, installationLabour: e.target.value }))} placeholder="0.00" />
+            </TField>
+            <TField label="Civil/Foundation Works (€)">
+              <Input type="number" value={commercialBreakdown.civilFoundation}
+                onChange={e => setCb(p => ({ ...p, civilFoundation: e.target.value }))} placeholder="0.00" />
+            </TField>
+            <TField label="Engineering & Design (€)">
+              <Input type="number" value={commercialBreakdown.engineeringDesign}
+                onChange={e => setCb(p => ({ ...p, engineeringDesign: e.target.value }))} placeholder="0.00" />
+            </TField>
+            <TField label="Grid Connection & Commissioning (€)">
+              <Input type="number" value={commercialBreakdown.gridConnectionCommissioning}
+                onChange={e => setCb(p => ({ ...p, gridConnectionCommissioning: e.target.value }))} placeholder="0.00" />
+            </TField>
+            <TField label="Monitoring/EMS (€)">
+              <Input type="number" value={commercialBreakdown.monitoringEms}
+                onChange={e => setCb(p => ({ ...p, monitoringEms: e.target.value }))} placeholder="0.00" />
+            </TField>
+            <TField label="VPP Integration (€, optional)">
+              <Input type="number" value={commercialBreakdown.vppIntegration}
+                onChange={e => setCb(p => ({ ...p, vppIntegration: e.target.value }))} placeholder="0.00" />
+            </TField>
+            <TField label="Annual O&M (€/year, optional)">
+              <Input type="number" value={commercialBreakdown.annualOm}
+                onChange={e => setCb(p => ({ ...p, annualOm: e.target.value }))} placeholder="0.00" />
+            </TField>
+            <TField label="Logistics & Travel (€)">
+              <Input type="number" value={commercialBreakdown.logisticsTravel}
+                onChange={e => setCb(p => ({ ...p, logisticsTravel: e.target.value }))} placeholder="0.00" />
+            </TField>
+          </div>
+          {breakdownSum > 0 && (
+            <div className="mt-3 p-3 bg-muted/50 border border-border rounded-lg text-sm">
+              <span className="text-muted-foreground">Breakdown sum (excl. annual O&M): </span>
+              <span className="font-semibold">€{breakdownSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+            </div>
+          )}
+        </div>
+      )}
+
       <div>
         <h3 className="text-lg font-semibold border-b border-border pb-2 mb-4">Pricing</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -330,6 +497,13 @@ function TenderForm({ invite, onSuccess }: { invite: Invitation; onSuccess: () =
             <Input type="number" value={form.leadTimeWeeks} onChange={e => set("leadTimeWeeks", e.target.value)} placeholder="e.g. 4" />
           </TField>
         </div>
+        {isCommercial && (
+          <div className="mt-4">
+            <TField label="Proposed Commissioning Date">
+              <Input type="date" value={proposedCommissioningDate} onChange={e => setProposedCommissioningDate(e.target.value)} />
+            </TField>
+          </div>
+        )}
       </div>
 
       <div>
@@ -366,6 +540,13 @@ function TenderForm({ invite, onSuccess }: { invite: Invitation; onSuccess: () =
             </TField>
           </div>
         </div>
+        {isCommercial && (
+          <div className="mt-4">
+            <TField label="Payment Terms">
+              <Input value={paymentTerms} onChange={e => setPaymentTerms(e.target.value)} placeholder="e.g. 30% upfront, 40% on delivery, 30% on commissioning" />
+            </TField>
+          </div>
+        )}
       </div>
 
       <div>
@@ -382,9 +563,35 @@ function TenderForm({ invite, onSuccess }: { invite: Invitation; onSuccess: () =
         <strong>Sealed tender notice:</strong> Your tender is sealed and confidential. Procura staff can view it for evaluation purposes only. You will not see other installers' bids, how many tenders were received, any rankings, or supplier pricing. Your identity is never shared with the customer.
       </div>
 
-      <Button onClick={submit} disabled={submitting || !form.totalAmountExclVat} className="w-full h-12 text-base font-semibold">
-        {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Submitting...</> : invite.tender ? "Update Tender" : "Submit Sealed Tender"}
-      </Button>
+      {draftSavedAt && !isSubmitted && (
+        <p className="text-xs text-muted-foreground text-center">Draft saved at {draftSavedAt}</p>
+      )}
+
+      {isSubmitted ? (
+        // Already submitted, non-draft — single Update button
+        <Button onClick={submit} disabled={submitting || !form.totalAmountExclVat} className="w-full h-12 text-base font-semibold">
+          {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Updating...</> : "Update Tender"}
+        </Button>
+      ) : (
+        // New or draft — Save Draft + Submit Sealed Tender
+        <div className="flex gap-3">
+          <Button
+            variant="outline"
+            className="flex-1"
+            onClick={saveDraft}
+            disabled={draftSaving || submitting || !form.totalAmountExclVat}
+          >
+            {draftSaving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : "Save Draft"}
+          </Button>
+          <Button
+            className="flex-1 h-12 text-base font-semibold"
+            onClick={submit}
+            disabled={submitting || draftSaving || !form.totalAmountExclVat}
+          >
+            {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Submitting...</> : "Submit Sealed Tender"}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -481,6 +688,8 @@ export default function InstallerPortalPage() {
 
   // Tender form view
   if (activeInvite) {
+    const isCommercial = activeInvite.project?.customerType === "commercial";
+    const hasSolar = activeInvite.project?.projectType?.toLowerCase().includes("solar") ?? false;
     return (
       <PublicLayout>
         <div className="bg-muted/30 min-h-[calc(100vh-4rem)] py-12">
@@ -491,12 +700,17 @@ export default function InstallerPortalPage() {
             <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
               <div className="p-8 border-b border-border bg-muted/10">
                 <h1 className="text-2xl font-bold mb-1">
-                  {activeInvite.tender ? "Update Your Tender" : "Submit Your Tender"}
+                  {activeInvite.tender && !activeInvite.tender.isDraft ? "Update Your Tender" : activeInvite.tender?.isDraft ? "Continue Your Draft Tender" : "Submit Your Tender"}
                 </h1>
                 <p className="text-muted-foreground">Project {activeInvite.project.projectNumber} · {activeInvite.project.municipality}</p>
               </div>
               <div className="p-8">
-                <TenderForm invite={activeInvite} onSuccess={() => setActiveInvite(null)} />
+                <TenderForm
+                  invite={activeInvite}
+                  onSuccess={() => setActiveInvite(null)}
+                  isCommercial={isCommercial}
+                  hasSolar={hasSolar}
+                />
               </div>
             </div>
           </div>

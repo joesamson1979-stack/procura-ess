@@ -25,6 +25,8 @@ export const rfqsTable = pgTable("rfqs", {
   adminNotes: text("admin_notes"),
   surveyData: text("survey_data"),
   attachments: text("attachments"),
+  // Linked to authenticated customer — nullable because anonymous submissions are allowed
+  clerkUserId: text("clerk_user_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

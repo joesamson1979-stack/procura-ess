@@ -5,3 +5,5 @@
 - [CORS production strategy](cors-strategy.md) — CORS_ORIGINS env var controls production allowed origins; always allows *.replit.dev and *.replit.app; dev reflects all
 - [Installer portal sign-in matching](installer-portal-signin.md) — email fallback matches ANY status for status display; clerkUserId auto-link restricted to Approved only
 - [Object storage for installer docs](installer-doc-storage.md) — private GCS bucket provisioned; /api/storage/objects/* requires requireAdminAuth; upload-url endpoint is open (registration is public); objectPath format is /objects/uploads/<uuid>
+- [Customer account & draft architecture](customer-draft-arch.md) — RFQ forms public to start; auth gate at final submit step; localStorage for anon drafts, server rfq_drafts table for signed-in; tender has is_draft/submitted_at lifecycle
+- [Tender draft lifecycle](tender-draft-lifecycle.md) — POST /tender saves draft (isDraft=true, invite stays Accepted); POST /tender/submit finalises (isDraft=false, submittedAt=NOW(), invite→Submitted); PATCH /tender updates draft fields

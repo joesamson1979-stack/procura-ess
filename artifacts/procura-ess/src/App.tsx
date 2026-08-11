@@ -26,6 +26,8 @@ import InstallerApplicationListPage from './pages/admin/installer-application-li
 import InstallerApplicationDetailPage from './pages/admin/installer-application-detail';
 import InstallerRegisterPage from './pages/installer/register';
 import InstallerPortalPage from './pages/installer/portal';
+import CustomerPortalPage from './pages/portal';
+import CommercialPortalPage from './pages/portal-commercial';
 import NotFound from './pages/not-found';
 
 const queryClient = new QueryClient();
@@ -161,6 +163,10 @@ function AppRouter() {
             {/* Installer public routes */}
             <Route path="/installer/register" component={InstallerRegisterPage} />
             <Route path="/installer/portal" component={InstallerPortalPage} />
+
+            {/* Customer portals */}
+            <Route path="/portal" component={CustomerPortalPage} />
+            <Route path="/portal/commercial" component={CommercialPortalPage} />
 
             <Route path='/sign-in/*?' component={SignInPage} />
             <Route path='/sign-up/*?' component={SignUpPage} />

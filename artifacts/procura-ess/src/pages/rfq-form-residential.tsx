@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { useUser, SignIn, SignUp } from "@clerk/react";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,7 @@ const ANNUAL_KWH = ["Under 5,000 kWh", "5,000–10,000 kWh", "10,000–15,000 kW
 const ESS_CAPACITY = ["5–10 kWh (1–2 bedroom)", "10–15 kWh (2–3 bedroom)", "15–20 kWh (3–4 bedroom)", "20–30 kWh (large home / small business)", "30+ kWh (large property / high use)", "Not sure — advise me"];
 const BACKUP_OPTIONS = ["Yes — I want backup power", "No", "Not sure / Tell me more"];
 const ESS_LOCATIONS = ["Garage", "Utility / technical room", "Basement", "Outdoors (weatherproof unit)", "Separate outbuilding", "Other", "Not sure"];
-const SOLAR_KW = ["10 kW", "15 kW", "20 kW", "25 kW", "30 kW", "35 kW", "40 kW", "Not sure"];
+const SOLAR_KW = ["10 kWp", "15 kWp", "20 kWp", "25 kWp", "30 kWp", "35 kWp", "40 kWp", "Not sure"] as const;
 const ROOF_TYPES = ["Pitched — tile / slate", "Pitched — metal / corrugated", "Flat", "Mixed (pitched + flat)", "Not sure"];
 const ROOF_STOREYS = ["Single storey", "Two storeys", "Three+ storeys", "Not sure"];
 const ORIENTATIONS = ["South", "South-East", "South-West", "East–West split", "North (limited)", "Not sure"];
@@ -78,6 +79,7 @@ interface Survey {
   existingInverterModel: string;
   existingInstallYear: string;
   existingInverterDecision: string;
+  newSolarDesiredKw: string;
   roofType: string;
   roofStoreys: string;
   roofOrientation: string;
@@ -105,6 +107,7 @@ const INIT: Survey = {
   essCapacityKwh: "", backupWanted: "", backupScope: "", backupKeyLoads: "", essLocation: "",
   hasExistingSolar: "",
   existingSolarKw: "", existingPanelCount: "", existingInverterModel: "", existingInstallYear: "", existingInverterDecision: "",
+  newSolarDesiredKw: "",
   roofType: "", roofStoreys: "", roofOrientation: "", roofShading: "", roofObstructions: [],
   essToBoardDistance: "", essToSolarBoardDistance: "", cableRouteComplexity: "",
   evCharging: "", vppInterest: "", accessNotes: "",
@@ -134,7 +137,18 @@ function getActiveIndices(goals: string[]): number[] {
   return indices;
 }
 
+// ─── HEIC/HEIF helper ─────────────────────────────────────────────────────────
+
+function resolveContentType(file: File): string {
+  const n = file.name.toLowerCase();
+  if (n.endsWith('.heic') || n.endsWith('.heif')) return 'image/heic';
+  return file.type || 'application/octet-stream';
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
+
+const DRAFT_KEY = 'procura_draft_residential';
+const BASE = import.meta.env.BASE_URL.replace(/\/$/g, '');
 
 export default function ResidentialRfqForm() {
   const [, setLocation] = useLocation();
@@ -145,6 +159,10 @@ export default function ResidentialRfqForm() {
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [draftSaved, setDraftSaved] = useState(false);
+
+  const { isLoaded: clerkLoaded, isSignedIn } = useUser();
+  const [showSignUp, setShowSignUp] = useState(false);
 
   const activeIndices = getActiveIndices(survey.goals);
   const currentStep = activeIndices[stepIndex]; // 0-7 logical step number
@@ -167,9 +185,71 @@ export default function ResidentialRfqForm() {
         : [...s.roofObstructions, item],
     }));
 
+  // ─── LocalStorage draft save ───────────────────────────────────────────────
+
+  useEffect(() => {
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ survey, attachments, stepIndex })); } catch {}
+  }, [survey, attachments, stepIndex]);
+
+  // ─── LocalStorage draft restore on mount ──────────────────────────────────
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved.survey?.nameOrCompany || (saved.survey?.goals?.length > 0)) {
+        setSurvey(prev => ({ ...prev, ...saved.survey }));
+        if (Array.isArray(saved.attachments) && saved.attachments.length > 0) setAttachments(saved.attachments);
+        if (typeof saved.stepIndex === 'number' && saved.stepIndex > 0) setStepIndex(saved.stepIndex);
+      }
+    } catch {}
+  }, []);
+
+  // ─── Server autosave (signed-in users, debounced 2.5s) ───────────────────
+
+  useEffect(() => {
+    if (!isSignedIn || stepIndex === 0) return;
+    const timer = setTimeout(async () => {
+      try {
+        await fetch(`${BASE}/api/customer-portal/draft/residential`, {
+          method: 'PUT',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ draftData: { survey, attachments, stepIndex } }),
+        });
+      } catch {}
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [survey, attachments, stepIndex, isSignedIn]);
+
+  // ─── Load server draft when signed in ────────────────────────────────────
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    fetch(`${BASE}/api/customer-portal/draft/residential`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data?.draftData) return;
+        const { survey: s, attachments: a, stepIndex: si } = data.draftData;
+        if (s?.nameOrCompany || s?.goals?.length > 0) {
+          setSurvey(prev => ({ ...prev, ...s }));
+          if (Array.isArray(a) && a.length > 0) setAttachments(a);
+          if (typeof si === 'number' && si > 0) setStepIndex(si);
+        }
+      })
+      .catch(() => {});
+  }, [isSignedIn]);
+
+  // ─── Upload ───────────────────────────────────────────────────────────────
+
   async function uploadFile(slotId: string, label: string, file: File) {
+    if (file.size > 20 * 1024 * 1024) {
+      setUploadErrors(p => ({ ...p, [slotId]: "File is too large (max 20 MB). Please compress or choose a smaller file." }));
+      return;
+    }
     const allowed = ["application/pdf", "image/jpeg", "image/png", "image/heic", "image/heif"];
-    const ct = file.type || "application/octet-stream";
+    const ct = resolveContentType(file);
     if (!allowed.includes(ct)) {
       setUploadErrors(p => ({ ...p, [slotId]: "Accepted formats: PDF, JPG, PNG, HEIC" }));
       return;
@@ -233,6 +313,10 @@ export default function ResidentialRfqForm() {
         throw new Error(data.error || "Submission failed");
       }
       const data = await res.json();
+      localStorage.removeItem(DRAFT_KEY);
+      if (isSignedIn) {
+        fetch(`${BASE}/api/customer-portal/draft/residential`, { method: 'DELETE', credentials: 'include' }).catch(() => {});
+      }
       setLocation(`/rfq/success?rfqNumber=${encodeURIComponent(data.rfqNumber)}`);
     } catch (e: any) {
       setError(e.message || "Submission failed. Please try again.");
@@ -244,6 +328,8 @@ export default function ResidentialRfqForm() {
   const canGoNext = () => {
     if (currentStep === 0) return !!(survey.nameOrCompany && survey.email && survey.phone && survey.municipality);
     if (currentStep === 1) return survey.goals.length > 0;
+    if (currentStep === 2) return !!survey.essCapacityKwh;
+    if (currentStep === 3) return !!survey.hasExistingSolar;
     return true;
   };
 
@@ -437,7 +523,7 @@ export default function ResidentialRfqForm() {
                     <section className="space-y-5 p-5 bg-muted/20 border border-border/50 rounded-xl">
                       <h3 className="font-semibold">Existing Solar System Details</h3>
                       <Field label="Panel capacity (kW)" hint="usually on your inverter or system documentation">
-                        <RadioGrid name="existKw" value={survey.existingSolarKw} onChange={v => set("existingSolarKw", v)} options={SOLAR_KW} cols={4} />
+                        <RadioGrid name="existKw" value={survey.existingSolarKw} onChange={v => set("existingSolarKw", v)} options={SOLAR_KW as unknown as string[]} cols={4} />
                       </Field>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <Field label="Number of panels" hint="if known">
@@ -476,6 +562,13 @@ export default function ResidentialRfqForm() {
                   {survey.hasExistingSolar === "No — I want new solar installed" && (
                     <section className="space-y-5 p-5 bg-muted/20 border border-border/50 rounded-xl">
                       <h3 className="font-semibold">New Solar — Roof Details</h3>
+
+                      <section className="space-y-4">
+                        <h3 className="font-semibold">Preferred Solar Capacity</h3>
+                        <p className="text-sm text-muted-foreground">What solar capacity are you looking for? Installers will confirm sizing based on your roof.</p>
+                        <RadioGrid name="newSolarKw" value={survey.newSolarDesiredKw} onChange={v => set("newSolarDesiredKw", v)} options={SOLAR_KW as unknown as string[]} cols={4} />
+                      </section>
+
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <Field label="Roof type">
                           <RadioGrid name="roofType" value={survey.roofType} onChange={v => set("roofType", v)} options={ROOF_TYPES} cols={1} />
@@ -667,6 +760,7 @@ export default function ResidentialRfqForm() {
                       ) : (
                         <>
                           <SR label="New Solar" value="Yes" />
+                          {survey.newSolarDesiredKw && <SR label="Desired Capacity" value={survey.newSolarDesiredKw} />}
                           {survey.roofType && <SR label="Roof Type" value={survey.roofType} />}
                           {survey.roofStoreys && <SR label="Storeys" value={survey.roofStoreys} />}
                           {survey.roofOrientation && <SR label="Orientation" value={survey.roofOrientation} />}
@@ -699,6 +793,23 @@ export default function ResidentialRfqForm() {
                     </SummarySection>
                   )}
 
+                  {/* Auth gate */}
+                  {!isSignedIn && (
+                    <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="px-4 py-3 bg-muted/40 border-b border-border">
+                        <p className="text-sm font-semibold">Sign in or create an account to submit</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Your entered data is preserved. Create a free account to submit and track your quote.</p>
+                      </div>
+                      <div className="p-4">
+                        <div className="flex gap-2 mb-4">
+                          <button onClick={() => setShowSignUp(false)} className={`text-sm px-3 py-1.5 rounded border transition-colors ${!showSignUp ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-muted/30"}`}>Sign In</button>
+                          <button onClick={() => setShowSignUp(true)} className={`text-sm px-3 py-1.5 rounded border transition-colors ${showSignUp ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-muted/30"}`}>Create Account</button>
+                        </div>
+                        {showSignUp ? <SignUp routing="hash" /> : <SignIn routing="hash" />}
+                      </div>
+                    </div>
+                  )}
+
                   {error && (
                     <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">{error}</div>
                   )}
@@ -713,6 +824,15 @@ export default function ResidentialRfqForm() {
                 <Button variant="outline" onClick={() => setStepIndex(i => Math.max(0, i - 1))} disabled={stepIndex === 0}>
                   <ArrowLeft className="w-4 h-4 mr-2" />Previous
                 </Button>
+                {stepIndex > 0 && stepIndex < totalVisible - 1 && (
+                  <Button variant="outline" size="sm" onClick={() => {
+                    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ survey, attachments, stepIndex })); } catch {}
+                    setDraftSaved(true);
+                    setTimeout(() => setDraftSaved(false), 2000);
+                  }}>
+                    {draftSaved ? "Saved ✓" : "Save Draft"}
+                  </Button>
+                )}
                 {stepIndex < totalVisible - 1 ? (
                   <Button onClick={() => setStepIndex(i => i + 1)} disabled={!canGoNext()}>
                     Next<ArrowRight className="w-4 h-4 ml-2" />
@@ -720,7 +840,7 @@ export default function ResidentialRfqForm() {
                 ) : (
                   <Button
                     onClick={handleSubmit}
-                    disabled={submitting || !survey.nameOrCompany || !survey.email || !survey.phone || !survey.municipality}>
+                    disabled={submitting || !isSignedIn || !survey.nameOrCompany || !survey.email || !survey.phone || !survey.municipality}>
                     {submitting
                       ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting…</>
                       : "Submit Quote Request"}

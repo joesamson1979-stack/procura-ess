@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
+import { useUser, SignIn, SignUp } from "@clerk/react";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2, Lock } from "lucide-react";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
+
+const DRAFT_KEY = 'procura_installer_draft';
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const CAPABILITIES = [
   { id: "residential_ess", label: "Residential Energy Storage Systems (ESS)" },
@@ -79,8 +83,10 @@ interface FormData {
   maxCommercialEssKw: string; maxSolarKwp: string; references: string;
   // Insurance
   publicLiabilityInsurer: string; publicLiabilityPolicyNumber: string; publicLiabilityExpiry: string;
+  publicLiabilityCoverageAmount: string;
   hasProfessionalIndemnity: string;
   professionalIndemnityInsurer: string; professionalIndemnityExpiry: string;
+  professionalIndemnityCoverageAmount: string;
   hasIso9001: string; otherCertifications: string;
   // About
   teamDescription: string;
@@ -149,8 +155,10 @@ const INIT: FormData = {
   brandsInstalled: "", essInstallationsLast12Months: "", largestProjectKwh: "",
   maxCommercialEssKw: "", maxSolarKwp: "", references: "",
   publicLiabilityInsurer: "", publicLiabilityPolicyNumber: "", publicLiabilityExpiry: "",
+  publicLiabilityCoverageAmount: "",
   hasProfessionalIndemnity: "yes",
   professionalIndemnityInsurer: "", professionalIndemnityExpiry: "",
+  professionalIndemnityCoverageAmount: "",
   hasIso9001: "no", otherCertifications: "",
   teamDescription: "",
 
@@ -172,6 +180,8 @@ const INIT: FormData = {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function InstallerRegisterPage() {
+  const { isLoaded: clerkLoaded, isSignedIn, user } = useUser();
+  const [showRegSignUp, setShowRegSignUp] = useState(true);
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<string | null>(null);
@@ -180,6 +190,79 @@ export default function InstallerRegisterPage() {
   const [uploadingDocs, setUploadingDocs] = useState<Record<string, boolean>>({});
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const [form, setForm] = useState<FormData>(INIT);
+  const [draftSaved, setDraftSaved] = useState(false);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ─── Draft: Restore from server on sign-in ────────────────────────────────
+  useEffect(() => {
+    if (!isSignedIn) return;
+    (async () => {
+      try {
+        const res = await fetch(`${BASE}/api/installer-applications/draft`, { credentials: "include" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.form?.companyName) {
+            setForm(data.form);
+            if (data.uploadedDocs) setUploadedDocs(data.uploadedDocs);
+            if (typeof data.step === "number") setStep(data.step);
+          }
+        } else {
+          // Fall back to localStorage
+          try {
+            const raw = localStorage.getItem(DRAFT_KEY);
+            if (raw) {
+              const saved = JSON.parse(raw);
+              if (saved?.form?.companyName) {
+                setForm(saved.form);
+                if (saved.uploadedDocs) setUploadedDocs(saved.uploadedDocs);
+                if (typeof saved.step === "number") setStep(saved.step);
+              }
+            }
+          } catch {}
+        }
+      } catch {
+        // Fall back to localStorage
+        try {
+          const raw = localStorage.getItem(DRAFT_KEY);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            if (saved?.form?.companyName) {
+              setForm(saved.form);
+              if (saved.uploadedDocs) setUploadedDocs(saved.uploadedDocs);
+              if (typeof saved.step === "number") setStep(saved.step);
+            }
+          }
+        } catch {}
+      }
+    })();
+  }, [isSignedIn]);
+
+  // ─── Draft: Save to localStorage on changes ───────────────────────────────
+  useEffect(() => {
+    if (!isSignedIn) return;
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, uploadedDocs, step }));
+    } catch {}
+  }, [form, uploadedDocs, step, isSignedIn]);
+
+  // ─── Draft: Autosave to server (debounced 2.5s) ───────────────────────────
+  useEffect(() => {
+    if (!isSignedIn) return;
+    if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = setTimeout(async () => {
+      try {
+        await fetch(`${BASE}/api/installer-applications/draft`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ form, uploadedDocs, step }),
+        });
+      } catch {}
+    }, 2500);
+    return () => {
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    };
+  }, [form, uploadedDocs, step, isSignedIn]);
 
   const set = (field: keyof FormData, value: string) =>
     setForm(f => ({ ...f, [field]: value }));
@@ -274,12 +357,15 @@ export default function InstallerRegisterPage() {
           solarPerKwEur: form.benchmarkSolarPerKwEur,
         },
         commercialBands: form.commercialBands,
+        publicLiabilityCoverageAmount: form.publicLiabilityCoverageAmount,
+        professionalIndemnityCoverageAmount: form.professionalIndemnityCoverageAmount,
       };
 
       const res = await fetch("/api/installer-applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          clerkUserId: user?.id,
           companyName: form.companyName,
           businessId: form.businessId,
           website: form.website,
@@ -319,12 +405,70 @@ export default function InstallerRegisterPage() {
       });
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
+
+      // Clear draft on successful submission
+      try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      if (isSignedIn) {
+        try {
+          await fetch(`${BASE}/api/installer-applications/draft`, { method: "DELETE", credentials: "include" });
+        } catch {}
+      }
+
       setSubmitted(data.applicationNumber);
     } catch (e: any) {
       setError(e.message || "Submission failed. Please try again.");
     } finally {
       setSubmitting(false);
     }
+  }
+
+  // ─── Early return: Clerk loading ──────────────────────────────────────────
+  if (!clerkLoaded) {
+    return (
+      <PublicLayout>
+        <div className="flex justify-center items-center min-h-[60vh]">
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  // ─── Early return: Not signed in ──────────────────────────────────────────
+  if (!isSignedIn) {
+    return (
+      <PublicLayout>
+        <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-muted/30 px-4 py-20">
+          <div className="w-full max-w-md">
+            <div className="text-center mb-8">
+              <h1 className="text-2xl font-bold mb-2">Join Our Installer Network</h1>
+              <p className="text-muted-foreground text-sm">
+                First, create your account. This lets you save your progress and access the portal once approved.
+              </p>
+            </div>
+            <div className="flex gap-2 mb-6">
+              <Button
+                variant={showRegSignUp ? "default" : "outline"}
+                className="flex-1"
+                onClick={() => setShowRegSignUp(true)}
+              >
+                Create Account
+              </Button>
+              <Button
+                variant={!showRegSignUp ? "default" : "outline"}
+                className="flex-1"
+                onClick={() => setShowRegSignUp(false)}
+              >
+                Sign In
+              </Button>
+            </div>
+            {showRegSignUp
+              ? <SignUp routing="hash" />
+              : <SignIn routing="hash" />
+            }
+          </div>
+        </div>
+      </PublicLayout>
+    );
   }
 
   // ─── Success Screen ────────────────────────────────────────────────────────
@@ -589,6 +733,9 @@ export default function InstallerRegisterPage() {
                       <Field label="Policy Expiry Date">
                         <Input type="date" value={form.publicLiabilityExpiry} onChange={e => set("publicLiabilityExpiry", e.target.value)} />
                       </Field>
+                      <Field label="Coverage Amount (€)">
+                        <Input type="number" value={form.publicLiabilityCoverageAmount} onChange={e => set("publicLiabilityCoverageAmount", e.target.value)} placeholder="e.g. 2000000" />
+                      </Field>
                     </div>
                   </div>
 
@@ -604,6 +751,9 @@ export default function InstallerRegisterPage() {
                         </Field>
                         <Field label="Policy Expiry Date">
                           <Input type="date" value={form.professionalIndemnityExpiry} onChange={e => set("professionalIndemnityExpiry", e.target.value)} />
+                        </Field>
+                        <Field label="Coverage Amount (€)">
+                          <Input type="number" value={form.professionalIndemnityCoverageAmount} onChange={e => set("professionalIndemnityCoverageAmount", e.target.value)} placeholder="e.g. 1000000" />
                         </Field>
                       </div>
                     )}
@@ -876,10 +1026,25 @@ export default function InstallerRegisterPage() {
               )}
 
               {/* Navigation */}
-              <div className="flex justify-between pt-4 border-t border-border">
+              <div className="flex justify-between items-center pt-4 border-t border-border gap-2">
                 <Button variant="outline" onClick={() => setStep(s => s - 1)} disabled={step === 0}>
                   <ArrowLeft className="w-4 h-4 mr-2" />Previous
                 </Button>
+                {step > 0 && step < STEPS.length - 1 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      try {
+                        localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, uploadedDocs, step }));
+                      } catch {}
+                      setDraftSaved(true);
+                      setTimeout(() => setDraftSaved(false), 2000);
+                    }}
+                  >
+                    {draftSaved ? "Saved ✓" : "Save Draft"}
+                  </Button>
+                )}
                 {step < STEPS.length - 1 ? (
                   <Button onClick={() => setStep(s => s + 1)}>
                     Next<ArrowRight className="w-4 h-4 ml-2" />

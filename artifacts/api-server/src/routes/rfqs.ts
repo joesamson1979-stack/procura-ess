@@ -10,6 +10,7 @@ import {
 } from "@workspace/api-zod";
 import { requireAdminAuth } from "../lib/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { getAuth } from "@clerk/express";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -24,6 +25,9 @@ ensureRfqSequence().catch((err) =>
   console.error("[rfq-sequence] failed to create sequence:", err)
 );
 
+// File-size limit: 20 MB
+const MAX_BYTES = 20 * 1024 * 1024;
+
 // POST /rfqs/upload-url — no auth (customer survey forms are public)
 // Accepts PDF, images, and spreadsheet formats for site survey attachments.
 const RFQ_UPLOAD_ALLOWED = [
@@ -32,13 +36,22 @@ const RFQ_UPLOAD_ALLOWED = [
   "image/png",
   "image/heic",
   "image/heif",
+  "image/heic-sequence",
+  "image/heif-sequence",
   "application/vnd.ms-excel",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "text/csv",
 ];
 
 router.post("/rfqs/upload-url", async (req, res): Promise<void> => {
-  const { contentType } = req.body ?? {};
+  const { contentType, fileSize } = req.body ?? {};
+
+  // File-size guard (client reports size; real guard is GCS upload limit)
+  if (fileSize && fileSize > MAX_BYTES) {
+    res.status(400).json({ error: "File exceeds the 20 MB limit" });
+    return;
+  }
+
   if (!contentType || !RFQ_UPLOAD_ALLOWED.includes(contentType)) {
     res.status(400).json({
       error: "Only PDF, JPEG, PNG, HEIC, XLS, XLSX, and CSV files are allowed",
@@ -58,6 +71,8 @@ router.post("/rfqs/upload-url", async (req, res): Promise<void> => {
 // POST /rfqs — public, anyone can submit
 // Core fields are validated by CreateRfqBody Zod schema.
 // surveyData and attachments are stored as JSON strings and bypass Zod validation.
+// If the request carries a valid Clerk session, clerkUserId is stored so the
+// customer portal can retrieve this RFQ later.
 router.post("/rfqs", async (req, res): Promise<void> => {
   const parsed = CreateRfqBody.safeParse(req.body);
   if (!parsed.success) {
@@ -81,9 +96,13 @@ router.post("/rfqs", async (req, res): Promise<void> => {
       ? JSON.stringify(req.body.attachments)
       : undefined;
 
+  // Link the authenticated customer if a Clerk session is present
+  const auth = getAuth(req);
+  const clerkUserId = auth?.userId ?? null;
+
   const [rfq] = await db
     .insert(rfqsTable)
-    .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments })
+    .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments, clerkUserId })
     .returning();
 
   res.status(201).json(rfq);
