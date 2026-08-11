@@ -3,13 +3,26 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Procura ESS API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: rfqs
+    description: Request for Quotation operations
+  - name: manufacturers
+    description: Manufacturer operations
+  - name: products
+    description: Product operations
+  - name: suppliers
+    description: Supplier operations
+  - name: installers
+    description: Installer operations
+  - name: admin
+    description: Admin dashboard operations
+
 paths:
   /healthz:
     get:
@@ -24,7 +37,610 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # RFQ Endpoints
+  /rfqs:
+    get:
+      operationId: listRfqs
+      tags: [rfqs]
+      summary: List all RFQs (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of RFQs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Rfq"
+        "401":
+          description: Unauthorized
+    post:
+      operationId: createRfq
+      tags: [rfqs]
+      summary: Submit a new RFQ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RfqInput"
+      responses:
+        "201":
+          description: RFQ created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rfq"
+        "400":
+          description: Invalid input
+
+  /rfqs/{id}:
+    get:
+      operationId: getRfq
+      tags: [rfqs]
+      summary: Get a single RFQ (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: RFQ detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rfq"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    patch:
+      operationId: updateRfq
+      tags: [rfqs]
+      summary: Update RFQ status (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RfqUpdate"
+      responses:
+        "200":
+          description: Updated RFQ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rfq"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+
+  # Admin Dashboard
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [admin]
+      summary: Get admin dashboard statistics
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+        "401":
+          description: Unauthorized
+
+  /admin/rfq-activity:
+    get:
+      operationId: getRfqActivity
+      tags: [admin]
+      summary: Recent RFQ activity feed
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Recent RFQs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Rfq"
+        "401":
+          description: Unauthorized
+
+  # Manufacturers
+  /manufacturers:
+    get:
+      operationId: listManufacturers
+      tags: [manufacturers]
+      summary: List all manufacturers
+      responses:
+        "200":
+          description: List of manufacturers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Manufacturer"
+    post:
+      operationId: createManufacturer
+      tags: [manufacturers]
+      summary: Create a manufacturer (admin)
+      security:
+        - clerkAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManufacturerInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Manufacturer"
+        "401":
+          description: Unauthorized
+
+  /manufacturers/{id}:
+    get:
+      operationId: getManufacturer
+      tags: [manufacturers]
+      summary: Get a manufacturer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Manufacturer detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Manufacturer"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateManufacturer
+      tags: [manufacturers]
+      summary: Update a manufacturer (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManufacturerUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Manufacturer"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteManufacturer
+      tags: [manufacturers]
+      summary: Delete a manufacturer (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+
+  # Products
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List all products
+      parameters:
+        - name: manufacturerId
+          in: query
+          schema:
+            type: integer
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Create a product (admin)
+      security:
+        - clerkAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "401":
+          description: Unauthorized
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update a product (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete a product (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+
+  # Suppliers
+  /suppliers:
+    get:
+      operationId: listSuppliers
+      tags: [suppliers]
+      summary: List all suppliers (admin)
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: List of suppliers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Supplier"
+        "401":
+          description: Unauthorized
+    post:
+      operationId: createSupplier
+      tags: [suppliers]
+      summary: Create a supplier (admin)
+      security:
+        - clerkAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+        "401":
+          description: Unauthorized
+
+  /suppliers/{id}:
+    get:
+      operationId: getSupplier
+      tags: [suppliers]
+      summary: Get a supplier (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Supplier detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    patch:
+      operationId: updateSupplier
+      tags: [suppliers]
+      summary: Update a supplier (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteSupplier
+      tags: [suppliers]
+      summary: Delete a supplier (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+
+  # Installers
+  /installers:
+    get:
+      operationId: listInstallers
+      tags: [installers]
+      summary: List all installers (admin)
+      security:
+        - clerkAuth: []
+      responses:
+        "200":
+          description: List of installers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Installer"
+        "401":
+          description: Unauthorized
+    post:
+      operationId: createInstaller
+      tags: [installers]
+      summary: Create an installer (admin)
+      security:
+        - clerkAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstallerInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Installer"
+        "401":
+          description: Unauthorized
+
+  /installers/{id}:
+    get:
+      operationId: getInstaller
+      tags: [installers]
+      summary: Get an installer (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Installer detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Installer"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    patch:
+      operationId: updateInstaller
+      tags: [installers]
+      summary: Update an installer (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstallerUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Installer"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteInstaller
+      tags: [installers]
+      summary: Delete an installer (admin)
+      security:
+        - clerkAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+        "404":
+          description: Not found
+
 components:
+  securitySchemes:
+    clerkAuth:
+      type: http
+      scheme: bearer
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +650,439 @@ components:
       required:
         - status
 
+    Rfq:
+      type: object
+      required:
+        - id
+        - rfqNumber
+        - status
+        - company
+        - contactName
+        - email
+        - phone
+        - municipality
+        - projectType
+        - customerType
+        - requestedCapacityKwh
+        - hasSolar
+        - backupRequired
+        - vppInterest
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        rfqNumber:
+          type: string
+        status:
+          type: string
+        company:
+          type: string
+        contactName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        municipality:
+          type: string
+        projectType:
+          type: string
+        customerType:
+          type: string
+          description: "residential or commercial"
+        requestedCapacityKwh:
+          type: ["number", "null"]
+        hasSolar:
+          type: boolean
+        existingSolarCapacityKwp:
+          type: ["number", "null"]
+        existingInverter:
+          type: ["string", "null"]
+        backupRequired:
+          type: boolean
+        vppInterest:
+          type: boolean
+        preferredManufacturer:
+          type: ["string", "null"]
+        targetInstallationDate:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        adminNotes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    RfqInput:
+      type: object
+      required:
+        - company
+        - contactName
+        - email
+        - phone
+        - municipality
+        - projectType
+        - customerType
+        - hasSolar
+        - backupRequired
+        - vppInterest
+      properties:
+        company:
+          type: string
+          minLength: 1
+        contactName:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          minLength: 1
+        municipality:
+          type: string
+          minLength: 1
+        projectType:
+          type: string
+          minLength: 1
+        customerType:
+          type: string
+          enum: [residential, commercial]
+        requestedCapacityKwh:
+          type: number
+        hasSolar:
+          type: boolean
+        existingSolarCapacityKwp:
+          type: number
+        existingInverter:
+          type: string
+        backupRequired:
+          type: boolean
+        vppInterest:
+          type: boolean
+        preferredManufacturer:
+          type: string
+        targetInstallationDate:
+          type: string
+        notes:
+          type: string
+
+    RfqUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [New, InReview, Quoted, Won, Lost, Cancelled]
+        adminNotes:
+          type: string
+
+    AdminStats:
+      type: object
+      required:
+        - totalRfqs
+        - newRfqs
+        - inReviewRfqs
+        - quotedRfqs
+        - wonRfqs
+        - totalInstallers
+        - totalProducts
+        - totalManufacturers
+        - totalSuppliers
+      properties:
+        totalRfqs:
+          type: integer
+        newRfqs:
+          type: integer
+        inReviewRfqs:
+          type: integer
+        quotedRfqs:
+          type: integer
+        wonRfqs:
+          type: integer
+        totalInstallers:
+          type: integer
+        totalProducts:
+          type: integer
+        totalManufacturers:
+          type: integer
+        totalSuppliers:
+          type: integer
+
+    Manufacturer:
+      type: object
+      required:
+        - id
+        - name
+        - country
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        country:
+          type: string
+        website:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        logoUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ManufacturerInput:
+      type: object
+      required:
+        - name
+        - country
+      properties:
+        name:
+          type: string
+          minLength: 1
+        country:
+          type: string
+          minLength: 1
+        website:
+          type: string
+        description:
+          type: string
+        logoUrl:
+          type: string
+
+    ManufacturerUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        country:
+          type: string
+        website:
+          type: string
+        description:
+          type: string
+        logoUrl:
+          type: string
+
+    Product:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - manufacturerId
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+        manufacturerId:
+          type: integer
+        manufacturerName:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        capacityKwh:
+          type: ["number", "null"]
+        powerKw:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProductInput:
+      type: object
+      required:
+        - name
+        - category
+        - manufacturerId
+      properties:
+        name:
+          type: string
+          minLength: 1
+        category:
+          type: string
+          minLength: 1
+        manufacturerId:
+          type: integer
+        description:
+          type: string
+        capacityKwh:
+          type: number
+        powerKw:
+          type: number
+
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        category:
+          type: string
+        manufacturerId:
+          type: integer
+        description:
+          type: string
+        capacityKwh:
+          type: number
+        powerKw:
+          type: number
+
+    Supplier:
+      type: object
+      required:
+        - id
+        - name
+        - country
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        country:
+          type: string
+        contactEmail:
+          type: ["string", "null"]
+        contactPhone:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    SupplierInput:
+      type: object
+      required:
+        - name
+        - country
+      properties:
+        name:
+          type: string
+          minLength: 1
+        country:
+          type: string
+          minLength: 1
+        contactEmail:
+          type: string
+        contactPhone:
+          type: string
+        website:
+          type: string
+        notes:
+          type: string
+
+    SupplierUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        country:
+          type: string
+        contactEmail:
+          type: string
+        contactPhone:
+          type: string
+        website:
+          type: string
+        notes:
+          type: string
+
+    Installer:
+      type: object
+      required:
+        - id
+        - name
+        - municipality
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        municipality:
+          type: string
+        region:
+          type: ["string", "null"]
+        contactEmail:
+          type: ["string", "null"]
+        contactPhone:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    InstallerInput:
+      type: object
+      required:
+        - name
+        - municipality
+      properties:
+        name:
+          type: string
+          minLength: 1
+        municipality:
+          type: string
+          minLength: 1
+        region:
+          type: string
+        contactEmail:
+          type: string
+        contactPhone:
+          type: string
+        website:
+          type: string
+        notes:
+          type: string
+
+    InstallerUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        municipality:
+          type: string
+        region:
+          type: string
+        contactEmail:
+          type: string
+        contactPhone:
+          type: string
+        website:
+          type: string
+        notes:
+          type: string

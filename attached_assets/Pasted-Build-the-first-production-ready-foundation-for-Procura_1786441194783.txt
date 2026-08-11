@@ -1,0 +1,110 @@
+Build the first production-ready foundation for **Procura ESS**, a Finnish B2B energy-storage sourcing and procurement platform.
+
+For this first build, focus ONLY on four core elements:
+
+1. A relational PostgreSQL database
+2. A secure `/admin` area
+3. A professional public homepage
+4. A working RFQ submission workflow
+
+Use the Procura ESS V1 master specification as the architectural reference.
+
+The database should initially include these tables:
+
+* manufacturers
+* products
+* suppliers
+* supplier_products
+* installers
+* rfqs
+* quotes
+* quote_items
+
+Use proper foreign keys and timestamps.
+
+Supplier pricing, discounts, procurement costs and margins must be private and must never be exposed through public API responses.
+
+The `/admin` area must require authentication and initially provide navigation for:
+
+* Dashboard
+* RFQs
+* Installers
+* Products
+* Manufacturers
+* Suppliers
+
+The public homepage should position Procura ESS as:
+
+**Energy Storage Procurement**
+
+Primary headline:
+
+**Smarter Energy Storage Procurement**
+
+Supporting message:
+
+Procura ESS sources battery storage, hybrid inverters and energy technology for installers and commercial customers across Finland.
+
+Primary CTA:
+
+**Request Trade Pricing**
+
+Secondary CTA:
+
+**Explore Energy Storage**
+
+Include homepage sections for:
+
+* Residential ESS
+* Commercial & Industrial ESS
+* Hybrid Inverters
+* Solar PV
+* VPP-ready solutions
+* How Procura ESS works
+* Installer network CTA
+
+Build one RFQ form that creates an RFQ record in the database.
+
+Initial RFQ fields:
+
+* company
+* contact name
+* email
+* phone
+* municipality
+* project type
+* residential or C&I
+* requested battery capacity
+* existing solar yes/no
+* existing solar capacity
+* existing inverter
+* backup required
+* VPP interest
+* preferred manufacturer
+* target installation date
+* notes
+
+After submission:
+
+* create the RFQ database record
+* assign status `New`
+* create a unique RFQ number
+* show a confirmation screen
+* make the RFQ visible in the admin dashboard
+
+Use a clean Nordic B2B visual style.
+
+Do not build:
+
+* e-commerce checkout
+* payments
+* installer login
+* automated pricing
+* supplier API integrations
+* VPP integrations
+* product configurator
+* complex CRM automation
+
+Keep the code modular and make sure the architecture can support those later without a rebuild.
+
+Before making major architectural choices, explain the proposed stack and database relationships in Replit Plan Mode, then proceed with the build.

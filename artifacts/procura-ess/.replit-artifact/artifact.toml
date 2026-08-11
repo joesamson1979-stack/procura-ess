@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Procura ESS"
+description = "A Finnish B2B energy-storage sourcing and procurement platform. Helps installers and commercial customers across Finland source battery storage, hybrid inverters, and energy technology. Features a professional public homepage, authenticated admin area, and RFQ submission workflow."
+version = "1.0.0"
+id = "artifacts/procura-ess"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18737
+
+[services.development]
+run = "pnpm --filter @workspace/procura-ess run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/procura-ess", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/procura-ess/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18737"
+BASE_PATH = "/"
