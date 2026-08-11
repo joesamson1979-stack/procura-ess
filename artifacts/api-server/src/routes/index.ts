@@ -10,10 +10,12 @@ import quotesRouter from "./quotes";
 import installerApplicationsRouter from "./installer-applications";
 import projectsRouter from "./projects";
 import installerPortalRouter from "./installer-portal";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(storageRouter);
 router.use(rfqsRouter);
 router.use(manufacturersRouter);
 router.use(productsRouter);

@@ -190,7 +190,7 @@ export default function RfqFormPage() {
                       <FormItem>
                         <FormLabel>What Is the Main Goal? *</FormLabel>
                         <FormControl>
-                          <Input placeholder={isCommercial ? "e.g. Peak Shaving, Backup Power, FCR" : "e.g. Lower electricity bills, backup power"} {...field} />
+                          <Input placeholder={isCommercial ? "e.g. Peak demand reduction, grid balancing (FCR), backup power" : "e.g. Lower electricity bills, backup during outages, reduce grid imports"} {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -235,8 +235,9 @@ export default function RfqFormPage() {
                         <div className="space-y-4 p-4 border border-border/50 bg-muted/20 rounded-lg animate-in fade-in zoom-in slide-in-from-top-4 duration-300">
                           <FormField control={form.control} name="existingSolarCapacityKwp" render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Solar Capacity (kWp)</FormLabel>
+                              <FormLabel>{isCommercial ? "Solar System Size (kWp)" : "Solar System Size"}</FormLabel>
                               <FormControl><Input type="number" step="0.1" placeholder="0.0" {...field} value={field.value || ""} /></FormControl>
+                              {!isCommercial && <FormDescription>In kilowatts-peak (kWp) — usually found on your inverter or installer paperwork. Leave blank if unsure.</FormDescription>}
                               <FormMessage />
                             </FormItem>
                           )} />
@@ -263,8 +264,14 @@ export default function RfqFormPage() {
                       <FormField control={form.control} name="vppInterest" render={({ field }) => (
                         <FormItem className="flex flex-row items-center justify-between rounded-lg border border-border p-4">
                           <div className="space-y-0.5">
-                            <FormLabel className="text-base">VPP / FCR Interest</FormLabel>
-                            <FormDescription>Interested in earning revenue through a Virtual Power Plant?</FormDescription>
+                            <FormLabel className="text-base">
+                              {isCommercial ? "Grid Services Interest (VPP / FCR)" : "Earn from your battery"}
+                            </FormLabel>
+                            <FormDescription>
+                              {isCommercial
+                                ? "Interested in VPP aggregation or FCR frequency reserve revenue?"
+                                : "Would you like your battery to earn money by helping balance the electricity grid? We can explain the options at quote stage."}
+                            </FormDescription>
                           </div>
                           <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
                         </FormItem>

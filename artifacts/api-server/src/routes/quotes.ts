@@ -213,7 +213,7 @@ router.patch("/quotes/:id/items/:itemId", requireAdminAuth, async (req, res): Pr
   const [updated] = await db
     .update(quoteItemsTable)
     .set(fields)
-    .where(eq(quoteItemsTable.id, params.data.itemId))
+    .where(and(eq(quoteItemsTable.id, params.data.itemId), eq(quoteItemsTable.quoteId, id)))
     .returning();
 
   if (!updated) { res.status(404).json({ error: "Item not found" }); return; }
@@ -222,7 +222,7 @@ router.patch("/quotes/:id/items/:itemId", requireAdminAuth, async (req, res): Pr
     .select({ ...adminQuoteItemColumns, productName: productsTable.name })
     .from(quoteItemsTable)
     .leftJoin(productsTable, eq(quoteItemsTable.productId, productsTable.id))
-    .where(eq(quoteItemsTable.id, params.data.itemId));
+    .where(and(eq(quoteItemsTable.id, params.data.itemId), eq(quoteItemsTable.quoteId, id)));
 
   res.json(withProduct);
 });
@@ -237,7 +237,7 @@ router.delete("/quotes/:id/items/:itemId", requireAdminAuth, async (req, res): P
 
   const [deleted] = await db
     .delete(quoteItemsTable)
-    .where(eq(quoteItemsTable.id, params.data.itemId))
+    .where(and(eq(quoteItemsTable.id, params.data.itemId), eq(quoteItemsTable.quoteId, params.data.id)))
     .returning();
 
   if (!deleted) { res.status(404).json({ error: "Item not found" }); return; }

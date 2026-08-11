@@ -48,7 +48,10 @@ export const installerApplicationsTable = pgTable("installer_applications", {
   // Insurance & certification
   publicLiabilityInsurer: text("public_liability_insurer"),
   publicLiabilityPolicyNumber: text("public_liability_policy_number"),
+  publicLiabilityExpiry: text("public_liability_expiry"),
   hasProfessionalIndemnity: text("has_professional_indemnity"),
+  professionalIndemnityInsurer: text("professional_indemnity_insurer"),
+  professionalIndemnityExpiry: text("professional_indemnity_expiry"),
   hasIso9001: text("has_iso9001"),
   otherCertifications: text("other_certifications"),
 

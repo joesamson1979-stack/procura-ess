@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2 } from "lucide-react";
 
 const CAPABILITIES = [
   { id: "residential_battery", label: "Residential battery storage" },
@@ -20,6 +20,15 @@ const CAPABILITIES = [
   { id: "dc_coupled", label: "DC-coupled battery systems" },
 ];
 
+const DOC_SLOTS = [
+  { id: "elec_licence", label: "Electrical Contractor Licence (Sähköurakoitsijalupa)" },
+  { id: "tukes", label: "Tukes Registration Certificate" },
+  { id: "seti_kiwa", label: "SETI or Kiwa Certification" },
+  { id: "liability", label: "Public Liability Insurance Certificate" },
+  { id: "indemnity", label: "Professional Indemnity Certificate" },
+  { id: "iso", label: "ISO 9001 or Quality Certification" },
+];
+
 interface FormData {
   companyName: string; businessId: string; website: string; yearsInBusiness: string;
   contactName: string; email: string; phone: string;
@@ -28,19 +37,32 @@ interface FormData {
   licenceRegistrationNumber: string; tukesRegistrationNumber: string; setiOrKiwaNumber: string;
   capabilities: string[];
   brandsInstalled: string; essInstallationsLast12Months: string; largestProjectKwh: string;
-  publicLiabilityInsurer: string; publicLiabilityPolicyNumber: string;
-  hasProfessionalIndemnity: string; hasIso9001: string; otherCertifications: string;
+  publicLiabilityInsurer: string; publicLiabilityPolicyNumber: string; publicLiabilityExpiry: string;
+  hasProfessionalIndemnity: string;
+  professionalIndemnityInsurer: string; professionalIndemnityExpiry: string;
+  hasIso9001: string; otherCertifications: string;
   teamDescription: string;
 }
 
-const STEPS = ["Company & Contact", "Service Area", "Qualifications", "Experience", "Insurance", "About"];
+interface UploadedDoc {
+  docId: string;
+  label: string;
+  objectPath: string;
+  name: string;
+  contentType: string;
+  size: number;
+}
+
+const STEPS = ["Company & Contact", "Service Area", "Qualifications & Docs", "Experience", "Insurance", "About"];
 
 export default function InstallerRegisterPage() {
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [files, setFiles] = useState<{ licence?: File; tukes?: File; insurance?: File; other?: File }>({});
+  const [uploadedDocs, setUploadedDocs] = useState<UploadedDoc[]>([]);
+  const [uploadingDocs, setUploadingDocs] = useState<Record<string, boolean>>({});
+  const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState<FormData>({
     companyName: "", businessId: "", website: "", yearsInBusiness: "",
@@ -50,8 +72,10 @@ export default function InstallerRegisterPage() {
     licenceRegistrationNumber: "", tukesRegistrationNumber: "", setiOrKiwaNumber: "",
     capabilities: [],
     brandsInstalled: "", essInstallationsLast12Months: "", largestProjectKwh: "",
-    publicLiabilityInsurer: "", publicLiabilityPolicyNumber: "",
-    hasProfessionalIndemnity: "yes", hasIso9001: "no", otherCertifications: "",
+    publicLiabilityInsurer: "", publicLiabilityPolicyNumber: "", publicLiabilityExpiry: "",
+    hasProfessionalIndemnity: "yes",
+    professionalIndemnityInsurer: "", professionalIndemnityExpiry: "",
+    hasIso9001: "no", otherCertifications: "",
     teamDescription: "",
   });
 
@@ -66,19 +90,61 @@ export default function InstallerRegisterPage() {
         : [...f.capabilities, id],
     }));
 
+  async function handleDocUpload(docId: string, label: string, file: File) {
+    const allowed = ["application/pdf", "image/jpeg", "image/png"];
+    if (!allowed.includes(file.type)) {
+      setUploadErrors(p => ({ ...p, [docId]: "Only PDF, JPEG, or PNG files are accepted." }));
+      return;
+    }
+    setUploadingDocs(p => ({ ...p, [docId]: true }));
+    setUploadErrors(p => { const n = { ...p }; delete n[docId]; return n; });
+    try {
+      const urlRes = await fetch("/api/installer-applications/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType: file.type }),
+      });
+      if (!urlRes.ok) throw new Error("Could not prepare upload. Please try again.");
+      const { uploadURL, objectPath } = await urlRes.json();
+
+      const putRes = await fetch(uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error("File upload failed. Please try again.");
+
+      setUploadedDocs(prev => {
+        const filtered = prev.filter(d => d.docId !== docId);
+        return [...filtered, { docId, label, objectPath, name: file.name, contentType: file.type, size: file.size }];
+      });
+    } catch (err: any) {
+      setUploadErrors(p => ({ ...p, [docId]: err.message || "Upload failed" }));
+    } finally {
+      setUploadingDocs(p => ({ ...p, [docId]: false }));
+    }
+  }
+
   async function handleSubmit() {
     setSubmitting(true);
     setError(null);
     try {
-      const uploadedDocuments = JSON.stringify(
-        Object.entries(files)
-          .filter(([, f]) => f)
-          .map(([type, f]) => ({ type, name: f!.name, size: f!.size }))
-      );
       const res = await fetch("/api/installer-applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, capabilities: JSON.stringify(form.capabilities), uploadedDocuments }),
+        body: JSON.stringify({
+          ...form,
+          capabilities: JSON.stringify(form.capabilities),
+          uploadedDocuments: JSON.stringify(
+            uploadedDocs.map(d => ({
+              label: d.label,
+              objectPath: d.objectPath,
+              name: d.name,
+              contentType: d.contentType,
+              size: d.size,
+            }))
+          ),
+        }),
       });
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
@@ -217,7 +283,7 @@ export default function InstallerRegisterPage() {
                 </div>
               )}
 
-              {/* Step 2: Qualifications */}
+              {/* Step 2: Qualifications & Documents */}
               {step === 2 && (
                 <div className="space-y-6">
                   <h2 className="text-lg font-semibold">Qualifications & Compliance</h2>
@@ -250,29 +316,56 @@ export default function InstallerRegisterPage() {
                       <Input value={form.setiOrKiwaNumber} onChange={e => set("setiOrKiwaNumber", e.target.value)} placeholder="Cert. number" />
                     </Field>
                   </div>
+
+                  {/* Document uploads */}
                   <div className="space-y-3">
                     <h3 className="font-medium">Supporting Documents</h3>
-                    <div className="p-4 bg-muted/30 border border-border rounded-lg text-sm text-muted-foreground leading-relaxed">
-                      <p className="font-medium text-foreground mb-1">Document submission after approval</p>
-                      <p>
-                        We'll request certified copies of your licences, registrations, and insurance certificates during our review. Please confirm below which documents you hold — this speeds up the verification process.
-                      </p>
-                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      Upload copies of your key licences and certificates now to speed up verification.
+                      Accepted formats: PDF, JPG, PNG. Documents are stored securely and visible only to Procura ESS staff.
+                    </p>
                     <div className="space-y-2 pt-1">
-                      {[
-                        { id: "doc_elec_licence", label: "Electrical Contractor Licence (Sähköurakoitsijalupa)" },
-                        { id: "doc_tukes", label: "Tukes Registration Certificate" },
-                        { id: "doc_seti_kiwa", label: "SETI or Kiwa Certification" },
-                        { id: "doc_liability", label: "Public Liability Insurance Certificate" },
-                        { id: "doc_indemnity", label: "Professional Indemnity Certificate" },
-                        { id: "doc_iso", label: "ISO 9001 or Quality Certification" },
-                      ].map(doc => (
-                        <div key={doc.id} className="flex items-center gap-3 p-3 border border-border rounded-lg hover:bg-muted/20 transition-colors cursor-pointer"
-                          onClick={() => toggleCapability(doc.id)}>
-                          <Checkbox id={doc.id} checked={form.capabilities.includes(doc.id)} onCheckedChange={() => toggleCapability(doc.id)} />
-                          <label htmlFor={doc.id} className="text-sm cursor-pointer">{doc.label}</label>
-                        </div>
-                      ))}
+                      {DOC_SLOTS.map(doc => {
+                        const uploaded = uploadedDocs.find(d => d.docId === doc.id);
+                        const isUploading = uploadingDocs[doc.id];
+                        const uploadError = uploadErrors[doc.id];
+                        return (
+                          <div key={doc.id} className="p-3 border border-border rounded-lg">
+                            <div className="flex items-center justify-between flex-wrap gap-2">
+                              <div className="flex items-center gap-2 flex-1 min-w-0">
+                                {uploaded ? (
+                                  <FileCheck2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                                ) : (
+                                  <UploadCloud className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                                )}
+                                <span className="text-sm truncate">{doc.label}</span>
+                              </div>
+                              <label className={`cursor-pointer flex-shrink-0 ${isUploading ? "pointer-events-none opacity-50" : ""}`}>
+                                <span className="text-xs px-2.5 py-1 rounded border border-border hover:bg-muted/50 transition-colors">
+                                  {isUploading
+                                    ? <><Loader2 className="w-3 h-3 inline animate-spin mr-1" />Uploading…</>
+                                    : uploaded ? "Replace" : "Choose file"}
+                                </span>
+                                <input
+                                  type="file"
+                                  className="hidden"
+                                  accept=".pdf,.jpg,.jpeg,.png"
+                                  disabled={isUploading}
+                                  onChange={e => e.target.files?.[0] && handleDocUpload(doc.id, doc.label, e.target.files[0])}
+                                />
+                              </label>
+                            </div>
+                            {uploaded && !isUploading && (
+                              <p className="text-xs text-emerald-600 mt-1.5 ml-6">
+                                ✓ {uploaded.name} ({(uploaded.size / 1024).toFixed(0)} KB)
+                              </p>
+                            )}
+                            {uploadError && (
+                              <p className="text-xs text-destructive mt-1.5 ml-6">{uploadError}</p>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -301,16 +394,25 @@ export default function InstallerRegisterPage() {
               {step === 4 && (
                 <div className="space-y-6">
                   <h2 className="text-lg font-semibold">Insurance & Certification</h2>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Public Liability Insurance Provider">
-                      <Input value={form.publicLiabilityInsurer} onChange={e => set("publicLiabilityInsurer", e.target.value)} placeholder="e.g. If P&C Insurance" />
-                    </Field>
-                    <Field label="Policy Number">
-                      <Input value={form.publicLiabilityPolicyNumber} onChange={e => set("publicLiabilityPolicyNumber", e.target.value)} placeholder="Policy number" />
-                    </Field>
+
+                  <div className="space-y-4">
+                    <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">Public Liability Insurance</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <Field label="Insurance Provider">
+                        <Input value={form.publicLiabilityInsurer} onChange={e => set("publicLiabilityInsurer", e.target.value)} placeholder="e.g. If P&C Insurance" />
+                      </Field>
+                      <Field label="Policy Number">
+                        <Input value={form.publicLiabilityPolicyNumber} onChange={e => set("publicLiabilityPolicyNumber", e.target.value)} placeholder="Policy number" />
+                      </Field>
+                      <Field label="Policy Expiry Date">
+                        <Input type="date" value={form.publicLiabilityExpiry} onChange={e => set("publicLiabilityExpiry", e.target.value)} />
+                      </Field>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Professional Indemnity Insurance">
+
+                  <div className="space-y-4">
+                    <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">Professional Indemnity Insurance</h3>
+                    <Field label="Do you hold professional indemnity insurance?">
                       <div className="flex gap-4 pt-1">
                         {["yes", "no"].map(v => (
                           <label key={v} className="flex items-center gap-2 cursor-pointer">
@@ -321,6 +423,19 @@ export default function InstallerRegisterPage() {
                         ))}
                       </div>
                     </Field>
+                    {form.hasProfessionalIndemnity === "yes" && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-muted/20 border border-border/50 rounded-lg">
+                        <Field label="Insurer Name">
+                          <Input value={form.professionalIndemnityInsurer} onChange={e => set("professionalIndemnityInsurer", e.target.value)} placeholder="e.g. Fennia" />
+                        </Field>
+                        <Field label="Policy Expiry Date">
+                          <Input type="date" value={form.professionalIndemnityExpiry} onChange={e => set("professionalIndemnityExpiry", e.target.value)} />
+                        </Field>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Field label="ISO 9001 or Equivalent Quality Cert">
                       <div className="flex gap-4 pt-1">
                         {["yes", "no"].map(v => (
@@ -389,23 +504,5 @@ function Field({ label, children, hint, required }: { label: string; children: R
       </Label>
       {children}
     </div>
-  );
-}
-
-function DocUpload({ label, onChange, file }: { label: string; onChange: (f: File) => void; file?: File }) {
-  return (
-    <label className="flex items-center gap-3 p-3 border border-dashed border-border rounded-lg cursor-pointer hover:bg-muted/30 transition-colors">
-      <Upload className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium">{label}</p>
-        {file ? (
-          <p className="text-xs text-primary truncate">{file.name} ({(file.size / 1024).toFixed(0)} KB)</p>
-        ) : (
-          <p className="text-xs text-muted-foreground">Click to upload (PDF, JPG, PNG)</p>
-        )}
-      </div>
-      <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png"
-        onChange={e => e.target.files?.[0] && onChange(e.target.files[0])} />
-    </label>
   );
 }

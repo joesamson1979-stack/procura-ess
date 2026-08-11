@@ -48,7 +48,11 @@ async function getInstallerApp(clerkUserId: string) {
     .where(eq(installerApplicationsTable.clerkUserId, clerkUserId));
   if (byClerk) return byClerk;
 
-  // 2. Slow path: look up Clerk user's primary email, find approved application
+  // 2. Slow path: look up Clerk user's primary email, find any matching application.
+  //    All statuses are returned so the portal can show the correct status banner
+  //    (Pending → "Under Review", MoreInfoRequired → "Additional Info Needed", etc.).
+  //    Auto-linking (writing clerkUserId) is deferred until the application is Approved
+  //    so the unique clerk_user_id constraint is not prematurely consumed.
   try {
     const clerkUser = await clerkClient.users.getUser(clerkUserId);
     const primaryEmail = clerkUser.emailAddresses.find(
@@ -57,20 +61,16 @@ async function getInstallerApp(clerkUserId: string) {
 
     if (!primaryEmail) return null;
 
-    // Only link Approved applications — linking a Pending/Rejected/Suspended
-    // account would be misleading; they cannot access invitations anyway.
     const [byEmail] = await db
       .select()
       .from(installerApplicationsTable)
-      .where(and(
-        eq(installerApplicationsTable.email, primaryEmail),
-        eq(installerApplicationsTable.status, "Approved"),
-      ));
+      .where(eq(installerApplicationsTable.email, primaryEmail));
 
     if (!byEmail) return null;
 
-    // Auto-link: write clerkUserId so subsequent calls use the fast path
-    if (!byEmail.clerkUserId) {
+    // Auto-link only for Approved applications; all others can read their status
+    // but the clerkUserId is written only once approval is confirmed.
+    if (byEmail.status === "Approved" && !byEmail.clerkUserId) {
       await db
         .update(installerApplicationsTable)
         .set({ clerkUserId })

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, ArrowLeft, CheckCircle2, XCircle, AlertCircle, RotateCcw, MessageSquare, Building2, MapPin, Zap, Shield, Users } from "lucide-react";
+import { Loader2, ArrowLeft, CheckCircle2, XCircle, AlertCircle, RotateCcw, MessageSquare, Building2, MapPin, Zap, Shield, Users, FileText, ExternalLink } from "lucide-react";
 
 const STATUS_COLORS: Record<string, string> = {
   Pending: "bg-amber-100 text-amber-700 border-amber-200",
@@ -59,10 +59,19 @@ function Section({ title, icon: Icon, children }: { title: string; icon?: React.
 function Row({ label, value }: { label: string; value?: string | number | null }) {
   return (
     <div className="flex flex-col sm:flex-row sm:gap-4 py-2 border-b border-border/50 last:border-0">
-      <span className="text-sm text-muted-foreground w-40 flex-shrink-0">{label}</span>
+      <span className="text-sm text-muted-foreground w-48 flex-shrink-0">{label}</span>
       <span className="text-sm">{value ?? <span className="text-muted-foreground/50 italic">—</span>}</span>
     </div>
   );
+}
+
+function formatDate(dateStr?: string | null) {
+  if (!dateStr) return null;
+  try {
+    return new Date(dateStr).toLocaleDateString("fi-FI");
+  } catch {
+    return dateStr;
+  }
 }
 
 export default function InstallerApplicationDetailPage() {
@@ -98,6 +107,10 @@ export default function InstallerApplicationDetailPage() {
 
   const capabilities: string[] = (() => {
     try { return JSON.parse(app.capabilities || "[]"); } catch { return []; }
+  })();
+
+  const uploadedDocs: Array<{ label: string; objectPath?: string; name: string; contentType?: string; size?: number }> = (() => {
+    try { return JSON.parse(app.uploadedDocuments || "[]"); } catch { return []; }
   })();
 
   return (
@@ -206,11 +219,11 @@ export default function InstallerApplicationDetailPage() {
           </div>
         )}
 
-        {/* Admin notes */}
-        {app.adminNotes && (
+        {/* Admin notes (persisted) */}
+        {app.adminReviewNotes && (
           <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm">
-            <p className="font-medium text-amber-800 mb-1">Admin Notes</p>
-            <p className="text-amber-700">{app.adminNotes}</p>
+            <p className="font-medium text-amber-800 mb-1">Admin Notes (internal)</p>
+            <p className="text-amber-700 whitespace-pre-wrap">{app.adminReviewNotes}</p>
           </div>
         )}
         {app.adminInfoRequestMessage && (
@@ -272,10 +285,17 @@ export default function InstallerApplicationDetailPage() {
             <Row label="Largest Project (kWh)" value={app.largestProjectKwh} />
           </Section>
 
-          <Section title="Insurance" icon={Shield}>
+          <Section title="Insurance & Certification" icon={Shield}>
             <Row label="Liability Insurer" value={app.publicLiabilityInsurer} />
-            <Row label="Policy Number" value={app.publicLiabilityPolicyNumber} />
+            <Row label="Liability Policy Number" value={app.publicLiabilityPolicyNumber} />
+            <Row label="Liability Expiry" value={formatDate(app.publicLiabilityExpiry)} />
             <Row label="Professional Indemnity" value={app.hasProfessionalIndemnity === "yes" ? "Yes" : "No"} />
+            {app.hasProfessionalIndemnity === "yes" && (
+              <>
+                <Row label="Indemnity Insurer" value={app.professionalIndemnityInsurer} />
+                <Row label="Indemnity Expiry" value={formatDate(app.professionalIndemnityExpiry)} />
+              </>
+            )}
             <Row label="ISO 9001 / Quality Cert" value={app.hasIso9001 === "yes" ? "Yes" : "No"} />
             {app.otherCertifications && (
               <div className="pt-2">
@@ -284,6 +304,35 @@ export default function InstallerApplicationDetailPage() {
               </div>
             )}
           </Section>
+
+          {uploadedDocs.length > 0 && (
+            <Section title="Uploaded Documents" icon={FileText}>
+              <div className="space-y-1">
+                {uploadedDocs.map((doc, i) => (
+                  <div key={i} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0 gap-4">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium">{doc.label}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {doc.name}
+                        {doc.size ? ` · ${(doc.size / 1024).toFixed(0)} KB` : ""}
+                        {doc.contentType ? ` · ${doc.contentType}` : ""}
+                      </p>
+                    </div>
+                    {doc.objectPath && (
+                      <a
+                        href={`/api/storage${doc.objectPath}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-xs text-primary hover:underline flex-shrink-0"
+                      >
+                        View / Download <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
 
           {app.teamDescription && (
             <Section title="About the Company">

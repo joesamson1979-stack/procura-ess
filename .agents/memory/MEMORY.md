@@ -3,3 +3,5 @@
 - [Private procurement data boundary](private-data-boundary.md) — supplier pricing and quote item costs have a strict access boundary; utility in api-server/src/lib/private-fields.ts
 - [RFQ and quote number sequences](rfq-quote-sequences.md) — both use Postgres sequences for concurrency-safe unique numbering; sequences are created idempotently at server startup
 - [CORS production strategy](cors-strategy.md) — CORS_ORIGINS env var controls production allowed origins; always allows *.replit.dev and *.replit.app; dev reflects all
+- [Installer portal sign-in matching](installer-portal-signin.md) — email fallback matches ANY status for status display; clerkUserId auto-link restricted to Approved only
+- [Object storage for installer docs](installer-doc-storage.md) — private GCS bucket provisioned; /api/storage/objects/* requires requireAdminAuth; upload-url endpoint is open (registration is public); objectPath format is /objects/uploads/<uuid>
