@@ -23,6 +23,8 @@ export const rfqsTable = pgTable("rfqs", {
   targetInstallationDate: text("target_installation_date"),
   notes: text("notes"),
   adminNotes: text("admin_notes"),
+  surveyData: text("survey_data"),
+  attachments: text("attachments"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

@@ -62,6 +62,7 @@ export const installerApplicationsTable = pgTable("installer_applications", {
   uploadedDocuments: text("uploaded_documents"),
 
   // Admin-only — NEVER returned to installer portal
+  pricingProfile: text("pricing_profile"),
   adminReviewNotes: text("admin_review_notes"),
   adminInfoRequestMessage: text("admin_info_request_message"),
 

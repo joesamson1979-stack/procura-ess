@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql, desc, and } from "drizzle-orm";
+import { eq, sql, desc } from "drizzle-orm";
 import { db, rfqsTable, projectsTable } from "@workspace/db";
 import {
   ListRfqsQueryParams,
@@ -9,8 +9,10 @@ import {
   UpdateRfqBody,
 } from "@workspace/api-zod";
 import { requireAdminAuth } from "../lib/auth";
+import { ObjectStorageService } from "../lib/objectStorage";
 
 const router: IRouter = Router();
+const objectStorageService = new ObjectStorageService();
 
 // Ensure the RFQ sequence exists — idempotent, runs once per server start.
 async function ensureRfqSequence(): Promise<void> {
@@ -22,7 +24,40 @@ ensureRfqSequence().catch((err) =>
   console.error("[rfq-sequence] failed to create sequence:", err)
 );
 
+// POST /rfqs/upload-url — no auth (customer survey forms are public)
+// Accepts PDF, images, and spreadsheet formats for site survey attachments.
+const RFQ_UPLOAD_ALLOWED = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/heic",
+  "image/heif",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/csv",
+];
+
+router.post("/rfqs/upload-url", async (req, res): Promise<void> => {
+  const { contentType } = req.body ?? {};
+  if (!contentType || !RFQ_UPLOAD_ALLOWED.includes(contentType)) {
+    res.status(400).json({
+      error: "Only PDF, JPEG, PNG, HEIC, XLS, XLSX, and CSV files are allowed",
+    });
+    return;
+  }
+  try {
+    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+    const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+    res.json({ uploadURL, objectPath });
+  } catch (err) {
+    console.error("[rfqs/upload-url]", err);
+    res.status(500).json({ error: "Failed to create upload URL" });
+  }
+});
+
 // POST /rfqs — public, anyone can submit
+// Core fields are validated by CreateRfqBody Zod schema.
+// surveyData and attachments are stored as JSON strings and bypass Zod validation.
 router.post("/rfqs", async (req, res): Promise<void> => {
   const parsed = CreateRfqBody.safeParse(req.body);
   if (!parsed.success) {
@@ -37,9 +72,18 @@ router.post("/rfqs", async (req, res): Promise<void> => {
   const year = new Date().getFullYear();
   const rfqNumber = `RFQ-${year}-${seq}`;
 
+  const surveyData =
+    req.body.surveyData != null
+      ? JSON.stringify(req.body.surveyData)
+      : undefined;
+  const attachments =
+    req.body.attachments != null
+      ? JSON.stringify(req.body.attachments)
+      : undefined;
+
   const [rfq] = await db
     .insert(rfqsTable)
-    .values({ ...parsed.data, rfqNumber, status: "New" })
+    .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments })
     .returning();
 
   res.status(201).json(rfq);
@@ -87,28 +131,16 @@ router.patch("/rfqs/:id", requireAdminAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
-
-  const parsed = UpdateRfqBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+  const body = UpdateRfqBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
     return;
   }
-
-  const updateData: Record<string, unknown> = {};
-  if (parsed.data.status !== undefined) updateData.status = parsed.data.status;
-  if (parsed.data.adminNotes !== undefined) updateData.adminNotes = parsed.data.adminNotes;
-
-  if (Object.keys(updateData).length === 0) {
-    res.status(400).json({ error: "No valid fields to update" });
-    return;
-  }
-
   const [updated] = await db
     .update(rfqsTable)
-    .set(updateData)
+    .set(body.data)
     .where(eq(rfqsTable.id, params.data.id))
     .returning();
-
   if (!updated) {
     res.status(404).json({ error: "RFQ not found" });
     return;
@@ -116,64 +148,68 @@ router.patch("/rfqs/:id", requireAdminAuth, async (req, res): Promise<void> => {
   res.json(updated);
 });
 
-// POST /rfqs/:id/qualify — admin only
-// Creates a project from an inbound RFQ inside a transaction with row-level locking.
-// The UNIQUE constraint on projects.rfq_id guarantees exactly one project per RFQ even
-// under concurrent requests; a 409 is returned if a project already exists.
+// POST /rfqs/:id/qualify — convert RFQ to project — admin only
 router.post("/rfqs/:id/qualify", requireAdminAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const rfqId = parseInt(raw, 10);
-  if (isNaN(rfqId)) { res.status(400).json({ error: "Invalid RFQ id" }); return; }
+  if (isNaN(rfqId)) {
+    res.status(400).json({ error: "Invalid RFQ ID" });
+    return;
+  }
+
+  const [rfq] = await db
+    .select()
+    .from(rfqsTable)
+    .where(eq(rfqsTable.id, rfqId));
+  if (!rfq) {
+    res.status(404).json({ error: "RFQ not found" });
+    return;
+  }
+
+  // Check for existing project
+  const [existing] = await db
+    .select({ id: projectsTable.id, projectNumber: projectsTable.projectNumber })
+    .from(projectsTable)
+    .where(eq(projectsTable.rfqId, rfqId));
+  if (existing) {
+    res.status(409).json({
+      error: "A project already exists for this RFQ",
+      projectId: existing.id,
+      projectNumber: existing.projectNumber,
+    });
+    return;
+  }
 
   try {
-    const project = await db.transaction(async (tx) => {
-      // Lock the RFQ row so concurrent qualify calls queue behind this one
-      const lockResult = await tx.execute<{ id: number; status: string; company: string; contact_name: string; email: string; phone: string; municipality: string; project_type: string; customer_type: string; requested_capacity_kwh: number | null; has_solar: boolean; existing_solar_capacity_kwp: number | null; existing_inverter: string | null; backup_required: boolean; vpp_interest: boolean; preferred_manufacturer: string | null; target_installation_date: string | null; notes: string | null }>(
-        sql`SELECT * FROM rfqs WHERE id = ${rfqId} FOR UPDATE`
-      );
-      const rfq = lockResult.rows[0];
-      if (!rfq) throw Object.assign(new Error("RFQ not found"), { statusCode: 404 });
-
-      // Check for existing project — unique constraint will also catch races, but 409 is friendlier
-      const existingResult = await tx.execute<{ id: number; project_number: string }>(
-        sql`SELECT id, project_number FROM projects WHERE rfq_id = ${rfqId}`
-      );
-      const existing = existingResult.rows[0];
-      if (existing) {
-        throw Object.assign(
-          new Error("A project already exists for this RFQ"),
-          { statusCode: 409, projectId: existing.id, projectNumber: existing.project_number }
-        );
-      }
-
-      const prjSeqResult = await tx.execute<{ seqVal: string }>(
+    const project = await db.transaction(async tx => {
+      const projectSeqResult = await tx.execute<{ seqVal: string }>(
         sql`SELECT nextval('project_number_seq') AS "seqVal"`
       );
-      const seq = String(prjSeqResult.rows[0].seqVal).padStart(4, "0");
+      const seq = String(projectSeqResult.rows[0].seqVal).padStart(4, "0");
       const year = new Date().getFullYear();
       const projectNumber = `PRJ-${year}-${seq}`;
 
       const [inserted] = await tx
         .insert(projectsTable)
         .values({
+          rfqId: rfq.id,
           projectNumber,
-          rfqId,
-          status: "Enquiry",
+          status: "Active",
           company: rfq.company,
-          contactName: rfq.contact_name,
+          contactName: rfq.contactName,
           email: rfq.email,
           phone: rfq.phone ?? undefined,
           municipality: rfq.municipality,
-          projectType: rfq.project_type,
-          customerType: rfq.customer_type,
-          requestedCapacityKwh: rfq.requested_capacity_kwh ?? undefined,
-          hasSolar: rfq.has_solar,
-          existingSolarCapacityKwp: rfq.existing_solar_capacity_kwp ?? undefined,
-          existingInverter: rfq.existing_inverter ?? undefined,
-          backupRequired: rfq.backup_required,
-          vppInterest: rfq.vpp_interest,
-          preferredManufacturer: rfq.preferred_manufacturer ?? undefined,
-          targetInstallationDate: rfq.target_installation_date ?? undefined,
+          projectType: rfq.projectType,
+          customerType: rfq.customerType,
+          requestedCapacityKwh: rfq.requestedCapacityKwh ?? undefined,
+          hasSolar: rfq.hasSolar,
+          existingSolarCapacityKwp: rfq.existingSolarCapacityKwp ?? undefined,
+          existingInverter: rfq.existingInverter ?? undefined,
+          backupRequired: rfq.backupRequired,
+          vppInterest: rfq.vppInterest,
+          preferredManufacturer: rfq.preferredManufacturer ?? undefined,
+          targetInstallationDate: rfq.targetInstallationDate ?? undefined,
           customerNotes: rfq.notes ?? undefined,
         })
         .returning();
