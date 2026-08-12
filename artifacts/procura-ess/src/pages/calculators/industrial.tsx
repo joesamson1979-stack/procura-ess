@@ -1,0 +1,1145 @@
+import { useState, useMemo, useRef, useEffect } from "react";
+import { Link } from "wouter";
+import { PublicLayout } from "@/components/public-layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  BarChart, Bar, LineChart, Line, ComposedChart,
+  XAxis, YAxis, CartesianGrid, Tooltip as RTooltip,
+  Legend, ResponsiveContainer, Cell, ReferenceLine,
+} from "recharts";
+import {
+  Info, AlertTriangle, ChevronDown, ChevronUp, TrendingUp,
+  Zap, Building2, Calculator, ExternalLink, Upload,
+  BarChart2, Shield, AlertCircle, DollarSign, CheckCircle2,
+} from "lucide-react";
+import {
+  calculateIndustrial, computeCapex,
+  type IndustrialInputs, type SiteInputs, type BatteryInputs,
+  type CapexInputs, type OpexInputs, type FinancingInputs,
+  type RevenueInputs, type ReserveServiceInputs, type ScenarioOutput,
+} from "@/lib/industrial-calculator-engine";
+import { INDUSTRIAL_DEFAULTS, FINGRID_REFERENCE } from "@/lib/industrial-calculator-data";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+// ─── Formatting helpers ───────────────────────────────────────────────────────
+
+function eur(n: number): string {
+  const a = Math.abs(n);
+  const sign = n < 0 ? "−" : "";
+  if (a >= 1_000_000) return `${sign}€${(a / 1_000_000).toFixed(2)}M`;
+  if (a >= 1_000) return `${sign}€${(a / 1_000).toFixed(1)}k`;
+  return `${sign}€${a.toFixed(0)}`;
+}
+function eurFull(n: number): string {
+  const sign = n < 0 ? "−" : "";
+  return `${sign}€${Math.abs(Math.round(n)).toLocaleString("fi-FI")}`;
+}
+function pct(n: number, dp = 1): string { return `${n.toFixed(dp)}%`; }
+function num(n: number, dp = 1): string { return n.toLocaleString("fi-FI", { minimumFractionDigits: dp, maximumFractionDigits: dp }); }
+
+// ─── CSV interval data parser ─────────────────────────────────────────────────
+
+interface CsvStats {
+  rowCount: number; intervalMinutes: number; totalMWh: number;
+  peakKw: number; minKw: number; avgKw: number; loadFactor: number;
+  coverageNote: string;
+}
+function parseIntervalCSV(text: string): CsvStats | null {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 10) return null;
+  const startIdx = isNaN(Number(lines[0].split(",")[lines[0].split(",").length - 1])) ? 1 : 0;
+  const values: number[] = [];
+  for (let i = startIdx; i < lines.length; i++) {
+    const cols = lines[i].split(",");
+    const last = parseFloat(cols[cols.length - 1]);
+    if (!isNaN(last) && last >= 0) values.push(last);
+  }
+  if (values.length < 100) return null;
+  const n = values.length;
+  const intervalMinutes = n >= 30_000 ? 15 : n >= 7_000 ? 60 : null;
+  if (!intervalMinutes) return null;
+  const totalMWh = values.reduce((a, b) => a + b, 0) * (intervalMinutes / 60) / 1_000;
+  const peakKw = Math.max(...values);
+  const minKw = Math.min(...values);
+  const avgKw = values.reduce((a, b) => a + b, 0) / n;
+  const loadFactor = peakKw > 0 ? avgKw / peakKw : 0;
+  const expectedRows15 = 35_040, expectedRows60 = 8_760;
+  const expected = intervalMinutes === 15 ? expectedRows15 : expectedRows60;
+  const coverageNote =
+    n >= expected * 0.99
+      ? "Full year detected"
+      : `Partial year: ${n} of ${expected} expected rows (${((n / expected) * 100).toFixed(0)}%)`;
+  return { rowCount: n, intervalMinutes, totalMWh, peakKw, minKw, avgKw, loadFactor, coverageNote };
+}
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+function FieldTip({ label, tip, unit }: { label: string; tip?: string; unit?: string }) {
+  return (
+    <div className="flex items-center gap-1 mb-1">
+      <span className="text-sm font-medium text-foreground">{label}</span>
+      {tip && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Info className="w-3.5 h-3.5 text-muted-foreground cursor-help flex-shrink-0" />
+          </TooltipTrigger>
+          <TooltipContent className="max-w-xs text-xs leading-relaxed">{tip}</TooltipContent>
+        </Tooltip>
+      )}
+      {unit && <span className="text-xs text-muted-foreground ml-auto">{unit}</span>}
+    </div>
+  );
+}
+
+function Num({
+  label, value, onChange, min, max, step, unit, tip, hint, disabled,
+}: {
+  label: string; value: number; onChange: (v: number) => void;
+  min?: number; max?: number; step?: number; unit?: string; tip?: string; hint?: string; disabled?: boolean;
+}) {
+  return (
+    <div className="space-y-1">
+      <FieldTip label={label} tip={tip} unit={unit} />
+      <Input
+        type="number" value={value} min={min} max={max} step={step ?? 1} disabled={disabled}
+        onChange={e => onChange(Number(e.target.value))}
+        className="text-sm"
+      />
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function MetricCard({
+  label, value, sub, color, note,
+}: { label: string; value: string; sub?: string; color?: string; note?: string }) {
+  return (
+    <div className="bg-card border border-border rounded-xl p-4 flex flex-col">
+      <span className="text-xs text-muted-foreground uppercase tracking-widest mb-1">{label}</span>
+      <span className={`text-2xl font-bold leading-tight ${color ?? "text-foreground"}`}>{value}</span>
+      {sub && <span className="text-xs text-muted-foreground mt-0.5">{sub}</span>}
+      {note && <span className="text-xs text-amber-600 mt-1">{note}</span>}
+    </div>
+  );
+}
+
+function ScenCard({ s, wacc }: { s: ScenarioOutput; wacc: number }) {
+  const [open, setOpen] = useState(false);
+  const color =
+    s.label === "Conservative"
+      ? { border: "border-amber-200", bg: "bg-amber-50", txt: "text-amber-700", badge: "bg-amber-100 text-amber-800" }
+      : s.label === "Base Case"
+      ? { border: "border-primary/30", bg: "bg-primary/5", txt: "text-primary", badge: "bg-primary/10 text-primary" }
+      : { border: "border-green-200", bg: "bg-green-50", txt: "text-green-700", badge: "bg-green-100 text-green-800" };
+  const npvPos = s.npvEur >= 0;
+  return (
+    <div className={`border rounded-2xl p-5 flex flex-col ${color.border} ${color.bg}`}>
+      <span className={`text-xs font-bold uppercase tracking-widest mb-2 ${color.txt}`}>{s.label}</span>
+      <div className={`text-2xl font-bold leading-tight mb-0.5 ${color.txt}`}>
+        {eur(s.annualNetBenefitEurY1)}<span className="text-sm font-semibold ml-1 opacity-70">/yr Y1</span>
+      </div>
+      <div className="grid grid-cols-2 gap-2 mt-3 mb-3">
+        {[
+          ["NPV", `${npvPos ? "+" : ""}${eur(s.npvEur)}`, npvPos ? "text-green-700" : "text-red-600"],
+          ["IRR", s.irrPct !== null ? pct(s.irrPct) : "—", s.irrPct !== null && s.irrPct >= wacc ? "text-green-700" : "text-red-600"],
+          ["Payback", s.simplePaybackYears !== null ? `${s.simplePaybackYears.toFixed(1)} yr` : ">horizon", "text-foreground"],
+          ["Disc. PB", s.discountedPaybackYears !== null ? `${s.discountedPaybackYears} yr` : ">horizon", "text-foreground"],
+        ].map(([l, v, c]) => (
+          <div key={l as string} className="bg-background/60 rounded-lg p-2 text-center">
+            <div className={`text-sm font-semibold ${c}`}>{v}</div>
+            <div className="text-xs text-muted-foreground">{l}</div>
+          </div>
+        ))}
+      </div>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mt-auto pt-2 border-t border-current/10"
+      >
+        {open ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+        {open ? "Hide" : "Show"} scenario assumptions
+      </button>
+      {open && (
+        <ul className="mt-2 space-y-1">
+          {s.scenarioAssumptions.map((a, i) => (
+            <li key={i} className="text-xs text-muted-foreground flex gap-1">
+              <span className="flex-shrink-0">•</span><span>{a}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function RevChart({ rev }: { rev: ScenarioOutput["revenueY1"] }) {
+  const data = [
+    { name: "Spot Arbitrage", value: rev.arbitrageEur, cat: "market" },
+    { name: "Demand Reduction", value: rev.peakReductionEur, cat: "deterministic" },
+    { name: "Grid Upgrade Def.", value: rev.gridUpgradeDeferralEur, cat: "deterministic" },
+    { name: "Self-Consumption", value: rev.selfConsumptionEur, cat: "deterministic" },
+    { name: "Curtailment", value: rev.curtailmentEur, cat: "market" },
+    ...Object.entries(rev.reserveByProduct).map(([k, v]) => ({ name: k, value: v, cat: "reserve" })),
+  ].filter(d => d.value > 0).sort((a, b) => b.value - a.value);
+  const COLORS: Record<string, string> = { market: "#2563eb", deterministic: "#16a34a", reserve: "#7c3aed" };
+  if (data.length === 0) return <p className="text-sm text-muted-foreground italic">No revenue streams enabled.</p>;
+  return (
+    <ResponsiveContainer width="100%" height={Math.max(160, data.length * 36)}>
+      <BarChart data={data} layout="vertical" margin={{ left: 8, right: 60, top: 4, bottom: 4 }}>
+        <XAxis type="number" tickFormatter={v => eur(v)} tick={{ fontSize: 11 }} />
+        <YAxis type="category" dataKey="name" width={160} tick={{ fontSize: 11 }} />
+        <RTooltip formatter={(v: number) => [eurFull(v), "Annual (Year 1)"]} />
+        <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+          {data.map((d, i) => <Cell key={i} fill={COLORS[d.cat] ?? "#6b7280"} />)}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function CashFlowChart({ s }: { s: ScenarioOutput }) {
+  const data = s.yearlyData.map(yd => ({
+    year: `Y${yd.year}`,
+    net: yd.netBenefitEur,
+    cumulative: yd.cumulativeCashFlowEur,
+    pv: yd.cumulativePVEur,
+  }));
+  return (
+    <ResponsiveContainer width="100%" height={240}>
+      <ComposedChart data={data} margin={{ left: 8, right: 8, top: 4, bottom: 4 }}>
+        <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+        <XAxis dataKey="year" tick={{ fontSize: 10 }} />
+        <YAxis yAxisId="l" tickFormatter={v => eur(v)} tick={{ fontSize: 10 }} width={60} />
+        <YAxis yAxisId="r" orientation="right" tickFormatter={v => eur(v)} tick={{ fontSize: 10 }} width={60} />
+        <RTooltip formatter={(v: number, n: string) => [eurFull(v), n]} />
+        <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
+        <ReferenceLine yAxisId="r" y={0} stroke="#888" strokeDasharray="4 4" />
+        <Bar yAxisId="l" dataKey="net" name="Annual Net Benefit" maxBarSize={28}>
+          {data.map((d, i) => <Cell key={i} fill={d.net >= 0 ? "#16a34a" : "#dc2626"} fillOpacity={0.8} />)}
+        </Bar>
+        <Line yAxisId="r" type="monotone" dataKey="cumulative" stroke="#1e40af" dot={false} name="Cumulative CF" strokeWidth={2} />
+        <Line yAxisId="r" type="monotone" dataKey="pv" stroke="#7c3aed" dot={false} name="Cumulative NPV" strokeWidth={1.5} strokeDasharray="5 3" />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+}
+
+function DegradationChart({ s }: { s: ScenarioOutput }) {
+  const data = s.yearlyData.map(yd => ({
+    year: `Y${yd.year}`,
+    mwh: yd.capacityMWh,
+    pct: (yd.capacityFraction * 100),
+  }));
+  return (
+    <ResponsiveContainer width="100%" height={180}>
+      <LineChart data={data} margin={{ left: 8, right: 8, top: 4, bottom: 4 }}>
+        <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+        <XAxis dataKey="year" tick={{ fontSize: 10 }} />
+        <YAxis yAxisId="l" tickFormatter={v => `${v.toFixed(1)} MWh`} tick={{ fontSize: 10 }} width={64} />
+        <YAxis yAxisId="r" orientation="right" tickFormatter={v => `${v.toFixed(0)}%`} tick={{ fontSize: 10 }} width={40} />
+        <RTooltip formatter={(v: number, n: string) => [n.includes("MWh") ? `${v.toFixed(2)} MWh` : `${v.toFixed(1)}%`, n]} />
+        <Legend iconSize={10} wrapperStyle={{ fontSize: 11 }} />
+        <Line yAxisId="l" type="monotone" dataKey="mwh" stroke="#2563eb" dot={false} name="Usable Capacity (MWh)" strokeWidth={2} />
+        <Line yAxisId="r" type="monotone" dataKey="pct" stroke="#d97706" dot={false} name="Capacity %" strokeWidth={1.5} strokeDasharray="5 3" />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+function BankabilityMeter({ b }: { b: ReturnType<typeof calculateIndustrial>["bankability"] }) {
+  const gradeColor =
+    b.grade === "A" ? "text-green-700 bg-green-50 border-green-200"
+    : b.grade === "B" ? "text-blue-700 bg-blue-50 border-blue-200"
+    : b.grade === "C" ? "text-amber-700 bg-amber-50 border-amber-200"
+    : b.grade === "D" ? "text-orange-700 bg-orange-50 border-orange-200"
+    : "text-red-700 bg-red-50 border-red-200";
+  const barColor =
+    b.grade === "A" ? "bg-green-500" : b.grade === "B" ? "bg-blue-500"
+    : b.grade === "C" ? "bg-amber-500" : "bg-red-500";
+  const components = [
+    ["Revenue Diversification", b.components.revenueDiversification],
+    ["Ancillary Market Exposure", b.components.ancillaryDependence],
+    ["Financial Return vs WACC", b.components.financialReturn],
+    ["Utilization & Cycling", b.components.utilization],
+    ["Data Completeness", b.components.dataCompleteness],
+    ["Grid & Site Certainty", b.components.gridSiteCertainty],
+  ] as const;
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-4">
+        <div className={`text-3xl font-black rounded-xl border-2 px-4 py-2 ${gradeColor}`}>{b.grade}</div>
+        <div>
+          <p className="font-semibold text-lg">{b.overall}/100</p>
+          <p className="text-sm text-muted-foreground">{b.gradeLabel}</p>
+        </div>
+      </div>
+      <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
+        <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${b.overall}%` }} />
+      </div>
+      <div className="space-y-3">
+        {components.map(([label, comp]) => (
+          <div key={label} className="space-y-1">
+            <div className="flex justify-between text-xs">
+              <span className="font-medium">{label}</span>
+              <span className="text-muted-foreground">{comp.score}/{comp.max}</span>
+            </div>
+            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+              <div className="h-full bg-primary/60 rounded-full" style={{ width: `${(comp.score / comp.max) * 100}%` }} />
+            </div>
+            <p className="text-xs text-muted-foreground">{comp.note}</p>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground italic border-t pt-2">
+        Internal screening indicator only. Not a credit rating, investment grade assessment or recommendation.
+        Scores reflect data entered and modeled assumptions — not independent due diligence.
+      </p>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+type Def = typeof INDUSTRIAL_DEFAULTS;
+
+export default function IndustrialCalculatorPage() {
+  useEffect(() => {
+    document.title = "Industrial BESS Feasibility Engine — Procura ESS™";
+  }, []);
+
+  // ── State ──────────────────────────────────────────────────────────────────
+  const [site, setSite] = useState<SiteInputs>({ ...INDUSTRIAL_DEFAULTS.site });
+  const [battery, setBattery] = useState<BatteryInputs>({ ...INDUSTRIAL_DEFAULTS.battery });
+  const [capex, setCapex] = useState<CapexInputs>({ ...INDUSTRIAL_DEFAULTS.capex });
+  const [opex, setOpex] = useState<OpexInputs>({ ...INDUSTRIAL_DEFAULTS.opex });
+  const [financing, setFinancing] = useState<FinancingInputs>({ ...INDUSTRIAL_DEFAULTS.financing });
+  const [revenue, setRevenue] = useState<RevenueInputs>({
+    ...INDUSTRIAL_DEFAULTS.revenue,
+    reserveServices: INDUSTRIAL_DEFAULTS.revenue.reserveServices.map(s => ({ ...s })),
+  });
+
+  const us = (u: Partial<SiteInputs>) => setSite(s => ({ ...s, ...u }));
+  const ub = (u: Partial<BatteryInputs>) => setBattery(b => ({ ...b, ...u }));
+  const uc = (u: Partial<CapexInputs>) => setCapex(c => ({ ...c, ...u }));
+  const uo = (u: Partial<OpexInputs>) => setOpex(o => ({ ...o, ...u }));
+  const uf = (u: Partial<FinancingInputs>) => setFinancing(f => ({ ...f, ...u }));
+  const ur = (u: Partial<RevenueInputs>) => setRevenue(r => ({ ...r, ...u }));
+  const usvc = (i: number, u: Partial<ReserveServiceInputs>) =>
+    setRevenue(r => ({
+      ...r,
+      reserveServices: r.reserveServices.map((s, idx) => idx === i ? { ...s, ...u } : s),
+    }));
+
+  // UI state
+  const [showYearly, setShowYearly] = useState(false);
+  const [showRef, setShowRef] = useState(false);
+  const [showMethodology, setShowMethodology] = useState(false);
+  const [csvStats, setCsvStats] = useState<CsvStats | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const [csvName, setCsvName] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // ── Calculation ────────────────────────────────────────────────────────────
+  const inputs: IndustrialInputs = useMemo(
+    () => ({ site, battery, capex, opex, financing, revenue }),
+    [site, battery, capex, opex, financing, revenue],
+  );
+  const result = useMemo(() => calculateIndustrial(inputs), [inputs]);
+  const base = result.scenarios[1];
+  const totalCapex = result.totalCapexEur;
+  const durationH = battery.ratedPowerMW > 0 ? battery.ratedEnergyMWh / battery.ratedPowerMW : 0;
+
+  // Per-service computed revenue for display
+  const svcRevenues = useMemo(
+    () => revenue.reserveServices.map(svc => {
+      if (!svc.enabled) return 0;
+      const eligMW = svc.committedMW * (svc.eligibleCapacityPct / 100);
+      const cap = eligMW * svc.capacityPriceEur_MW_h * svc.eligibleHoursPerYear * (1 - svc.aggregatorSharePct / 100);
+      const act = svc.activationEnergyEnabled ? svc.activationEnergyMWhPerYear * svc.activationEnergyRevenueEur_MWh * (1 - svc.aggregatorSharePct / 100) : 0;
+      return cap + act;
+    }),
+    [revenue.reserveServices],
+  );
+
+  // CSV upload handler
+  function handleCsv(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCsvName(file.name);
+    setCsvStats(null);
+    setCsvError(null);
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const stats = parseIntervalCSV(ev.target?.result as string);
+        if (!stats) setCsvError("Could not parse file. Expected a CSV with a numeric consumption column (kW). Supported: 15-minute (35,040 rows) or hourly (8,760 rows) data.");
+        else setCsvStats(stats);
+      } catch { setCsvError("File read error. Please check the format."); }
+    };
+    reader.readAsText(file);
+  }
+
+  // ── Reserve product short descriptions ────────────────────────────────────
+  const SVC_DESC: Record<string, string> = {
+    "FCR-N": "Normal operation, ±200mHz, ~50% SOC",
+    "FCR-D-Up": "Disturbance upward, f<49.5Hz",
+    "FCR-D-Down": "Disturbance downward, f>50.5Hz",
+    "aFRR-Up": "Automatic secondary, fast upward",
+    "aFRR-Down": "Automatic secondary, fast downward",
+    "mFRR-Up": "Manual tertiary, energy-only upward",
+    "mFRR-Down": "Manual tertiary, energy-only downward",
+  };
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  return (
+    <PublicLayout>
+      {/* Header */}
+      <section className="bg-primary text-primary-foreground py-12">
+        <div className="container mx-auto max-w-7xl px-4 md:px-8">
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <div className="bg-white/20 p-2 rounded-lg"><Zap className="w-5 h-5" /></div>
+            <span className="text-primary-foreground/80 text-sm font-medium">Industrial BESS Feasibility Engine</span>
+            <Badge variant="outline" className="border-white/40 text-white/80 text-xs">≥1 MW projects</Badge>
+            <Badge variant="outline" className="border-amber-400/60 text-amber-200 text-xs">Investment Screening — Not a Quotation</Badge>
+          </div>
+          <h1 className="text-3xl font-bold mb-2">Industrial BESS Feasibility Engine</h1>
+          <p className="text-primary-foreground/80 max-w-3xl leading-relaxed">
+            Full financial feasibility model for grid-scale battery energy storage projects above 1&nbsp;MW.
+            Includes NPV, IRR, discounted payback, multi-scenario revenue stacking, degradation modelling,
+            reserve market analysis and optimal sizing. For projects where precision matters.
+          </p>
+          <p className="text-primary-foreground/60 text-xs mt-3 max-w-2xl">
+            All results are indicative investment-screening estimates based on entered assumptions. 
+            Actual project economics depend on market prices, network tariffs, reserve clearing, battery 
+            performance, dispatch strategy, prequalification outcomes and regulatory changes. 
+            Not engineering design or financial advice.
+          </p>
+        </div>
+      </section>
+
+      <div className="container mx-auto max-w-7xl px-4 md:px-8 py-8 space-y-8">
+
+        {/* ── Input Panel ───────────────────────────────────────────────── */}
+        <Tabs defaultValue="site">
+          <TabsList className="flex flex-wrap h-auto gap-1 p-1 mb-0">
+            {(["site", "battery", "costs", "financing", "revenue"] as const).map(t => (
+              <TabsTrigger key={t} value={t} className="capitalize text-sm">
+                {t === "site" ? "Site & Load" : t === "battery" ? "Battery System" : t === "costs" ? "Project Costs" : t === "financing" ? "Financing" : "Revenue Stack"}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+
+          {/* ── Site & Load ── */}
+          <TabsContent value="site" className="mt-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 bg-card border border-border rounded-2xl p-6">
+              <div>
+                <FieldTip label="Facility type" tip="Influences default load profile assumptions. Does not affect calculation results directly." />
+                <Select value={site.facilityType} onValueChange={v => us({ facilityType: v })}>
+                  <SelectTrigger className="text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {[["industrial","Industrial / Manufacturing"],["commercial","Commercial / Office"],["data_centre","Data Centre"],["logistics","Logistics / Warehouse"],["port","Port / Marine Terminal"],["renewable","Renewable Energy Site"],["public","Public / Utility"],["other","Other"]].map(([v, l]) => (
+                      <SelectItem key={v} value={v}>{l}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Num label="Annual consumption" value={site.annualConsumptionMWh} onChange={v => us({ annualConsumptionMWh: v })} unit="MWh/yr" min={0} tip="Total annual site electricity consumption in MWh. 1,000 MWh = 1 GWh." hint={`≈ ${(site.annualConsumptionMWh / 1000).toFixed(1)} GWh/yr`} />
+              <Num label="Site peak demand" value={site.peakDemandKw} onChange={v => us({ peakDemandKw: v })} unit="kW" min={0} tip="Maximum instantaneous demand observed at the site meter, in kW. Used for demand charge and grid constraint calculations." hint={`${(site.peakDemandKw / 1000).toFixed(2)} MW`} />
+              <Num label="Contracted grid capacity" value={site.contractedCapacityKw} onChange={v => us({ contractedCapacityKw: v })} unit="kW" min={0} tip="Current contracted grid connection capacity (kW). If site peak demand exceeds this, battery can defer grid reinforcement. Also constrains reserve market participation." hint={`${(site.contractedCapacityKw / 1000).toFixed(2)} MW`} />
+              <Num label="Operating hours" value={site.operatingHoursPerYear} onChange={v => us({ operatingHoursPerYear: v })} unit="h/yr" min={100} max={8760} tip="Confirmed annual operating hours. 8,760 = always-on; typical industrial: 4,000–7,000 h/yr." />
+              <Num label="Load factor" value={site.loadFactorPct} onChange={v => us({ loadFactorPct: v })} unit="%" min={0} max={100} tip="Average demand as a percentage of peak demand. loadFactor = avgKw / peakKw × 100." />
+              <Num label="Energy tariff" value={site.energyTariffEur_kWh} onChange={v => us({ energyTariffEur_kWh: v })} unit="€/kWh" step={0.001} min={0} tip="All-in average energy cost including distribution, taxes and levies. Used for self-consumption savings calculations." />
+              <Num label="Network demand charge" value={site.networkDemandChargeEur_kW_month} onChange={v => us({ networkDemandChargeEur_kW_month: v })} unit="€/kW/month" step={0.1} min={0} tip="DSO power/demand charge rate (tehomaksu). Enter your actual tariff. Finnish industrial DSOs: typically €5–€15/kW/month depending on voltage level and region." />
+              <Num label="Peak energy premium" value={site.peakEnergyPremiumEur_kWh} onChange={v => us({ peakEnergyPremiumEur_kWh: v })} unit="€/kWh" step={0.001} min={0} tip="Extra energy cost during peak hours (if on a time-of-use tariff). Used in arbitrage savings calculations." />
+              <div className="sm:col-span-2 lg:col-span-3 border-t pt-4">
+                <p className="text-sm font-semibold mb-3 text-muted-foreground">Renewables on-site (optional)</p>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <Num label="Solar capacity" value={site.solarCapacityKwp} onChange={v => us({ solarCapacityKwp: v })} unit="kWp" min={0} tip="Peak solar PV capacity installed on site." />
+                  <Num label="Solar generation" value={site.solarAnnualMWh} onChange={v => us({ solarAnnualMWh: v })} unit="MWh/yr" min={0} tip="Annual solar generation. Used for self-consumption and curtailment calculations." />
+                  <Num label="Wind capacity" value={site.windCapacityKw} onChange={v => us({ windCapacityKw: v })} unit="kW" min={0} tip="On-site wind turbine capacity (kW)." />
+                  <Num label="Wind generation" value={site.windAnnualMWh} onChange={v => us({ windAnnualMWh: v })} unit="MWh/yr" min={0} tip="Annual wind generation on-site." />
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* ── Battery System ── */}
+          <TabsContent value="battery" className="mt-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 bg-card border border-border rounded-2xl p-6">
+              <Num label="Rated power" value={battery.ratedPowerMW} onChange={v => ub({ ratedPowerMW: v })} unit="MW" step={0.5} min={0.1} tip="Battery PCS / inverter rated AC power output (MW). This constrains FCR/reserve commitment and peak shaving capacity." />
+              <Num label="Rated energy" value={battery.ratedEnergyMWh} onChange={v => ub({ ratedEnergyMWh: v })} unit="MWh" step={0.5} min={0.1} tip="Nameplate energy capacity (MWh). Duration = MWh ÷ MW." hint={`Duration: ${durationH.toFixed(2)}h`} />
+              <div className="bg-primary/5 border border-primary/20 rounded-xl p-3">
+                <p className="text-xs text-muted-foreground mb-1">System summary</p>
+                <p className="font-bold text-primary">{battery.ratedPowerMW} MW / {battery.ratedEnergyMWh} MWh</p>
+                <p className="text-xs text-muted-foreground">{durationH.toFixed(2)}h duration · {(battery.ratedEnergyMWh * battery.usableDoDPct / 100).toFixed(1)} MWh usable</p>
+              </div>
+              <Num label="Usable DoD" value={battery.usableDoDPct} onChange={v => ub({ usableDoDPct: v })} unit="%" min={50} max={100} tip="Usable Depth of Discharge — what percentage of nameplate capacity is accessible. LFP typically 85–95%. Lower values protect longevity." />
+              <Num label="Round-trip efficiency" value={battery.roundTripEfficiencyPct} onChange={v => ub({ roundTripEfficiencyPct: v })} unit="%" min={70} max={98} tip="AC-to-AC round-trip efficiency: energy out ÷ energy in × 100. LFP typically 85–92%. Losses affect arbitrage revenue directly." />
+              <Num label="Availability" value={battery.availabilityPct} onChange={v => ub({ availabilityPct: v })} unit="%" min={70} max={100} tip="Annual availability accounting for planned maintenance, forced outages and grid curtailment. Typical grid-scale BESS: 95–98%." />
+              <Num label="Calendar degradation" value={battery.calendarDegradationPctPerYear} onChange={v => ub({ calendarDegradationPctPerYear: v })} unit="%/yr" step={0.1} min={0} max={10} tip="Annual capacity fade from calendar ageing (not cycling). LFP: typically 2–3%/yr under Finnish ambient conditions. Applied compound annually." />
+              <Num label="Maximum cycles/year" value={battery.maxCyclesPerYear} onChange={v => ub({ maxCyclesPerYear: v })} unit="cycles/yr" min={1} tip="Warranty or design maximum equivalent full cycles per year. 365 = 1 cycle/day. Used for cycling warning checks only." />
+              <Num label="End-of-life capacity" value={battery.endOfLifeCapacityPct} onChange={v => ub({ endOfLifeCapacityPct: v })} unit="%" min={50} max={100} tip="Minimum retained usable capacity at end of project life / warranty, as % of initial. LFP: typically 70–80% at year 10–15. Sets the degradation floor." />
+              <Num label="Project life" value={battery.projectLifeYears} onChange={v => ub({ projectLifeYears: v })} unit="years" min={1} max={30} tip="Battery warranty / expected operational life before replacement. LFP: typically 15 years. Revenue is modeled over project horizon (set in Financing)." />
+              <div className="sm:col-span-2 border-t pt-4">
+                <div className="flex items-center gap-3 mb-3">
+                  <Switch checked={battery.augmentationEnabled} onCheckedChange={v => ub({ augmentationEnabled: v })} />
+                  <span className="text-sm font-medium">Battery augmentation at mid-life</span>
+                  <Tooltip>
+                    <TooltipTrigger asChild><Info className="w-3.5 h-3.5 text-muted-foreground cursor-help" /></TooltipTrigger>
+                    <TooltipContent className="max-w-xs text-xs">Augmentation adds replacement cells to restore capacity. Models a one-time capacity restoration at the specified year, with cost deducted from that year's cash flow.</TooltipContent>
+                  </Tooltip>
+                </div>
+                {battery.augmentationEnabled && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <Num label="Augmentation year" value={battery.augmentationYear} onChange={v => ub({ augmentationYear: v })} unit="year" min={1} max={battery.projectLifeYears} />
+                    <Num label="Augmentation cost" value={battery.augmentationCostEur} onChange={v => ub({ augmentationCostEur: v })} unit="€" step={50000} min={0} />
+                  </div>
+                )}
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* ── Project Costs ── */}
+          <TabsContent value="costs" className="mt-4">
+            <div className="space-y-5">
+              {/* CAPEX */}
+              <div className="bg-card border border-border rounded-2xl p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-lg">Capital Expenditure (CAPEX)</h3>
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-muted-foreground">Itemized</span>
+                    <Switch checked={capex.useAllInOverride} onCheckedChange={v => uc({ useAllInOverride: v })} />
+                    <span className="font-medium">All-in override</span>
+                  </div>
+                </div>
+                {capex.useAllInOverride ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <Num label="Total all-in CAPEX" value={capex.allInCapexEur} onChange={v => uc({ allInCapexEur: v })} unit="€" step={50000} min={0} tip="Total installed cost including battery, PCS, EPC, civil works, grid connection and all other costs. Industry benchmark 2024–25: €500–€900/kWh all-in for Finnish industrial BESS projects." hint={`€${(capex.allInCapexEur / (battery.ratedEnergyMWh * 1000)).toFixed(0)}/kWh installed`} />
+                    <div className="bg-muted/40 rounded-xl p-3 text-sm space-y-1">
+                      <p className="font-medium text-muted-foreground">Industry benchmarks (FI 2024–25)</p>
+                      <p>1–10 MW: <span className="font-medium">€600–€900/kWh</span></p>
+                      <p>10–50 MW: <span className="font-medium">€500–€750/kWh</span></p>
+                      <p>50+ MW: <span className="font-medium">€400–€650/kWh</span></p>
+                      <p className="text-xs text-muted-foreground mt-1">Indicative. Use itemized mode for detailed analysis.</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                      {([
+                        ["Battery cells / modules", "batteryEur"] as const,
+                        ["PCS / inverter", "pcsEur"] as const,
+                        ["EPC / installation", "epcEur"] as const,
+                        ["BOS / enclosure", "bosEur"] as const,
+                        ["Grid connection", "gridConnectionEur"] as const,
+                        ["Engineering & design", "engineeringEur"] as const,
+                        ["Fire protection", "fireProtectionEur"] as const,
+                        ["Other CAPEX", "otherCapexEur"] as const,
+                      ] as [string, keyof CapexInputs][]).map(([lbl, key]) => (
+                        <Num key={key} label={lbl} value={capex[key] as number} onChange={v => uc({ [key]: v } as Partial<CapexInputs>)} unit="€" step={10000} min={0} />
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 border-t pt-4">
+                      <Num label="Contingency" value={capex.contingencyPct} onChange={v => uc({ contingencyPct: v })} unit="%" step={0.5} min={0} max={30} tip="Applied to the sum of itemized costs. Typical: 3–10%." />
+                      <div className="bg-primary/5 border border-primary/20 rounded-xl p-3">
+                        <p className="text-xs text-muted-foreground mb-1">Total CAPEX (with contingency)</p>
+                        <p className="text-xl font-bold text-primary">{eurFull(totalCapex)}</p>
+                        <p className="text-xs text-muted-foreground">{`€${(totalCapex / (battery.ratedEnergyMWh * 1000)).toFixed(0)}/kWh`}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* OPEX */}
+              <div className="bg-card border border-border rounded-2xl p-6">
+                <h3 className="font-semibold text-lg mb-4">Operating Expenditure (OPEX) & Terminal</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
+                  <Num label="Fixed O&M" value={opex.fixedOMEur_year} onChange={v => uo({ fixedOMEur_year: v })} unit="€/yr" step={5000} min={0} tip="Annual fixed operation and maintenance costs (staff, inspection, scheduled servicing). Typical: 1–2% of CAPEX/year." />
+                  <Num label="Variable O&M" value={opex.variableOMEur_MWh} onChange={v => uo({ variableOMEur_MWh: v })} unit="€/MWh" step={0.1} min={0} tip="Variable O&M cost per MWh of energy throughput. Covers wear-related maintenance and cell replacement provisions. Typical: €1–€3/MWh." />
+                  <Num label="EMS / software" value={opex.emsSoftwareEur_year} onChange={v => uo({ emsSoftwareEur_year: v })} unit="€/yr" step={1000} min={0} tip="Energy Management System licensing, SCADA, remote monitoring and optimisation software costs." />
+                  <Num label="Insurance" value={opex.insurancePctOfCapex} onChange={v => uo({ insurancePctOfCapex: v })} unit="% CAPEX/yr" step={0.05} min={0} max={5} tip="Annual insurance cost as a percentage of total CAPEX. Grid-scale BESS: typically 0.3–0.8% of CAPEX per year." hint={`≈ ${eurFull(opex.insurancePctOfCapex / 100 * totalCapex)}/yr`} />
+                  <Num label="Decommissioning cost" value={opex.decommissioningEur} onChange={v => uo({ decommissioningEur: v })} unit="€" step={10000} min={0} tip="Expected cost of decommissioning at end of project life (dismantling, disposal, site restoration). Deducted from final year cash flow." />
+                  <Num label="Residual / salvage value" value={opex.residualValueEur} onChange={v => uo({ residualValueEur: v })} unit="€" step={10000} min={0} tip="Expected salvage value or secondary market value of battery cells/equipment at end of project. Added to final year cash flow." />
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* ── Financing ── */}
+          <TabsContent value="financing" className="mt-4">
+            <div className="bg-card border border-border rounded-2xl p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <Num label="Equity share" value={financing.equityPct} onChange={v => uf({ equityPct: Math.min(100, v) })} unit="%" min={0} max={100} tip="Percentage of CAPEX financed from equity. Debt = 100% − equity. For screening purposes, NPV and IRR are calculated on an unlevered (total project) basis using the WACC as the discount rate." hint={`Debt: ${(100 - financing.equityPct).toFixed(0)}% (€${(totalCapex * (100 - financing.equityPct) / 100 / 1e6).toFixed(2)}M)`} />
+              <Num label="Debt interest rate" value={financing.interestRatePct} onChange={v => uf({ interestRatePct: v })} unit="%" step={0.1} min={0} tip="Senior debt interest rate per annum. Used in WACC calculation and for reference in debt service estimation." />
+              <Num label="Debt term" value={financing.debtTermYears} onChange={v => uf({ debtTermYears: v })} unit="years" min={1} tip="Debt repayment period in years. For reference only in this screening model." />
+              <Num label="Discount rate (WACC)" value={financing.discountRatePct} onChange={v => uf({ discountRatePct: v })} unit="%" step={0.1} min={0} tip="Weighted Average Cost of Capital — the rate used to discount future cash flows to present value. NPV = positive when project IRR > WACC. Typical BESS project WACC: 7–12% depending on capital structure and market." />
+              <Num label="Corporate tax rate" value={financing.corporateTaxRatePct} onChange={v => uf({ corporateTaxRatePct: v })} unit="%" min={0} max={60} tip="Corporate income tax rate (%). Finnish corporate tax: 20%. Set to 0 if tax effects are handled outside this model or for pre-tax analysis. Note: this screening model does not compute tax shields on depreciation — use full financial model for post-tax IRR." />
+              <Num label="Project horizon" value={financing.projectHorizonYears} onChange={v => uf({ projectHorizonYears: v })} unit="years" min={1} max={30} tip="Number of years over which to model cash flows. Should typically equal battery project life. If longer, battery may need augmentation or replacement." />
+            </div>
+          </TabsContent>
+
+          {/* ── Revenue Stack ── */}
+          <TabsContent value="revenue" className="mt-4 space-y-5">
+            {/* BTM / energy services */}
+            <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
+              <h3 className="font-semibold text-lg">Behind-the-Meter & Energy Services</h3>
+              {/* Arbitrage */}
+              <div className="border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <Switch checked={revenue.arbitrageEnabled} onCheckedChange={v => ur({ arbitrageEnabled: v })} />
+                  <span className="font-medium text-sm">Spot Price Arbitrage</span>
+                  <Badge variant="outline" className="text-xs text-amber-700 border-amber-200">Market-facing</Badge>
+                </div>
+                {revenue.arbitrageEnabled && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <Num label="Peak–offpeak spread" value={revenue.arbitrageDiffEur_kWh} onChange={v => ur({ arbitrageDiffEur_kWh: v })} unit="€/kWh" step={0.001} min={0} tip="Expected buy–sell price differential per kWh. Finnish Nord Pool FI area 2024 average peak-offpeak spread: ~€0.025–€0.055/kWh. This is a market assumption subject to scenario variation." />
+                    <Num label="Cycles per year" value={revenue.arbitrageCyclesPerYear} onChange={v => ur({ arbitrageCyclesPerYear: v })} unit="cycles/yr" min={0} tip="Expected number of full charge-discharge cycles per year dedicated to arbitrage. Consider FCR-N SOC constraint if FCR-N is also enabled." />
+                  </div>
+                )}
+              </div>
+
+              {/* Peak reduction */}
+              <div className="border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <Switch checked={revenue.peakReductionEnabled} onCheckedChange={v => ur({ peakReductionEnabled: v })} />
+                  <span className="font-medium text-sm">Peak Demand / Capacity Charge Reduction</span>
+                  <Badge variant="outline" className="text-xs text-green-700 border-green-200">Deterministic</Badge>
+                </div>
+                {revenue.peakReductionEnabled && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <Num label="Reducible peak demand" value={revenue.reduciblePeakKw} onChange={v => ur({ reduciblePeakKw: v })} unit="kW" min={0} max={site.peakDemandKw} tip="How much of site peak demand the battery can reliably reduce. Cannot exceed battery rated power or site peak demand. Conservative estimate recommended." hint={`Battery power: ${(battery.ratedPowerMW * 1000).toFixed(0)} kW`} />
+                    <Num label="Demand charge rate" value={revenue.demandChargeEur_kW_month} onChange={v => ur({ demandChargeEur_kW_month: v })} unit="€/kW/month" step={0.1} min={0} tip="Your actual DSO demand charge (tehomaksu). Enter from your electricity contract. Finnish industrial: typically €5–€15/kW/month. This is deterministic — not varied by scenario." hint={`Annual saving: ${eurFull(revenue.reduciblePeakKw * revenue.demandChargeEur_kW_month * 12)}/yr`} />
+                  </div>
+                )}
+              </div>
+
+              {/* Grid upgrade deferral */}
+              <div className="border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <Switch checked={revenue.gridUpgradeDeferralEnabled} onCheckedChange={v => ur({ gridUpgradeDeferralEnabled: v })} />
+                  <span className="font-medium text-sm">Grid Upgrade Deferral</span>
+                  <Badge variant="outline" className="text-xs text-green-700 border-green-200">Deterministic</Badge>
+                </div>
+                {revenue.gridUpgradeDeferralEnabled && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <Num label="Deferred upgrade cost" value={revenue.deferredUpgradeCostEur} onChange={v => ur({ deferredUpgradeCostEur: v })} unit="€" step={50000} min={0} tip="Total cost of grid capacity upgrade that can be deferred. Get this figure from your DSO quote. Amortised over deferral years." />
+                    <Num label="Deferral period" value={revenue.deferralYears} onChange={v => ur({ deferralYears: v })} unit="years" min={1} tip="Number of years the upgrade can be deferred. Annual benefit = total cost ÷ years." hint={`Annual equivalent: ${eurFull(revenue.deferredUpgradeCostEur / Math.max(1, revenue.deferralYears))}/yr`} />
+                  </div>
+                )}
+              </div>
+
+              {/* Self-consumption */}
+              <div className="border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <Switch checked={revenue.selfConsumptionEnabled} onCheckedChange={v => ur({ selfConsumptionEnabled: v })} />
+                  <span className="font-medium text-sm">Solar / Wind Self-Consumption Improvement</span>
+                  <Badge variant="outline" className="text-xs text-green-700 border-green-200">Deterministic</Badge>
+                </div>
+                {revenue.selfConsumptionEnabled && (
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                    <Num label="Self-consumption improvement" value={revenue.selfConsumptionImprovementPct} onChange={v => ur({ selfConsumptionImprovementPct: v })} unit="%" min={0} max={100} tip="Additional percentage of on-site renewable generation that can be self-consumed with battery (vs. without battery). Set from energy simulation or engineering estimate." />
+                    <Num label="Grid purchase price" value={revenue.gridPurchasePriceEur_kWh} onChange={v => ur({ gridPurchasePriceEur_kWh: v })} unit="€/kWh" step={0.001} min={0} tip="All-in price of grid electricity you avoid by self-consuming." />
+                    <Num label="Export rate" value={revenue.exportRateEur_kWh} onChange={v => ur({ exportRateEur_kWh: v })} unit="€/kWh" step={0.001} min={0} tip="Rate received for exporting surplus generation to grid. Saving = purchase price − export rate." />
+                  </div>
+                )}
+              </div>
+
+              {/* Curtailment */}
+              <div className="border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <Switch checked={revenue.curtailmentEnabled} onCheckedChange={v => ur({ curtailmentEnabled: v })} />
+                  <span className="font-medium text-sm">Renewable Curtailment Reduction</span>
+                  <Badge variant="outline" className="text-xs text-amber-700 border-amber-200">Market-facing</Badge>
+                </div>
+                {revenue.curtailmentEnabled && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <Num label="Curtailment recoverable" value={revenue.curtailmentMWhPerYear} onChange={v => ur({ curtailmentMWhPerYear: v })} unit="MWh/yr" min={0} tip="Annual renewable generation currently curtailed that can be captured with battery storage. Requires grid study or curtailment data." />
+                    <Num label="Curtailment value" value={revenue.curtailmentValueEur_MWh} onChange={v => ur({ curtailmentValueEur_MWh: v })} unit="€/MWh" step={1} min={0} tip="Value of each MWh of curtailment avoided (e.g. generation subsidy foregone, PPA shortfall, or market price avoided)." />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Reserve markets */}
+            <div className="bg-card border border-border rounded-2xl p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h3 className="font-semibold text-lg">Reserve Market Services</h3>
+                <Badge variant="outline" className="text-xs text-amber-700 border-amber-200">Market-facing — scenario-varied</Badge>
+              </div>
+              <p className="text-xs text-muted-foreground mb-4">
+                All reserve assumptions are user-entered. Reference prices shown are from Fingrid yearly-market results (historical).
+                Capacity prices are EUR/MW,h of committed capacity — revenue = eligible MW × price × hours × (1−aggregator share).
+                Total committed MW must not exceed battery rated power ({battery.ratedPowerMW} MW).
+                <button onClick={() => setShowRef(v => !v)} className="ml-2 text-primary underline text-xs">
+                  {showRef ? "Hide" : "View"} Fingrid reference prices →
+                </button>
+              </p>
+              {/* Reserve total committed indicator */}
+              {result.totalCommittedReserveMW > 0 && (
+                <div className={`mb-3 flex items-center gap-2 text-xs px-3 py-2 rounded-lg ${result.totalCommittedReserveMW > battery.ratedPowerMW ? "bg-red-50 border border-red-200 text-red-700" : "bg-blue-50 border border-blue-200 text-blue-700"}`}>
+                  {result.totalCommittedReserveMW > battery.ratedPowerMW ? <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" /> : <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />}
+                  Total committed: {result.totalCommittedReserveMW.toFixed(1)} MW of {battery.ratedPowerMW} MW rated power
+                </div>
+              )}
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-xs text-muted-foreground border-b">
+                      <th className="text-left pb-2 pr-3 font-medium">Product</th>
+                      <th className="text-center pb-2 px-2 font-medium">Enable</th>
+                      <th className="text-right pb-2 px-2 font-medium">MW</th>
+                      <th className="text-right pb-2 px-2 font-medium">Eligible %</th>
+                      <th className="text-right pb-2 px-2 font-medium">€/MW,h</th>
+                      <th className="text-right pb-2 px-2 font-medium">Hours/yr</th>
+                      <th className="text-right pb-2 px-2 font-medium">Agg. %</th>
+                      <th className="text-right pb-2 pl-2 font-medium">Annual Rev.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {revenue.reserveServices.map((svc, i) => (
+                      <tr key={svc.product} className={`border-b last:border-0 ${svc.enabled ? "" : "opacity-50"}`}>
+                        <td className="py-2 pr-3">
+                          <p className="font-medium text-xs leading-tight">{svc.product}</p>
+                          <p className="text-xs text-muted-foreground leading-tight">{SVC_DESC[svc.product]}</p>
+                        </td>
+                        <td className="py-2 px-2 text-center">
+                          <Switch checked={svc.enabled} onCheckedChange={v => usvc(i, { enabled: v })} />
+                        </td>
+                        <td className="py-2 px-2">
+                          <Input type="number" value={svc.committedMW} min={0} step={0.1} disabled={!svc.enabled}
+                            onChange={e => usvc(i, { committedMW: +e.target.value })} className="w-20 text-right text-xs h-8" />
+                        </td>
+                        <td className="py-2 px-2">
+                          <Input type="number" value={svc.eligibleCapacityPct} min={0} max={100} step={1} disabled={!svc.enabled}
+                            onChange={e => usvc(i, { eligibleCapacityPct: +e.target.value })} className="w-16 text-right text-xs h-8" />
+                        </td>
+                        <td className="py-2 px-2">
+                          <Input type="number" value={svc.capacityPriceEur_MW_h} min={0} step={0.1} disabled={!svc.enabled}
+                            onChange={e => usvc(i, { capacityPriceEur_MW_h: +e.target.value })} className="w-20 text-right text-xs h-8" />
+                        </td>
+                        <td className="py-2 px-2">
+                          <Input type="number" value={svc.eligibleHoursPerYear} min={0} max={8760} step={100} disabled={!svc.enabled}
+                            onChange={e => usvc(i, { eligibleHoursPerYear: +e.target.value })} className="w-20 text-right text-xs h-8" />
+                        </td>
+                        <td className="py-2 px-2">
+                          <Input type="number" value={svc.aggregatorSharePct} min={0} max={100} step={1} disabled={!svc.enabled}
+                            onChange={e => usvc(i, { aggregatorSharePct: +e.target.value })} className="w-16 text-right text-xs h-8" />
+                        </td>
+                        <td className="py-2 pl-2 text-right">
+                          <span className={`text-xs font-semibold ${svc.enabled && svcRevenues[i] > 0 ? "text-primary" : "text-muted-foreground"}`}>
+                            {svc.enabled ? eur(svcRevenues[i]) : "—"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {/* Activation energy for enabled services */}
+              {revenue.reserveServices.filter(s => s.enabled).length > 0 && (
+                <div className="mt-4 border-t pt-4">
+                  <p className="text-xs font-medium text-muted-foreground mb-3">Activation Energy (optional, for enabled services)</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {revenue.reserveServices.map((svc, i) => !svc.enabled ? null : (
+                      <div key={svc.product} className="border border-border rounded-lg p-3 space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Switch checked={svc.activationEnergyEnabled} onCheckedChange={v => usvc(i, { activationEnergyEnabled: v })} />
+                          <span className="text-xs font-medium">{svc.product} activation</span>
+                        </div>
+                        {svc.activationEnergyEnabled && (
+                          <div className="grid grid-cols-2 gap-2">
+                            <Num label="MWh/yr" value={svc.activationEnergyMWhPerYear} onChange={v => usvc(i, { activationEnergyMWhPerYear: v })} unit="MWh" step={10} min={0} tip="Expected annual activation energy for this reserve product." />
+                            <Num label="€/MWh" value={svc.activationEnergyRevenueEur_MWh} onChange={v => usvc(i, { activationEnergyRevenueEur_MWh: v })} unit="€/MWh" step={1} min={0} tip="Revenue per MWh of activation energy dispatched." />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        {/* ── Key Metrics Bar ──────────────────────────────────────────────── */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+          <MetricCard label="Total CAPEX" value={eur(totalCapex)} sub={`€${(totalCapex / (battery.ratedEnergyMWh * 1000)).toFixed(0)}/kWh`} color="text-foreground" />
+          <MetricCard label="Year-1 Net (Base)" value={eur(base.annualNetBenefitEurY1)} sub="revenue − opex" color={base.annualNetBenefitEurY1 >= 0 ? "text-green-700" : "text-red-600"} />
+          <MetricCard label="NPV (Base)" value={eur(base.npvEur)} sub={`at ${financing.discountRatePct}% WACC`} color={base.npvEur >= 0 ? "text-green-700" : "text-red-600"} />
+          <MetricCard label="Project IRR" value={base.irrPct !== null ? pct(base.irrPct) : "—"} sub={base.irrPct !== null ? (base.irrPct >= financing.discountRatePct ? `+${(base.irrPct - financing.discountRatePct).toFixed(1)}pp vs WACC` : `−${(financing.discountRatePct - (base.irrPct ?? 0)).toFixed(1)}pp vs WACC`) : "Not computable"} color={base.irrPct !== null && base.irrPct >= financing.discountRatePct ? "text-green-700" : "text-red-600"} />
+          <MetricCard label="Simple Payback" value={base.simplePaybackYears !== null ? `${base.simplePaybackYears.toFixed(1)} yr` : ">horizon"} sub="Base case" color="text-foreground" />
+          <MetricCard label="Disc. Payback" value={base.discountedPaybackYears !== null ? `${base.discountedPaybackYears} yr` : ">horizon"} sub={`at ${financing.discountRatePct}% WACC`} color="text-foreground" />
+        </div>
+
+        {/* ── Scenario Comparison ──────────────────────────────────────────── */}
+        <div>
+          <h2 className="font-bold text-xl mb-3 flex items-center gap-2"><BarChart2 className="w-5 h-5 text-primary" />Scenario Comparison</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {result.scenarios.map(s => <ScenCard key={s.label} s={s} wacc={financing.discountRatePct} />)}
+          </div>
+          <p className="text-xs text-muted-foreground mt-2">
+            Conservative/Upside scenarios vary market-facing assumptions (arbitrage spread, reserve prices/hours, curtailment).
+            Deterministic savings (demand reduction, grid upgrade deferral, self-consumption) are unchanged across scenarios.
+            Project costs are identical across all three scenarios.
+          </p>
+        </div>
+
+        {/* ── Revenue Breakdown ────────────────────────────────────────────── */}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><DollarSign className="w-5 h-5 text-primary" />Revenue Breakdown — Year 1 (Base Case)</h2>
+          <p className="text-xs text-muted-foreground mb-4">
+            <span className="inline-block w-3 h-2.5 rounded-sm bg-blue-600 mr-1" />Market-facing (scenario-varied) &nbsp;
+            <span className="inline-block w-3 h-2.5 rounded-sm bg-green-600 mr-1" />Deterministic (not varied) &nbsp;
+            <span className="inline-block w-3 h-2.5 rounded-sm bg-violet-600 mr-1" />Reserve markets (market-facing)
+          </p>
+          <RevChart rev={base.revenueY1} />
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-xs text-muted-foreground border-b"><th className="text-left pb-1">Revenue stream</th><th className="text-right pb-1">Annual Y1</th><th className="text-right pb-1">% of total</th><th className="text-right pb-1">Type</th></tr></thead>
+              <tbody>
+                {[
+                  ["Spot Arbitrage", base.revenueY1.arbitrageEur, "Market"],
+                  ["Demand Charge Reduction", base.revenueY1.peakReductionEur, "Deterministic"],
+                  ["Grid Upgrade Deferral", base.revenueY1.gridUpgradeDeferralEur, "Deterministic"],
+                  ["Self-Consumption", base.revenueY1.selfConsumptionEur, "Deterministic"],
+                  ["Curtailment Reduction", base.revenueY1.curtailmentEur, "Market"],
+                  ...Object.entries(base.revenueY1.reserveByProduct).map(([k, v]) => [k, v, "Reserve"]),
+                ].filter(([, v]) => (v as number) > 0).map(([label, value, type]) => (
+                  <tr key={label as string} className="border-b last:border-0">
+                    <td className="py-1.5 pr-4">{label as string}</td>
+                    <td className="py-1.5 text-right font-medium">{eurFull(value as number)}</td>
+                    <td className="py-1.5 text-right text-muted-foreground">{base.revenueY1.totalEur > 0 ? pct((value as number) / base.revenueY1.totalEur * 100) : "—"}</td>
+                    <td className="py-1.5 text-right"><Badge variant="outline" className={`text-xs ${(type as string) === "Market" ? "border-blue-200 text-blue-700" : (type as string) === "Reserve" ? "border-violet-200 text-violet-700" : "border-green-200 text-green-700"}`}>{type as string}</Badge></td>
+                  </tr>
+                ))}
+                <tr className="font-semibold border-t-2">
+                  <td className="pt-2">Total Annual Revenue Y1</td>
+                  <td className="pt-2 text-right text-primary">{eurFull(base.revenueY1.totalEur)}</td>
+                  <td></td><td></td>
+                </tr>
+                <tr className="text-muted-foreground">
+                  <td className="py-1">Annual OPEX Y1</td>
+                  <td className="py-1 text-right">−{eurFull(base.annualOpexEurY1)}</td>
+                  <td></td><td></td>
+                </tr>
+                <tr className="font-bold text-base border-t">
+                  <td className="pt-2">Annual Net Benefit Y1</td>
+                  <td className={`pt-2 text-right ${base.annualNetBenefitEurY1 >= 0 ? "text-green-700" : "text-red-600"}`}>{eurFull(base.annualNetBenefitEurY1)}</td>
+                  <td></td><td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* ── Cash Flow ────────────────────────────────────────────────────── */}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <h2 className="font-bold text-lg mb-4 flex items-center gap-2"><TrendingUp className="w-5 h-5 text-primary" />Cash Flow — Base Case ({financing.projectHorizonYears}-Year Horizon)</h2>
+          <CashFlowChart s={base} />
+          <p className="text-xs text-muted-foreground mt-2">Bars: annual net benefit (green = positive / red = negative). Lines: cumulative cash flow (blue) and cumulative NPV at {financing.discountRatePct}% WACC (purple dashed). Year 0 CAPEX of {eur(totalCapex)} not shown on chart.</p>
+          <button onClick={() => setShowYearly(v => !v)} className="flex items-center gap-1.5 text-sm text-primary hover:underline mt-4">
+            {showYearly ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            {showYearly ? "Hide" : "Show"} year-by-year table
+          </button>
+          {showYearly && (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="text-muted-foreground border-b">{["Year","Capacity MWh","Rev. €","OPEX €","Net €","CF €","Cum. CF €","Cum. PV €","Cycles"].map(h=><th key={h} className="text-right pb-1 px-2 first:text-left font-medium">{h}</th>)}</tr></thead>
+                <tbody>
+                  {base.yearlyData.map(yd => (
+                    <tr key={yd.year} className={`border-b last:border-0 ${yd.year % 2 === 0 ? "bg-muted/20" : ""}`}>
+                      <td className="py-1 px-2 font-medium">{yd.year}</td>
+                      <td className="py-1 px-2 text-right">{yd.capacityMWh.toFixed(1)}</td>
+                      <td className="py-1 px-2 text-right">{eur(yd.grossRevenueEur)}</td>
+                      <td className="py-1 px-2 text-right text-muted-foreground">{eur(yd.opexEur)}</td>
+                      <td className={`py-1 px-2 text-right font-medium ${yd.netBenefitEur >= 0 ? "text-green-700" : "text-red-600"}`}>{eur(yd.netBenefitEur)}</td>
+                      <td className={`py-1 px-2 text-right ${yd.cashFlowEur >= 0 ? "text-green-700" : "text-red-600"}`}>{eur(yd.cashFlowEur)}</td>
+                      <td className={`py-1 px-2 text-right ${yd.cumulativeCashFlowEur >= 0 ? "text-green-700" : "text-red-600"}`}>{eur(yd.cumulativeCashFlowEur)}</td>
+                      <td className={`py-1 px-2 text-right ${yd.cumulativePVEur >= 0 ? "text-green-700" : "text-red-600"}`}>{eur(yd.cumulativePVEur)}</td>
+                      <td className={`py-1 px-2 text-right ${yd.equivalentFullCycles > battery.maxCyclesPerYear ? "text-red-600 font-semibold" : ""}`}>{yd.equivalentFullCycles.toFixed(0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="text-xs text-muted-foreground mt-1">Cumulative PV discounted at {financing.discountRatePct}% WACC from Year 0. Cycles = equivalent full cycles from arbitrage throughput. Year 0: −{eurFull(totalCapex)} CAPEX.</p>
+            </div>
+          )}
+        </div>
+
+        {/* ── Degradation ──────────────────────────────────────────────────── */}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <h2 className="font-bold text-lg mb-3 flex items-center gap-2"><Zap className="w-5 h-5 text-primary" />Degradation Trajectory</h2>
+          <DegradationChart s={base} />
+          <div className="grid grid-cols-3 gap-4 mt-4 text-sm">
+            <div className="text-center"><p className="text-muted-foreground text-xs">Initial usable</p><p className="font-bold">{(battery.ratedEnergyMWh * battery.usableDoDPct / 100).toFixed(1)} MWh</p></div>
+            <div className="text-center"><p className="text-muted-foreground text-xs">Year {financing.projectHorizonYears} usable</p><p className="font-bold">{base.yearlyData[base.yearlyData.length - 1]?.capacityMWh.toFixed(1) ?? "—"} MWh</p></div>
+            <div className="text-center"><p className="text-muted-foreground text-xs">Retention at Y{financing.projectHorizonYears}</p><p className="font-bold">{base.yearlyData.length > 0 ? pct(base.yearlyData[base.yearlyData.length - 1].capacityFraction * 100) : "—"}</p></div>
+          </div>
+          {battery.augmentationEnabled && <p className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 mt-3">Augmentation modeled at Year {battery.augmentationYear}: capacity resets; cost of {eurFull(battery.augmentationCostEur)} deducted from Year {battery.augmentationYear} cash flow.</p>}
+        </div>
+
+        {/* ── Reserve Allocation ───────────────────────────────────────────── */}
+        {result.totalCommittedReserveMW > 0 && (
+          <div className="bg-card border border-border rounded-2xl p-6">
+            <h2 className="font-bold text-lg mb-3 flex items-center gap-2"><Shield className="w-5 h-5 text-primary" />Reserve Market Allocation</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="text-xs text-muted-foreground border-b">{["Product","Committed MW","Eligible MW","Price €/MW,h","Hours/yr","Agg. %","Annual Revenue"].map(h=><th key={h} className="text-right first:text-left pb-1 px-2 font-medium">{h}</th>)}</tr></thead>
+                <tbody>
+                  {revenue.reserveServices.filter(s => s.enabled).map((svc, i) => (
+                    <tr key={svc.product} className="border-b last:border-0">
+                      <td className="py-1.5 px-2 font-medium">{svc.product}</td>
+                      <td className="py-1.5 px-2 text-right">{svc.committedMW.toFixed(1)} MW</td>
+                      <td className="py-1.5 px-2 text-right">{(svc.committedMW * svc.eligibleCapacityPct / 100).toFixed(2)} MW</td>
+                      <td className="py-1.5 px-2 text-right">€{svc.capacityPriceEur_MW_h.toFixed(2)}</td>
+                      <td className="py-1.5 px-2 text-right">{svc.eligibleHoursPerYear.toLocaleString()}</td>
+                      <td className="py-1.5 px-2 text-right">{svc.aggregatorSharePct}%</td>
+                      <td className="py-1.5 px-2 text-right font-semibold text-primary">{eurFull(svcRevenues[revenue.reserveServices.indexOf(svc)])}/yr</td>
+                    </tr>
+                  ))}
+                  <tr className="font-semibold border-t-2">
+                    <td className="pt-2 px-2">Total</td>
+                    <td className={`pt-2 px-2 text-right ${result.totalCommittedReserveMW > battery.ratedPowerMW ? "text-red-600 font-bold" : ""}`}>{result.totalCommittedReserveMW.toFixed(1)} / {battery.ratedPowerMW} MW</td>
+                    <td colSpan={4}></td>
+                    <td className="pt-2 px-2 text-right text-primary">{eurFull(base.revenueY1.reserveTotalEur)}/yr</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">
+              Modeled Year-1 equivalent full cycles from arbitrage: {result.annualEquivCyclesY1.toFixed(0)}/yr
+              {result.annualEquivCyclesY1 > battery.maxCyclesPerYear && <span className="text-red-600 font-medium"> — exceeds limit of {battery.maxCyclesPerYear}/yr</span>}.
+            </p>
+          </div>
+        )}
+
+        {/* ── Optimal Sizing ───────────────────────────────────────────────── */}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><Calculator className="w-5 h-5 text-primary" />Optimal Sizing Comparison</h2>
+          <p className="text-xs text-muted-foreground mb-4">
+            Economic screening across five candidate sizes (±50% of entered MW, constant {durationH.toFixed(2)}h duration ratio). CAPEX scaled linearly.
+            <strong> This is economic screening only — not electrical, grid or network engineering validation.</strong>
+            Obtain grid connection confirmation for final sizing.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-xs text-muted-foreground border-b">{["Size","MW / MWh","Duration","CAPEX","Y1 Net Benefit","NPV","IRR","Payback","Notes"].map(h=><th key={h} className="text-right first:text-left pb-1.5 px-2 font-medium">{h}</th>)}</tr></thead>
+              <tbody>
+                {result.sizingCandidates.map((c, i) => (
+                  <tr key={i} className={`border-b last:border-0 ${c.isBaseCase ? "bg-primary/5 font-semibold" : ""}`}>
+                    <td className="py-2 px-2">
+                      {c.isBaseCase ? <Badge className="text-xs">Base</Badge> : <span className="text-muted-foreground text-xs">{i < 2 ? "−" : "+"}{i === 0 ? "50%" : i === 1 ? "25%" : i === 3 ? "25%" : "50%"}</span>}
+                    </td>
+                    <td className="py-2 px-2 text-right">{c.powerMW.toFixed(1)} / {c.energyMWh.toFixed(1)}</td>
+                    <td className="py-2 px-2 text-right">{c.durationH.toFixed(2)}h</td>
+                    <td className="py-2 px-2 text-right">{eur(c.capexEur)}</td>
+                    <td className={`py-2 px-2 text-right ${c.annualNetBenefitEurY1 >= 0 ? "text-green-700" : "text-red-600"}`}>{eur(c.annualNetBenefitEurY1)}</td>
+                    <td className={`py-2 px-2 text-right ${c.npvEur >= 0 ? "text-green-700" : "text-red-600"}`}>{eur(c.npvEur)}</td>
+                    <td className={`py-2 px-2 text-right ${c.irrPct !== null && c.irrPct >= financing.discountRatePct ? "text-green-700" : "text-red-600"}`}>{c.irrPct !== null ? pct(c.irrPct) : "—"}</td>
+                    <td className="py-2 px-2 text-right">{c.simplePaybackYears !== null ? `${c.simplePaybackYears.toFixed(1)}y` : "—"}</td>
+                    <td className="py-2 px-2 text-right text-xs">{c.conflictsWithGrid ? <span className="text-amber-600 font-medium">⚠ Grid</span> : <span className="text-muted-foreground">—</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {result.sizingCandidates.some(c => c.conflictsWithGrid) && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
+              ⚠ One or more candidate sizes may exceed contracted grid capacity ({(site.contractedCapacityKw / 1000).toFixed(1)} MW). Grid reinforcement or DSO approval may be required.
+            </p>
+          )}
+        </div>
+
+        {/* ── Bankability Score ────────────────────────────────────────────── */}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <h2 className="font-bold text-lg mb-4 flex items-center gap-2"><Shield className="w-5 h-5 text-primary" />Project Bankability & Risk Screening</h2>
+          <BankabilityMeter b={result.bankability} />
+        </div>
+
+        {/* ── Fingrid Reference Panel ──────────────────────────────────────── */}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <button onClick={() => setShowRef(v => !v)} className="w-full flex items-center justify-between gap-2 text-left">
+            <h2 className="font-bold text-lg flex items-center gap-2"><ExternalLink className="w-5 h-5 text-primary" />Fingrid Reserve Market Reference Prices</h2>
+            {showRef ? <ChevronUp className="w-5 h-5 text-muted-foreground" /> : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
+          </button>
+          {showRef && (
+            <div className="mt-4 space-y-4">
+              <div className="flex flex-wrap gap-2 text-xs">
+                <Badge variant="outline" className="border-green-200 text-green-700">Historical Actual</Badge>
+                <span className="text-muted-foreground">Fingrid Yearly Reserve Market Tender Results · CC-BY 4.0 · <a href="https://avoin.fingrid.fi/" target="_blank" rel="noopener noreferrer" className="text-primary underline">avoin.fingrid.fi</a></span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-xs text-muted-foreground border-b">
+                      <th className="text-left pb-2 pr-4 font-medium">Product</th>
+                      <th className="text-right pb-2 px-3 font-medium">2025 Price (€/MW,h)</th>
+                      <th className="text-right pb-2 px-3 font-medium">2025 Procured MW</th>
+                      <th className="text-right pb-2 px-3 font-medium">2026 Price (€/MW,h)</th>
+                      <th className="text-right pb-2 px-3 font-medium">2026 Procured MW</th>
+                      <th className="text-left pb-2 pl-3 font-medium">Note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      { p: "FCR-N", p25: "€25.30", mw25: "52.5 MW", p26: "No yearly market", mw26: "0 MW", note: "No 2026 yearly-market tender conducted", warn: true },
+                      { p: "FCR-D Up", p25: "€4.00", mw25: "292.4 MW", p26: "€3.50", mw26: "237 MW", note: null, warn: false },
+                      { p: "FCR-D Down", p25: "€8.66", mw25: "202.6 MW", p26: "€6.00", mw26: "163 MW", note: null, warn: false },
+                      { p: "aFRR Up/Down", p25: "—", mw25: "—", p26: "—", mw26: "—", note: "Consult Fingrid Open Data API for aFRR capacity market prices", warn: false },
+                      { p: "mFRR Up/Down", p25: "—", mw25: "—", p26: "—", mw26: "—", note: "Energy-only market — no capacity price published", warn: false },
+                    ].map(r => (
+                      <tr key={r.p} className="border-b last:border-0">
+                        <td className="py-2 pr-4 font-medium">{r.p}</td>
+                        <td className="py-2 px-3 text-right">{r.p25}</td>
+                        <td className="py-2 px-3 text-right text-muted-foreground">{r.mw25}</td>
+                        <td className={`py-2 px-3 text-right ${r.warn ? "text-amber-600 font-medium" : ""}`}>{r.p26}</td>
+                        <td className="py-2 px-3 text-right text-muted-foreground">{r.mw26}</td>
+                        <td className="py-2 pl-3 text-xs text-muted-foreground">{r.note ?? ""}{r.warn && <span className="ml-1 text-amber-600">⚠</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800 space-y-1.5">
+                <p className="font-semibold">Important: How to interpret these prices</p>
+                <p>• Prices are from <strong>yearly-market tenders only</strong>. Hourly, weekly and daily markets set separate (and often higher or lower) clearing prices.</p>
+                <p>• FCR capacity prices are <strong>EUR per MW per hour of committed availability</strong> — not per MWh of energy dispatched.</p>
+                <p>• FCR-N 2026: <strong>Fingrid conducted no yearly-market tender</strong>. FCR-N may be procured through shorter-term markets; do not assume yearly-market prices for forward planning without confirming current Fingrid strategy.</p>
+                <p>• <strong>These are not forecasts</strong>. Past clearing prices do not predict future prices. Hourly markets are separate and can differ materially.</p>
+                <p>• All assets must complete <strong>Fingrid product-specific prequalification</strong> before market participation.</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── Warnings ─────────────────────────────────────────────────────── */}
+        {result.warnings.length > 0 && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5">
+            <h2 className="font-bold text-lg mb-3 flex items-center gap-2 text-amber-800"><AlertTriangle className="w-5 h-5" />Model Warnings ({result.warnings.length})</h2>
+            <ul className="space-y-2">
+              {result.warnings.map((w, i) => (
+                <li key={i} className="flex gap-2 text-sm text-amber-800">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{w}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* ── Interval Data Upload ──────────────────────────────────────────── */}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><Upload className="w-5 h-5 text-primary" />15-Minute Interval Data (Optional)</h2>
+          <p className="text-xs text-muted-foreground mb-4">
+            Upload site consumption data for baseline statistics. Expected format: CSV with a numeric consumption column in kW.
+            Supported: 15-minute (35,040 rows/year) or hourly (8,760 rows/year).
+            <strong> Aggregate-input calculations above do not require interval data</strong> and are not modified by this upload.
+            Interval-based dispatch simulation is a future capability.
+          </p>
+          <div
+            className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary/40 hover:bg-primary/5 transition-colors"
+            onClick={() => fileRef.current?.click()}
+          >
+            <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+            <p className="text-sm font-medium">{csvName ?? "Click to upload CSV"}</p>
+            <p className="text-xs text-muted-foreground mt-1">CSV · timestamp + kW consumption · 15-min or hourly</p>
+            <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleCsv} />
+          </div>
+          {csvError && <p className="text-sm text-red-600 mt-2 flex items-center gap-1"><AlertCircle className="w-4 h-4" />{csvError}</p>}
+          {csvStats && (
+            <div className="mt-4 bg-green-50 border border-green-200 rounded-xl p-4">
+              <p className="text-sm font-semibold text-green-800 mb-2 flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />{csvStats.coverageNote} — {csvStats.intervalMinutes}-minute intervals</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                {[
+                  ["Rows", csvStats.rowCount.toLocaleString()],
+                  ["Total", `${csvStats.totalMWh.toFixed(1)} MWh/yr`],
+                  ["Peak", `${csvStats.peakKw.toFixed(0)} kW`],
+                  ["Minimum", `${csvStats.minKw.toFixed(0)} kW`],
+                  ["Average", `${csvStats.avgKw.toFixed(0)} kW`],
+                  ["Load Factor", pct(csvStats.loadFactor * 100)],
+                ].map(([l, v]) => (
+                  <div key={l} className="text-center"><p className="text-muted-foreground">{l}</p><p className="font-semibold text-green-900">{v}</p></div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">These statistics are for baseline reference only. They do not affect the financial model above. Interval-based dispatch optimisation is not yet implemented.</p>
+            </div>
+          )}
+        </div>
+
+        {/* ── Accuracy & Methodology ───────────────────────────────────────── */}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <button onClick={() => setShowMethodology(v => !v)} className="w-full flex items-center justify-between gap-2 text-left">
+            <h2 className="font-bold text-lg flex items-center gap-2"><Info className="w-5 h-5 text-primary" />Accuracy & Methodology</h2>
+            {showMethodology ? <ChevronUp className="w-5 h-5 text-muted-foreground" /> : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
+          </button>
+          {showMethodology && (
+            <div className="mt-4 space-y-5">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="text-xs text-muted-foreground border-b"><th className="text-left pb-2 font-medium">Assumption / Input</th><th className="text-left pb-2 font-medium">Classification</th><th className="text-left pb-2 font-medium">Source / Basis</th></tr></thead>
+                  <tbody className="text-xs">
+                    {[
+                      ["FCR-N, FCR-D prices (2025, 2026)", "Historical Actual", "Fingrid yearly-market tender results — CC-BY 4.0"],
+                      ["Reserve market capacity prices (user-entered)", "Current Assumption", "User-entered; reference from Fingrid historical data"],
+                      ["Forward reserve market prices (project years 2–15+)", "Not modeled", "Do NOT extrapolate 2025 prices across project life; use scenario sensitivity"],
+                      ["Arbitrage spread", "Current Assumption / Modeled Scenario", "User-entered; varied ±20%–30% across scenarios"],
+                      ["Demand charge savings", "Deterministic", "User-entered actual tariff rate; not varied by scenario"],
+                      ["Grid upgrade deferral", "Deterministic", "User-entered cost estimate; confirm with DSO"],
+                      ["Self-consumption improvement", "Deterministic / Engineering Estimate", "User-entered; verify with renewable energy simulation"],
+                      ["Battery degradation", "Modeled", "Compound calendar model at user-entered %/yr; no cycle degradation (conservative)"],
+                      ["CAPEX", "User Estimate", "Itemized or all-in; confirm with EPC contractor tender"],
+                      ["OPEX", "User Estimate", "Confirm fixed O&M with service agreement; variable OM from manufacturer data"],
+                      ["IRR / NPV / Payback", "Modeled", "Unlevered (project-level) pre-financing. No tax-shield modelling."],
+                      ["Bankability score", "Internal Screening Indicator", "Not a credit rating. Not comparable across projects without consistent inputs."],
+                    ].map(([a, c, s]) => (
+                      <tr key={a} className="border-b last:border-0">
+                        <td className="py-2 pr-4">{a}</td>
+                        <td className="py-2 pr-4"><Badge variant="outline" className={`text-xs ${c.includes("Historical") ? "border-green-200 text-green-700" : c.includes("Not modeled") ? "border-red-200 text-red-700" : c.includes("Deterministic") ? "border-blue-200 text-blue-700" : "border-amber-200 text-amber-700"}`}>{c}</Badge></td>
+                        <td className="py-2 text-muted-foreground">{s}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="bg-muted/40 border border-border rounded-xl p-4 text-xs text-muted-foreground space-y-2">
+                <p className="font-semibold text-foreground">Full disclaimer</p>
+                <p>This tool is an indicative feasibility and investment-screening model for internal planning purposes. Results are based entirely on assumptions entered by the user and do not constitute financial advice, investment recommendations, engineering validation, or a guarantee of future performance.</p>
+                <p>Actual project outcomes will differ from modeled results depending on: spot market price evolution, reserve market procurement volumes and clearing prices, DSO and Fingrid prequalification outcomes, actual battery chemistry performance and degradation, dispatch strategy and EMS optimisation, financing terms, grid connection costs and timelines, and regulatory or market structure changes.</p>
+                <p>Forward reserve market prices are NOT extrapolated. Historical 2025 Fingrid yearly-market prices are provided for reference only. Revenue projections in years 2–15+ use user-entered assumptions.</p>
+                <p>For investment-grade analysis, commission a full bankability study, independent technical assessment and financial model from qualified professionals.</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── CTA ──────────────────────────────────────────────────────────── */}
+        <div className="bg-primary text-primary-foreground rounded-2xl p-8 text-center">
+          <Building2 className="w-10 h-10 mx-auto mb-3 opacity-80" />
+          <h2 className="text-2xl font-bold mb-2">Ready for a Project-Specific Assessment?</h2>
+          <p className="text-primary-foreground/80 max-w-lg mx-auto mb-6">
+            Request a competitive industrial BESS tender through Procura ESS. Verified installers and EPC contractors
+            submit sealed proposals against your specification — so you get comparable, competitive pricing.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button asChild size="lg" className="bg-white text-primary hover:bg-white/90 font-semibold">
+              <Link href={`${BASE}/quote-request?type=commercial`}>Request Industrial BESS Proposal</Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="border-white/40 text-white hover:bg-white/10 font-semibold">
+              <Link href={`${BASE}/calculators/commercial`}>Commercial Calculator (≤1 MW)</Link>
+            </Button>
+          </div>
+          <p className="text-xs text-primary-foreground/50 mt-4">
+            Industrial and large-commercial projects: contact us directly for a custom scoping session.
+          </p>
+        </div>
+
+      </div>
+    </PublicLayout>
+  );
+}

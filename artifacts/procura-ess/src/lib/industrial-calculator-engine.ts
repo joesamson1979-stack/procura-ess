@@ -1,0 +1,894 @@
+/**
+ * Industrial BESS Feasibility Engine — Calculation Logic
+ *
+ * Standalone module. Does NOT inherit from ResidentialInputs/CommercialInputs.
+ * All arithmetic is pure / side-effect-free.
+ *
+ * Units convention throughout this module:
+ *   Power   → MW
+ *   Energy  → MWh
+ *   Money   → EUR
+ *   Prices  → EUR/kWh  (energy)  |  EUR/MW,h  (capacity)
+ *   Time    → hours or years as noted
+ */
+
+// ─── Input Types ──────────────────────────────────────────────────────────────
+
+export interface SiteInputs {
+  annualConsumptionMWh: number;
+  peakDemandKw: number;
+  contractedCapacityKw: number;
+  facilityType: string;
+  operatingHoursPerYear: number;
+  loadFactorPct: number;
+  solarCapacityKwp: number;
+  solarAnnualMWh: number;
+  windCapacityKw: number;
+  windAnnualMWh: number;
+  energyTariffEur_kWh: number;
+  networkDemandChargeEur_kW_month: number;
+  peakEnergyPremiumEur_kWh: number;
+}
+
+export interface BatteryInputs {
+  ratedPowerMW: number;
+  ratedEnergyMWh: number;
+  usableDoDPct: number;
+  roundTripEfficiencyPct: number;
+  availabilityPct: number;
+  calendarDegradationPctPerYear: number;
+  maxCyclesPerYear: number;
+  projectLifeYears: number;
+  endOfLifeCapacityPct: number;
+  augmentationEnabled: boolean;
+  augmentationYear: number;
+  augmentationCostEur: number;
+}
+
+export interface CapexInputs {
+  useAllInOverride: boolean;
+  allInCapexEur: number;
+  batteryEur: number;
+  pcsEur: number;
+  epcEur: number;
+  bosEur: number;
+  gridConnectionEur: number;
+  engineeringEur: number;
+  fireProtectionEur: number;
+  otherCapexEur: number;
+  contingencyPct: number;
+}
+
+export interface OpexInputs {
+  fixedOMEur_year: number;
+  variableOMEur_MWh: number;
+  emsSoftwareEur_year: number;
+  insurancePctOfCapex: number;
+  decommissioningEur: number;
+  residualValueEur: number;
+}
+
+export interface FinancingInputs {
+  equityPct: number;
+  interestRatePct: number;
+  debtTermYears: number;
+  discountRatePct: number;
+  corporateTaxRatePct: number;
+  projectHorizonYears: number;
+}
+
+export type ReserveProduct =
+  | "FCR-N"
+  | "FCR-D-Up"
+  | "FCR-D-Down"
+  | "aFRR-Up"
+  | "aFRR-Down"
+  | "mFRR-Up"
+  | "mFRR-Down";
+
+export interface ReserveServiceInputs {
+  product: ReserveProduct;
+  enabled: boolean;
+  committedMW: number;
+  eligibleCapacityPct: number;
+  capacityPriceEur_MW_h: number;
+  eligibleHoursPerYear: number;
+  aggregatorSharePct: number;
+  activationEnergyEnabled: boolean;
+  activationEnergyRevenueEur_MWh: number;
+  activationEnergyMWhPerYear: number;
+}
+
+export interface RevenueInputs {
+  arbitrageEnabled: boolean;
+  arbitrageDiffEur_kWh: number;
+  arbitrageCyclesPerYear: number;
+  peakReductionEnabled: boolean;
+  reduciblePeakKw: number;
+  demandChargeEur_kW_month: number;
+  gridUpgradeDeferralEnabled: boolean;
+  deferredUpgradeCostEur: number;
+  deferralYears: number;
+  selfConsumptionEnabled: boolean;
+  selfConsumptionImprovementPct: number;
+  gridPurchasePriceEur_kWh: number;
+  exportRateEur_kWh: number;
+  curtailmentEnabled: boolean;
+  curtailmentMWhPerYear: number;
+  curtailmentValueEur_MWh: number;
+  reserveServices: ReserveServiceInputs[];
+}
+
+export interface IndustrialInputs {
+  site: SiteInputs;
+  battery: BatteryInputs;
+  capex: CapexInputs;
+  opex: OpexInputs;
+  financing: FinancingInputs;
+  revenue: RevenueInputs;
+}
+
+// ─── Output Types ─────────────────────────────────────────────────────────────
+
+export interface RevenueBreakdown {
+  arbitrageEur: number;
+  peakReductionEur: number;
+  gridUpgradeDeferralEur: number;
+  selfConsumptionEur: number;
+  curtailmentEur: number;
+  reserveByProduct: Record<string, number>;
+  reserveTotalEur: number;
+  totalEur: number;
+}
+
+export interface YearlyData {
+  year: number;
+  capacityMWh: number;
+  capacityFraction: number;
+  grossRevenueEur: number;
+  opexEur: number;
+  netBenefitEur: number;
+  cashFlowEur: number;
+  cumulativeCashFlowEur: number;
+  cumulativePVEur: number;
+  annualThroughputMWh: number;
+  equivalentFullCycles: number;
+}
+
+export interface ScenarioOutput {
+  label: "Conservative" | "Base Case" | "Upside";
+  totalCapexEur: number;
+  revenueY1: RevenueBreakdown;
+  annualOpexEurY1: number;
+  annualNetBenefitEurY1: number;
+  simplePaybackYears: number | null;
+  discountedPaybackYears: number | null;
+  npvEur: number;
+  irrPct: number | null;
+  yearlyData: YearlyData[];
+  scenarioAssumptions: string[];
+}
+
+export interface BankabilityComponent {
+  score: number;
+  max: number;
+  note: string;
+}
+
+export interface BankabilityScore {
+  overall: number;
+  grade: "A" | "B" | "C" | "D" | "F";
+  gradeLabel: string;
+  components: {
+    revenueDiversification: BankabilityComponent;
+    ancillaryDependence: BankabilityComponent;
+    financialReturn: BankabilityComponent;
+    utilization: BankabilityComponent;
+    dataCompleteness: BankabilityComponent;
+    gridSiteCertainty: BankabilityComponent;
+  };
+}
+
+export interface SizingCandidate {
+  powerMW: number;
+  energyMWh: number;
+  durationH: number;
+  capexEur: number;
+  npvEur: number;
+  irrPct: number | null;
+  simplePaybackYears: number | null;
+  annualNetBenefitEurY1: number;
+  isBaseCase: boolean;
+  conflictsWithGrid: boolean;
+  conflictNote: string;
+}
+
+export interface IndustrialResult {
+  totalCapexEur: number;
+  scenarios: [ScenarioOutput, ScenarioOutput, ScenarioOutput];
+  sizingCandidates: SizingCandidate[];
+  bankability: BankabilityScore;
+  warnings: string[];
+  totalCommittedReserveMW: number;
+  annualEquivCyclesY1: number;
+}
+
+// ─── Scenario Factor Tables ───────────────────────────────────────────────────
+
+interface ScenarioFactors {
+  label: "Conservative" | "Base Case" | "Upside";
+  arbitrage: number;          // market-facing
+  reservePrice: number;       // market-facing
+  reserveHours: number;       // market-facing
+  curtailment: number;        // market-facing
+  selfConsumption: number;    // deterministic → always 1.0
+  demandReduction: number;    // deterministic → always 1.0
+  gridUpgrade: number;        // deterministic → always 1.0
+}
+
+const SCENARIO_FACTORS: ScenarioFactors[] = [
+  {
+    label: "Conservative",
+    arbitrage: 0.70,
+    reservePrice: 0.65,
+    reserveHours: 0.80,
+    curtailment: 0.75,
+    selfConsumption: 1.00,
+    demandReduction: 1.00,
+    gridUpgrade: 1.00,
+  },
+  {
+    label: "Base Case",
+    arbitrage: 1.00,
+    reservePrice: 1.00,
+    reserveHours: 1.00,
+    curtailment: 1.00,
+    selfConsumption: 1.00,
+    demandReduction: 1.00,
+    gridUpgrade: 1.00,
+  },
+  {
+    label: "Upside",
+    arbitrage: 1.20,
+    reservePrice: 1.25,
+    reserveHours: 1.05,
+    curtailment: 1.15,
+    selfConsumption: 1.00,
+    demandReduction: 1.00,
+    gridUpgrade: 1.00,
+  },
+];
+
+const SCENARIO_ASSUMPTION_TEXT: Record<string, string[]> = {
+  Conservative: [
+    "Arbitrage spread at 70% of entered value (lower price differentials)",
+    "Reserve capacity prices at 65% of entered values (softer market conditions)",
+    "Reserve eligible hours at 80% of entered values (less frequent procurement)",
+    "Curtailment revenue at 75% of entered value",
+    "Demand reduction, grid upgrade deferral and self-consumption savings unchanged (deterministic)",
+  ],
+  "Base Case": [
+    "All revenue assumptions as entered by the user",
+    "No market scenario adjustment applied",
+  ],
+  Upside: [
+    "Arbitrage spread at 120% of entered value (wider price differentials)",
+    "Reserve capacity prices at 125% of entered values (stronger market conditions)",
+    "Reserve eligible hours at 105% of entered values",
+    "Curtailment revenue at 115% of entered value",
+    "Demand reduction, grid upgrade deferral and self-consumption savings unchanged (deterministic)",
+  ],
+};
+
+// ─── Internal Helpers ─────────────────────────────────────────────────────────
+
+function safeDiv(n: number, d: number, fallback = 0): number {
+  return d === 0 || !isFinite(d) ? fallback : n / d;
+}
+
+export function computeCapex(inputs: CapexInputs): number {
+  if (inputs.useAllInOverride) return Math.max(0, inputs.allInCapexEur);
+  const itemised =
+    inputs.batteryEur +
+    inputs.pcsEur +
+    inputs.epcEur +
+    inputs.bosEur +
+    inputs.gridConnectionEur +
+    inputs.engineeringEur +
+    inputs.fireProtectionEur +
+    inputs.otherCapexEur;
+  return Math.max(0, itemised * (1 + inputs.contingencyPct / 100));
+}
+
+function computeUsableMWh(battery: BatteryInputs): number {
+  return battery.ratedEnergyMWh * (battery.usableDoDPct / 100);
+}
+
+/** Capacity fraction at year t (compound calendar degradation with optional augmentation). */
+function capacityFraction(battery: BatteryInputs, year: number): number {
+  const floor = battery.endOfLifeCapacityPct / 100;
+  const deg = battery.calendarDegradationPctPerYear / 100;
+  if (battery.augmentationEnabled && year > battery.augmentationYear) {
+    const yrs = year - battery.augmentationYear;
+    return Math.max(floor, Math.pow(1 - deg, yrs));
+  }
+  return Math.max(floor, Math.pow(1 - deg, year));
+}
+
+/** Annual throughput in MWh from arbitrage only (used for variable O&M and cycling). */
+function arbitrageThroughput(battery: BatteryInputs, revenue: RevenueInputs, capFraction: number): number {
+  if (!revenue.arbitrageEnabled) return 0;
+  const usable = computeUsableMWh(battery) * capFraction;
+  const rte = battery.roundTripEfficiencyPct / 100;
+  const avail = battery.availabilityPct / 100;
+  // Each cycle: charge usable/rte MWh in + discharge usable MWh out
+  // throughput = (usable/rte + usable) × cycles × avail  [conservative total throughput]
+  return usable * (1 + 1 / (rte > 0 ? rte : 1)) * revenue.arbitrageCyclesPerYear * avail;
+}
+
+function reserveActivationThroughput(revenue: RevenueInputs): number {
+  return revenue.reserveServices
+    .filter(s => s.enabled && s.activationEnergyEnabled)
+    .reduce((sum, s) => sum + s.activationEnergyMWhPerYear, 0);
+}
+
+/** Revenue breakdown for Year 1 at a given set of scenario factors. */
+function computeRevenueY1(
+  inputs: IndustrialInputs,
+  factors: ScenarioFactors,
+  capFraction = 1.0,
+): RevenueBreakdown {
+  const { battery, revenue, site } = inputs;
+  const usable = computeUsableMWh(battery) * capFraction;
+  const rte = battery.roundTripEfficiencyPct / 100;
+  const avail = battery.availabilityPct / 100;
+
+  // 1. Arbitrage — market-facing, scales with usable energy
+  const arbitrageEur = revenue.arbitrageEnabled
+    ? usable * rte * revenue.arbitrageCyclesPerYear * revenue.arbitrageDiffEur_kWh * 1_000 * avail * factors.arbitrage
+    : 0;
+
+  // 2. Peak demand reduction — deterministic, power-based (kW × EUR/kW/month × 12)
+  const peakReductionEur = revenue.peakReductionEnabled
+    ? Math.min(revenue.reduciblePeakKw, battery.ratedPowerMW * 1_000) *
+      revenue.demandChargeEur_kW_month *
+      12 *
+      factors.demandReduction
+    : 0;
+
+  // 3. Grid upgrade deferral — deterministic, annualised
+  const gridUpgradeDeferralEur =
+    revenue.gridUpgradeDeferralEnabled && revenue.deferralYears > 0
+      ? safeDiv(revenue.deferredUpgradeCostEur, revenue.deferralYears) * factors.gridUpgrade
+      : 0;
+
+  // 4. Solar/wind self-consumption — deterministic (generation is predictable)
+  const totalRenewableMWh = site.solarAnnualMWh + site.windAnnualMWh;
+  const selfConsumptionEur =
+    revenue.selfConsumptionEnabled && totalRenewableMWh > 0
+      ? totalRenewableMWh *
+        (revenue.selfConsumptionImprovementPct / 100) *
+        1_000 * // MWh → kWh
+        Math.max(0, revenue.gridPurchasePriceEur_kWh - revenue.exportRateEur_kWh) *
+        avail *
+        factors.selfConsumption
+      : 0;
+
+  // 5. Curtailment reduction — market/site dependent
+  const curtailmentEur = revenue.curtailmentEnabled
+    ? revenue.curtailmentMWhPerYear * revenue.curtailmentValueEur_MWh * avail * factors.curtailment
+    : 0;
+
+  // 6. Reserve services — capacity price-based (EUR/MW,h × eligible hours)
+  const reserveByProduct: Record<string, number> = {};
+  let reserveTotalEur = 0;
+  for (const svc of revenue.reserveServices) {
+    if (!svc.enabled) continue;
+    const eligMW = svc.committedMW * (svc.eligibleCapacityPct / 100);
+    const adjPrice = svc.capacityPriceEur_MW_h * factors.reservePrice;
+    const adjHours = svc.eligibleHoursPerYear * factors.reserveHours;
+    const netShare = 1 - svc.aggregatorSharePct / 100;
+    const capacityRev = eligMW * adjPrice * adjHours * netShare;
+    const activationRev =
+      svc.activationEnergyEnabled
+        ? svc.activationEnergyMWhPerYear * svc.activationEnergyRevenueEur_MWh * netShare
+        : 0;
+    const total = capacityRev + activationRev;
+    reserveByProduct[svc.product] = total;
+    reserveTotalEur += total;
+  }
+
+  const totalEur =
+    arbitrageEur +
+    peakReductionEur +
+    gridUpgradeDeferralEur +
+    selfConsumptionEur +
+    curtailmentEur +
+    reserveTotalEur;
+
+  return {
+    arbitrageEur,
+    peakReductionEur,
+    gridUpgradeDeferralEur,
+    selfConsumptionEur,
+    curtailmentEur,
+    reserveByProduct,
+    reserveTotalEur,
+    totalEur,
+  };
+}
+
+function computeOpex(
+  inputs: IndustrialInputs,
+  totalCapex: number,
+  throughputMWh: number,
+): number {
+  const insurance = (inputs.opex.insurancePctOfCapex / 100) * totalCapex;
+  return (
+    inputs.opex.fixedOMEur_year +
+    inputs.opex.variableOMEur_MWh * throughputMWh +
+    inputs.opex.emsSoftwareEur_year +
+    insurance
+  );
+}
+
+/** Unlevered project IRR via bisection (200 iterations, convergence to €1). */
+function computeIRR(cashFlows: number[]): number | null {
+  if (!cashFlows.some(cf => cf < 0) || !cashFlows.some(cf => cf > 0)) return null;
+  const npvAt = (rate: number) =>
+    cashFlows.reduce((s, cf, t) => s + cf / Math.pow(1 + rate, t), 0);
+  // Search in two ranges; try wider if sign change not found in first
+  const ranges: [number, number][] = [[-0.99, 3.0], [-0.99, 10.0]];
+  for (const [lo0, hi0] of ranges) {
+    let lo = lo0, hi = hi0;
+    if (npvAt(lo) * npvAt(hi) > 0) continue;
+    for (let i = 0; i < 200; i++) {
+      const mid = (lo + hi) / 2;
+      const nm = npvAt(mid);
+      if (Math.abs(nm) < 1 || hi - lo < 1e-8) return mid;
+      npvAt(lo) * nm < 0 ? (hi = mid) : (lo = mid);
+    }
+    return (lo + hi) / 2;
+  }
+  return null;
+}
+
+function computeNPV(cashFlows: number[], rate: number): number {
+  const r = rate / 100;
+  if (Math.abs(r) < 1e-9) return cashFlows.reduce((a, b) => a + b, 0);
+  return cashFlows.reduce((s, cf, t) => s + cf / Math.pow(1 + r, t), 0);
+}
+
+function computeSimplePayback(capex: number, annualNet: number): number | null {
+  return annualNet > 0 ? safeDiv(capex, annualNet) : null;
+}
+
+function computeDiscountedPayback(yearlyData: YearlyData[]): number | null {
+  for (const yd of yearlyData) {
+    if (yd.cumulativePVEur >= 0) return yd.year;
+  }
+  return null;
+}
+
+/** Build full year-by-year financial model for one scenario. */
+function buildYearlyData(
+  inputs: IndustrialInputs,
+  totalCapex: number,
+  factors: ScenarioFactors,
+): YearlyData[] {
+  const horizon = Math.max(1, inputs.financing.projectHorizonYears);
+  const wacc = inputs.financing.discountRatePct / 100;
+  const data: YearlyData[] = [];
+
+  // Year 1 base metrics (for energy-scaling)
+  const revenueY1 = computeRevenueY1(inputs, factors, 1.0);
+  const throughputY1 =
+    arbitrageThroughput(inputs.battery, inputs.revenue, 1.0) +
+    reserveActivationThroughput(inputs.revenue);
+  const opexY1 = computeOpex(inputs, totalCapex, throughputY1);
+  const usableY1 = computeUsableMWh(inputs.battery);
+
+  let cumCashFlow = -totalCapex;
+  let cumPV = -totalCapex;
+
+  for (let yr = 1; yr <= horizon; yr++) {
+    const capFrac = capacityFraction(inputs.battery, yr);
+    const usable = usableY1 * capFrac;
+
+    // Scale energy-dependent revenues by capacity fraction
+    // Power-dependent (demand reduction, reserve markets) are NOT scaled
+    const scaledRev: RevenueBreakdown = {
+      arbitrageEur: revenueY1.arbitrageEur * capFrac,
+      peakReductionEur: revenueY1.peakReductionEur,       // power-based
+      gridUpgradeDeferralEur: revenueY1.gridUpgradeDeferralEur, // amortised fixed
+      selfConsumptionEur: revenueY1.selfConsumptionEur * capFrac,
+      curtailmentEur: revenueY1.curtailmentEur,           // site-level, not battery-energy-limited
+      reserveByProduct: Object.fromEntries(
+        Object.entries(revenueY1.reserveByProduct).map(([k, v]) => [k, v]), // power-based
+      ),
+      reserveTotalEur: revenueY1.reserveTotalEur,         // power-based
+      totalEur: 0,
+    };
+    scaledRev.totalEur =
+      scaledRev.arbitrageEur +
+      scaledRev.peakReductionEur +
+      scaledRev.gridUpgradeDeferralEur +
+      scaledRev.selfConsumptionEur +
+      scaledRev.curtailmentEur +
+      scaledRev.reserveTotalEur;
+
+    const throughput =
+      arbitrageThroughput(inputs.battery, inputs.revenue, capFrac) +
+      reserveActivationThroughput(inputs.revenue);
+    const opex = computeOpex(inputs, totalCapex, throughput);
+    const net = scaledRev.totalEur - opex;
+
+    let cf = net;
+    // Augmentation cost in year T
+    if (inputs.battery.augmentationEnabled && yr === inputs.battery.augmentationYear) {
+      cf -= inputs.battery.augmentationCostEur;
+    }
+    // Terminal adjustments in final year
+    if (yr === horizon) {
+      cf += inputs.opex.residualValueEur - inputs.opex.decommissioningEur;
+    }
+
+    cumCashFlow += cf;
+    cumPV += cf / Math.pow(1 + wacc, yr);
+
+    const equivCycles = usable > 0 ? safeDiv(throughput / 2, usable) : 0;
+
+    data.push({
+      year: yr,
+      capacityMWh: usable,
+      capacityFraction: capFrac,
+      grossRevenueEur: scaledRev.totalEur,
+      opexEur: opex,
+      netBenefitEur: net,
+      cashFlowEur: cf,
+      cumulativeCashFlowEur: cumCashFlow,
+      cumulativePVEur: cumPV,
+      annualThroughputMWh: throughput,
+      equivalentFullCycles: equivCycles,
+    });
+  }
+  return data;
+}
+
+function buildScenario(
+  inputs: IndustrialInputs,
+  totalCapex: number,
+  factors: ScenarioFactors,
+): ScenarioOutput {
+  const yearlyData = buildYearlyData(inputs, totalCapex, factors);
+  const y1 = yearlyData[0];
+
+  // IRR cash flow series: Year 0 = -capex, Years 1..N = cf
+  const cfSeries = [-totalCapex, ...yearlyData.map(yd => yd.cashFlowEur)];
+  const npvEur = computeNPV(cfSeries, inputs.financing.discountRatePct);
+  const irrRaw = computeIRR(cfSeries);
+  const irrPct = irrRaw !== null ? irrRaw * 100 : null;
+
+  const revenueY1 = computeRevenueY1(inputs, factors, 1.0);
+  const throughputY1 =
+    arbitrageThroughput(inputs.battery, inputs.revenue, 1.0) +
+    reserveActivationThroughput(inputs.revenue);
+  const opexY1 = computeOpex(inputs, totalCapex, throughputY1);
+  const netY1 = revenueY1.totalEur - opexY1;
+
+  return {
+    label: factors.label,
+    totalCapexEur: totalCapex,
+    revenueY1,
+    annualOpexEurY1: opexY1,
+    annualNetBenefitEurY1: netY1,
+    simplePaybackYears: computeSimplePayback(totalCapex, netY1),
+    discountedPaybackYears: computeDiscountedPayback(yearlyData),
+    npvEur,
+    irrPct,
+    yearlyData,
+    scenarioAssumptions: SCENARIO_ASSUMPTION_TEXT[factors.label] ?? [],
+  };
+}
+
+// ─── Bankability Score ────────────────────────────────────────────────────────
+
+function computeBankabilityScore(
+  inputs: IndustrialInputs,
+  baseScenario: ScenarioOutput,
+): BankabilityScore {
+  const rev = baseScenario.revenueY1;
+  const wacc = inputs.financing.discountRatePct;
+  const irrPct = baseScenario.irrPct;
+
+  // 1. Revenue Diversification (max 20)
+  const streams = [
+    inputs.revenue.arbitrageEnabled,
+    inputs.revenue.peakReductionEnabled,
+    inputs.revenue.gridUpgradeDeferralEnabled,
+    inputs.revenue.selfConsumptionEnabled,
+    inputs.revenue.curtailmentEnabled,
+    inputs.revenue.reserveServices.some(s => s.enabled),
+  ].filter(Boolean).length;
+  const divScore = streams <= 1 ? 5 : streams === 2 ? 10 : streams === 3 ? 15 : 20;
+  const divNote = `${streams} distinct revenue stream${streams === 1 ? "" : "s"} active`;
+
+  // 2. Ancillary Market Dependence (max 20) — lower dependence = higher score
+  const reservePct =
+    rev.totalEur > 0 ? (rev.reserveTotalEur / rev.totalEur) * 100 : 0;
+  const ancScore =
+    reservePct < 20 ? 20 : reservePct < 40 ? 17 : reservePct < 60 ? 12 : reservePct < 75 ? 6 : 0;
+  const ancNote = `${reservePct.toFixed(0)}% of Year-1 revenue from reserve markets`;
+
+  // 3. Financial Return vs WACC (max 25)
+  const spread = irrPct !== null ? irrPct - wacc : -100;
+  const finScore =
+    spread > 10 ? 25 : spread > 5 ? 20 : spread > 0 ? 13 : spread > -5 ? 5 : 0;
+  const finNote =
+    irrPct !== null
+      ? `Project IRR ${irrPct.toFixed(1)}% vs WACC ${wacc.toFixed(1)}% (spread ${spread > 0 ? "+" : ""}${spread.toFixed(1)} pp)`
+      : "IRR could not be computed — verify revenue and cost inputs";
+
+  // 4. Utilization & Cycling (max 15)
+  const usable = computeUsableMWh(inputs.battery);
+  const throughputY1 =
+    arbitrageThroughput(inputs.battery, inputs.revenue, 1.0) +
+    reserveActivationThroughput(inputs.revenue);
+  const equivCyclesY1 = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
+  const cyclesOk = equivCyclesY1 <= inputs.battery.maxCyclesPerYear;
+  const utilScore =
+    cyclesOk && inputs.battery.availabilityPct >= 95
+      ? 15
+      : cyclesOk
+      ? 10
+      : 5;
+  const utilNote = `${equivCyclesY1.toFixed(0)} modeled cycles/yr vs ${inputs.battery.maxCyclesPerYear} limit; ${inputs.battery.availabilityPct}% availability`;
+
+  // 5. Data Completeness (max 10)
+  let dataScore = 0;
+  if (!inputs.capex.useAllInOverride) dataScore += 4; // itemised CAPEX
+  if (inputs.site.solarAnnualMWh > 0 || inputs.site.windAnnualMWh > 0) dataScore += 2;
+  if (inputs.opex.decommissioningEur > 0 || inputs.opex.residualValueEur > 0) dataScore += 2;
+  if (inputs.financing.corporateTaxRatePct > 0) dataScore += 1;
+  if (inputs.site.contractedCapacityKw > 0) dataScore += 1;
+  dataScore = Math.min(10, dataScore);
+  const dataNote = `${dataScore}/10 optional data quality indicators provided`;
+
+  // 6. Grid & Site Certainty (max 10)
+  let gridScore = 0;
+  if (inputs.site.contractedCapacityKw > 0) gridScore += 3;
+  if (inputs.site.networkDemandChargeEur_kW_month > 0) gridScore += 3;
+  if (inputs.site.energyTariffEur_kWh > 0) gridScore += 2;
+  if (inputs.site.operatingHoursPerYear > 0 && inputs.site.operatingHoursPerYear < 8760) gridScore += 2; // confirmed (not default)
+  gridScore = Math.min(10, gridScore);
+  const gridNote = `${gridScore}/10 site/grid certainty indicators confirmed`;
+
+  const overall = divScore + ancScore + finScore + utilScore + dataScore + gridScore;
+  const grade =
+    overall >= 80 ? "A" : overall >= 65 ? "B" : overall >= 50 ? "C" : overall >= 35 ? "D" : "F";
+  const gradeLabel =
+    grade === "A"
+      ? "Bankable"
+      : grade === "B"
+      ? "Conditionally Bankable"
+      : grade === "C"
+      ? "Marginal — Requires Improvement"
+      : grade === "D"
+      ? "Challenging — Major Risks Present"
+      : "Not Bankable as Modeled";
+
+  return {
+    overall,
+    grade,
+    gradeLabel,
+    components: {
+      revenueDiversification: { score: divScore, max: 20, note: divNote },
+      ancillaryDependence:    { score: ancScore, max: 20, note: ancNote },
+      financialReturn:        { score: finScore, max: 25, note: finNote },
+      utilization:            { score: utilScore, max: 15, note: utilNote },
+      dataCompleteness:       { score: dataScore, max: 10, note: dataNote },
+      gridSiteCertainty:      { score: gridScore, max: 10, note: gridNote },
+    },
+  };
+}
+
+// ─── Optimal Sizing ───────────────────────────────────────────────────────────
+
+function buildSizingCandidates(
+  inputs: IndustrialInputs,
+  totalCapex: number,
+): SizingCandidate[] {
+  const durationH =
+    inputs.battery.ratedPowerMW > 0
+      ? safeDiv(inputs.battery.ratedEnergyMWh, inputs.battery.ratedPowerMW)
+      : 4;
+  const baseMW = inputs.battery.ratedPowerMW;
+  const contractedMW = inputs.site.contractedCapacityKw / 1_000;
+
+  return [0.5, 0.75, 1.0, 1.25, 1.5].map(f => {
+    const scaledMW = Math.max(0.1, baseMW * f);
+    const scaledMWh = scaledMW * durationH;
+    const scaledCapex = totalCapex * f; // linear scaling assumption
+    const scaledInputs: IndustrialInputs = {
+      ...inputs,
+      battery: {
+        ...inputs.battery,
+        ratedPowerMW: scaledMW,
+        ratedEnergyMWh: scaledMWh,
+      },
+      capex: {
+        ...inputs.capex,
+        useAllInOverride: true,
+        allInCapexEur: scaledCapex,
+      },
+      revenue: {
+        ...inputs.revenue,
+        reduciblePeakKw: Math.min(
+          inputs.revenue.reduciblePeakKw * f,
+          inputs.site.peakDemandKw,
+        ),
+        reserveServices: inputs.revenue.reserveServices.map(s => ({
+          ...s,
+          committedMW: Math.max(0, s.committedMW * f),
+        })),
+      },
+    };
+    const scenario = buildScenario(scaledInputs, scaledCapex, SCENARIO_FACTORS[1]);
+    const conflict =
+      contractedMW > 0 && scaledMW > contractedMW * 1.2;
+    return {
+      powerMW: scaledMW,
+      energyMWh: scaledMWh,
+      durationH,
+      capexEur: scaledCapex,
+      npvEur: scenario.npvEur,
+      irrPct: scenario.irrPct,
+      simplePaybackYears: scenario.simplePaybackYears,
+      annualNetBenefitEurY1: scenario.annualNetBenefitEurY1,
+      isBaseCase: f === 1.0,
+      conflictsWithGrid: conflict,
+      conflictNote: conflict
+        ? `Battery power (${scaledMW.toFixed(1)} MW) may exceed contracted grid capacity (${contractedMW.toFixed(1)} MW). Grid reinforcement may be required.`
+        : "",
+    };
+  });
+}
+
+// ─── Warnings ─────────────────────────────────────────────────────────────────
+
+function collectWarnings(
+  inputs: IndustrialInputs,
+  base: ScenarioOutput,
+  totalCapex: number,
+): string[] {
+  const warns: string[] = [];
+  const { battery, revenue, financing, site } = inputs;
+
+  // Reserve power constraint
+  const totalReserveMW = revenue.reserveServices
+    .filter(s => s.enabled)
+    .reduce((sum, s) => sum + s.committedMW, 0);
+  if (totalReserveMW > battery.ratedPowerMW) {
+    warns.push(
+      `Reserve commitment (${totalReserveMW.toFixed(1)} MW total across all products) exceeds battery rated power (${battery.ratedPowerMW} MW). Reduce committed MW or increase battery power rating.`,
+    );
+  }
+
+  // FCR-N + high arbitrage double-counting
+  const fcrNEnabled = revenue.reserveServices.some(
+    s => s.product === "FCR-N" && s.enabled,
+  );
+  if (fcrNEnabled && revenue.arbitrageEnabled && revenue.arbitrageCyclesPerYear > 150) {
+    warns.push(
+      `FCR-N participation requires maintaining approximately 50% state of charge, which significantly constrains full arbitrage dispatch. With ${revenue.arbitrageCyclesPerYear} arbitrage cycles/year and FCR-N enabled, revenue may be double-counted. Reduce arbitrage cycles or model them as mutually exclusive.`,
+    );
+  }
+
+  // FCR-N no yearly-market in 2026
+  if (fcrNEnabled) {
+    warns.push(
+      `FCR-N: Fingrid conducted no yearly-market tender for FCR-N in 2026 (0 MW procured). Verify current Fingrid procurement strategy before assuming yearly-market FCR-N revenues in your project model.`,
+    );
+  }
+
+  // Negative NPV
+  if (base.npvEur < 0) {
+    warns.push(
+      `Base case NPV is negative (${(base.npvEur / 1_000_000).toFixed(2)} M€) at ${financing.discountRatePct}% discount rate. The project does not recover its cost of capital under base assumptions.`,
+    );
+  }
+
+  // Payback > life
+  if (
+    base.simplePaybackYears !== null &&
+    base.simplePaybackYears > battery.projectLifeYears
+  ) {
+    warns.push(
+      `Simple payback period (${base.simplePaybackYears.toFixed(1)} years) exceeds battery project life (${battery.projectLifeYears} years). The investment is not recovered within the warranty period under base assumptions.`,
+    );
+  }
+
+  // Cycling
+  const usable = computeUsableMWh(battery);
+  const throughputY1 =
+    arbitrageThroughput(battery, revenue, 1.0) +
+    reserveActivationThroughput(revenue);
+  const equivCycles = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
+  if (equivCycles > battery.maxCyclesPerYear) {
+    warns.push(
+      `Modeled Year-1 equivalent full cycles (${Math.round(equivCycles)}/yr) exceed the entered maximum (${battery.maxCyclesPerYear}/yr). Review dispatch assumptions or increase the cycle limit if warranted by the battery specification.`,
+    );
+  }
+
+  // Ancillary concentration
+  const reservePct =
+    base.revenueY1.totalEur > 0
+      ? (base.revenueY1.reserveTotalEur / base.revenueY1.totalEur) * 100
+      : 0;
+  if (reservePct > 70) {
+    warns.push(
+      `Reserve market revenues represent ${reservePct.toFixed(0)}% of total projected revenue. High concentration in ancillary markets introduces significant price, regulatory and prequalification risk.`,
+    );
+  }
+
+  // Short duration
+  const durationH =
+    battery.ratedPowerMW > 0 ? safeDiv(battery.ratedEnergyMWh, battery.ratedPowerMW) : 0;
+  if (durationH > 0 && durationH < 0.5) {
+    warns.push(
+      `Battery duration (${durationH.toFixed(2)}h) is very short. Most Fingrid FCR and aFRR products require 15-30 minutes of full-power delivery; verify prequalification criteria for selected products.`,
+    );
+  }
+
+  // Horizon > life
+  if (financing.projectHorizonYears > battery.projectLifeYears) {
+    warns.push(
+      `Project horizon (${financing.projectHorizonYears} years) exceeds battery project life (${battery.projectLifeYears} years). Revenue projections beyond year ${battery.projectLifeYears} assume continued operation, which may require augmentation or replacement not captured here unless augmentation is enabled.`,
+    );
+  }
+
+  // Grid capacity vs reserve
+  const contractedMW = site.contractedCapacityKw / 1_000;
+  if (contractedMW > 0 && totalReserveMW > contractedMW) {
+    warns.push(
+      `Total reserve MW commitment (${totalReserveMW.toFixed(1)} MW) exceeds site contracted grid capacity (${contractedMW.toFixed(1)} MW). Grid connection reinforcement may be required for full reserve participation.`,
+    );
+  }
+
+  return warns;
+}
+
+// ─── Main Export ──────────────────────────────────────────────────────────────
+
+export function calculateIndustrial(inputs: IndustrialInputs): IndustrialResult {
+  const totalCapex = computeCapex(inputs.capex);
+
+  const scenarios = SCENARIO_FACTORS.map(f =>
+    buildScenario(inputs, totalCapex, f),
+  ) as [ScenarioOutput, ScenarioOutput, ScenarioOutput];
+
+  const base = scenarios[1]; // Base Case
+  const bankability = computeBankabilityScore(inputs, base);
+  const sizingCandidates = buildSizingCandidates(inputs, totalCapex);
+  const warnings = collectWarnings(inputs, base, totalCapex);
+
+  const totalCommittedReserveMW = inputs.revenue.reserveServices
+    .filter(s => s.enabled)
+    .reduce((sum, s) => sum + s.committedMW, 0);
+
+  const usable = computeUsableMWh(inputs.battery);
+  const throughputY1 =
+    arbitrageThroughput(inputs.battery, inputs.revenue, 1.0) +
+    reserveActivationThroughput(inputs.revenue);
+  const annualEquivCyclesY1 = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
+
+  return {
+    totalCapexEur: totalCapex,
+    scenarios,
+    sizingCandidates,
+    bankability,
+    warnings,
+    totalCommittedReserveMW,
+    annualEquivCyclesY1,
+  };
+}
