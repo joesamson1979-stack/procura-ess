@@ -49,6 +49,19 @@ function eurFull(n: number): string {
   return `${sign}€${Math.abs(Math.round(n)).toLocaleString("fi-FI")}`;
 }
 function pct(n: number, dp = 1): string { return `${n.toFixed(dp)}%`; }
+
+// ── Indicative-mode formatting ────────────────────────────────────────────────
+// In Indicative Opportunity mode results are screening estimates from
+// defaults/manual inputs. Headline financials are rounded and prefixed with
+// "≈" so one-decimal precision is never mistaken for a bankable figure.
+function roundSig(n: number, sig = 2): number {
+  if (n === 0) return 0;
+  const mag = Math.pow(10, Math.floor(Math.log10(Math.abs(n))) - sig + 1);
+  return Math.round(n / mag) * mag;
+}
+function eurApprox(n: number): string { return `≈ ${eur(roundSig(n, 2))}`; }
+function pctApprox(n: number): string { return `≈ ${Math.round(n)}%`; }
+function yearsApprox(n: number): string { return `~${Math.round(n)} yr`; }
 function num(n: number, dp = 1): string { return n.toLocaleString("fi-FI", { minimumFractionDigits: dp, maximumFractionDigits: dp }); }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -102,7 +115,7 @@ function MetricCard({
   );
 }
 
-function ScenCard({ s, wacc }: { s: ScenarioOutput; wacc: number }) {
+function ScenCard({ s, wacc, indicative }: { s: ScenarioOutput; wacc: number; indicative?: boolean }) {
   const [open, setOpen] = useState(false);
   const color =
     s.label === "Conservative"
@@ -115,14 +128,17 @@ function ScenCard({ s, wacc }: { s: ScenarioOutput; wacc: number }) {
     <div className={`border rounded-2xl p-5 flex flex-col ${color.border} ${color.bg}`}>
       <span className={`text-xs font-bold uppercase tracking-widest mb-2 ${color.txt}`}>{s.label}</span>
       <div className={`text-2xl font-bold leading-tight mb-0.5 ${color.txt}`}>
-        {eur(s.annualNetBenefitEurY1)}<span className="text-sm font-semibold ml-1 opacity-70">/yr Y1</span>
+        {indicative ? eurApprox(s.annualNetBenefitEurY1) : eur(s.annualNetBenefitEurY1)}<span className="text-sm font-semibold ml-1 opacity-70">/yr Y1</span>
       </div>
+      {indicative && (
+        <span className="text-[11px] font-medium text-amber-700 bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5 self-start mb-1">Screening estimate — not decision-grade</span>
+      )}
       <div className="grid grid-cols-2 gap-2 mt-3 mb-3">
         {[
-          ["NPV", `${npvPos ? "+" : ""}${eur(s.npvEur)}`, npvPos ? "text-green-700" : "text-red-600"],
-          ["IRR", s.irrPct !== null ? pct(s.irrPct) : "—", s.irrPct !== null && s.irrPct >= wacc ? "text-green-700" : "text-red-600"],
-          ["Payback", s.simplePaybackYears !== null ? `${s.simplePaybackYears.toFixed(1)} yr` : ">horizon", "text-foreground"],
-          ["Disc. PB", s.discountedPaybackYears !== null ? `${s.discountedPaybackYears} yr` : ">horizon", "text-foreground"],
+          ["NPV", indicative ? eurApprox(s.npvEur) : `${npvPos ? "+" : ""}${eur(s.npvEur)}`, npvPos ? "text-green-700" : "text-red-600"],
+          ["IRR", s.irrPct !== null ? (indicative ? pctApprox(s.irrPct) : pct(s.irrPct)) : "—", s.irrPct !== null && s.irrPct >= wacc ? "text-green-700" : "text-red-600"],
+          ["Payback", s.simplePaybackYears !== null ? (indicative ? yearsApprox(s.simplePaybackYears) : `${s.simplePaybackYears.toFixed(1)} yr`) : ">horizon", "text-foreground"],
+          ["Disc. PB", s.discountedPaybackYears !== null ? (indicative ? yearsApprox(s.discountedPaybackYears) : `${s.discountedPaybackYears} yr`) : ">horizon", "text-foreground"],
         ].map(([l, v, c]) => (
           <div key={l as string} className="bg-background/60 rounded-lg p-2 text-center">
             <div className={`text-sm font-semibold ${c}`}>{v}</div>
@@ -355,10 +371,23 @@ export default function IndustrialCalculatorPage() {
       : null,
     [csvReport],
   );
+  // Measured interval statistics count as the ACTIVE model inputs only while
+  // the site fields exactly match the values derived from the validated
+  // upload. Editing any of them by hand reverts the model to manual inputs —
+  // and with it, investment-grade eligibility.
+  const measuredDataApplied = useMemo(() => {
+    if (!csvReport || !csvReport.ok) return false;
+    return (
+      site.annualConsumptionMWh === Math.round(csvReport.totalMWh * (365 / Math.max(1, csvReport.coverageDays))) &&
+      site.peakDemandKw === Math.round(csvReport.peakKw) &&
+      site.loadFactorPct === Math.round(csvReport.loadFactorPct)
+    );
+  }, [csvReport, site.annualConsumptionMWh, site.peakDemandKw, site.loadFactorPct]);
   const result = useMemo(
-    () => calculateIndustrial(inputs, { intervalStatus, tariffConfirmed }),
-    [inputs, intervalStatus, tariffConfirmed],
+    () => calculateIndustrial(inputs, { intervalStatus, tariffConfirmed, measuredDataApplied }),
+    [inputs, intervalStatus, tariffConfirmed, measuredDataApplied],
   );
+  const indicative = result.confidence.level === "indicative";
   const base = result.scenarios[1];
   const totalCapex = result.totalCapexEur;
   const durationH = battery.ratedPowerMW > 0 ? battery.ratedEnergyMWh / battery.ratedPowerMW : 0;
@@ -893,19 +922,19 @@ export default function IndustrialCalculatorPage() {
 
         {/* ── Key Metrics Bar ──────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-          <MetricCard label="Total CAPEX" value={eur(totalCapex)} sub={`€${(totalCapex / (battery.ratedEnergyMWh * 1000)).toFixed(0)}/kWh`} color="text-foreground" />
-          <MetricCard label="Year-1 Net (Base)" value={eur(base.annualNetBenefitEurY1)} sub="revenue − opex" color={base.annualNetBenefitEurY1 >= 0 ? "text-green-700" : "text-red-600"} />
-          <MetricCard label="NPV (Base)" value={eur(base.npvEur)} sub={`at ${financing.discountRatePct}% WACC`} color={base.npvEur >= 0 ? "text-green-700" : "text-red-600"} />
-          <MetricCard label="Project IRR" value={base.irrPct !== null ? pct(base.irrPct) : "—"} sub={base.irrPct !== null ? (base.irrPct >= financing.discountRatePct ? `+${(base.irrPct - financing.discountRatePct).toFixed(1)}pp vs WACC` : `−${(financing.discountRatePct - (base.irrPct ?? 0)).toFixed(1)}pp vs WACC`) : "Not computable"} color={base.irrPct !== null && base.irrPct >= financing.discountRatePct ? "text-green-700" : "text-red-600"} />
-          <MetricCard label="Simple Payback" value={base.simplePaybackYears !== null ? `${base.simplePaybackYears.toFixed(1)} yr` : ">horizon"} sub="Base case" color="text-foreground" />
-          <MetricCard label="Disc. Payback" value={base.discountedPaybackYears !== null ? `${base.discountedPaybackYears} yr` : ">horizon"} sub={`at ${financing.discountRatePct}% WACC`} color="text-foreground" />
+          <MetricCard label="Total CAPEX" value={indicative ? eurApprox(totalCapex) : eur(totalCapex)} sub={indicative ? "screening estimate" : `€${(totalCapex / (battery.ratedEnergyMWh * 1000)).toFixed(0)}/kWh`} color="text-foreground" />
+          <MetricCard label="Year-1 Net (Base)" value={indicative ? eurApprox(base.annualNetBenefitEurY1) : eur(base.annualNetBenefitEurY1)} sub={indicative ? "screening estimate" : "revenue − opex"} color={base.annualNetBenefitEurY1 >= 0 ? "text-green-700" : "text-red-600"} />
+          <MetricCard label="NPV (Base)" value={indicative ? eurApprox(base.npvEur) : eur(base.npvEur)} sub={indicative ? "screening estimate" : `at ${financing.discountRatePct}% WACC`} color={base.npvEur >= 0 ? "text-green-700" : "text-red-600"} />
+          <MetricCard label="Project IRR" value={base.irrPct !== null ? (indicative ? pctApprox(base.irrPct) : pct(base.irrPct)) : "—"} sub={indicative ? "screening estimate" : base.irrPct !== null ? (base.irrPct >= financing.discountRatePct ? `+${(base.irrPct - financing.discountRatePct).toFixed(1)}pp vs WACC` : `−${(financing.discountRatePct - (base.irrPct ?? 0)).toFixed(1)}pp vs WACC`) : "Not computable"} color={base.irrPct !== null && base.irrPct >= financing.discountRatePct ? "text-green-700" : "text-red-600"} />
+          <MetricCard label="Simple Payback" value={base.simplePaybackYears !== null ? (indicative ? yearsApprox(base.simplePaybackYears) : `${base.simplePaybackYears.toFixed(1)} yr`) : ">horizon"} sub={indicative ? "screening estimate" : "Base case"} color="text-foreground" />
+          <MetricCard label="Disc. Payback" value={base.discountedPaybackYears !== null ? (indicative ? yearsApprox(base.discountedPaybackYears) : `${base.discountedPaybackYears} yr`) : ">horizon"} sub={indicative ? "screening estimate" : `at ${financing.discountRatePct}% WACC`} color="text-foreground" />
         </div>
 
         {/* ── Scenario Comparison ──────────────────────────────────────────── */}
         <div>
           <h2 className="font-bold text-xl mb-3 flex items-center gap-2"><BarChart2 className="w-5 h-5 text-primary" />Scenario Comparison</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {result.scenarios.map(s => <ScenCard key={s.label} s={s} wacc={financing.discountRatePct} />)}
+            {result.scenarios.map(s => <ScenCard key={s.label} s={s} wacc={financing.discountRatePct} indicative={indicative} />)}
           </div>
           <p className="text-xs text-muted-foreground mt-2">
             Conservative/Upside scenarios vary market-facing assumptions (arbitrage spread, reserve prices/hours, curtailment).
@@ -1133,7 +1162,11 @@ export default function IndustrialCalculatorPage() {
                   <li className="flex justify-between"><span>Spot arbitrage</span><span className="font-medium">{result.allocation.arbitrageCyclesClaimed.toFixed(0)} cycles</span></li>
                   <li className="flex justify-between"><span>Self-consumption shifting</span><span className="font-medium">{result.allocation.selfConsumptionCyclesClaimed.toFixed(1)} cycles</span></li>
                   <li className="flex justify-between"><span>EV energy shifting</span><span className="font-medium">{result.allocation.evShiftCyclesClaimed.toFixed(1)} cycles</span></li>
+                  <li className="flex justify-between"><span>Curtailment absorption</span><span className="font-medium">{result.allocation.curtailmentCyclesClaimed.toFixed(1)} cycles</span></li>
                   <li className="flex justify-between"><span>Reserve activation energy</span><span className="font-medium">{result.allocation.reserveActivationCyclesClaimed.toFixed(1)} cycles</span></li>
+                  {result.allocation.reserveOverlapFraction > 0 && (
+                    <li className="flex justify-between text-muted-foreground"><span>Battery-hours committed to reserves (SOC held)</span><span className="font-medium">{(result.allocation.reserveOverlapFraction * 100).toFixed(0)}% — market budget {Math.round(result.allocation.marketCycleBudgetPerYear)} cycles</span></li>
+                  )}
                   <li className={`flex justify-between border-t pt-1 font-semibold ${result.allocation.cyclesOversubscribed ? "text-amber-700" : ""}`}>
                     <span>Total claimed</span><span>{result.allocation.cyclesClaimed.toFixed(0)} cycles {result.allocation.cyclesOversubscribed && `(derated ×${result.allocation.energyDerateFactor.toFixed(2)})`}</span>
                   </li>
@@ -1272,10 +1305,18 @@ export default function IndustrialCalculatorPage() {
                 </ul>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-3">
-                <Button size="sm" variant="outline" onClick={applyMeasuredStats}>
-                  Apply measured consumption, peak & load factor to inputs
-                </Button>
-                <p className="text-xs text-muted-foreground">Measured data replaces archetype/manual estimates in the Site &amp; Load tab.</p>
+                {measuredDataApplied ? (
+                  <Badge className="bg-green-100 text-green-800 border-green-200">Measured data is the active model input</Badge>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={applyMeasuredStats}>
+                    Apply measured consumption, peak & load factor to inputs
+                  </Button>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {measuredDataApplied
+                    ? "The financial model is running on the measured statistics. Editing consumption, peak or load factor by hand reverts to manual inputs and removes investment-grade eligibility."
+                    : "Measured data replaces archetype/manual estimates in the Site & Load tab. Investment-grade status requires the measured statistics to be the active model inputs."}
+                </p>
               </div>
             </div>
           )}
