@@ -25,7 +25,16 @@ import {
   type CapexInputs, type OpexInputs, type FinancingInputs,
   type RevenueInputs, type ReserveServiceInputs, type ScenarioOutput,
   type IntervalDataStatus, type GridCapacityTreatment,
+  type DataCentreInputs,
 } from "@/lib/industrial-calculator-engine";
+
+/** Screening defaults for the Data Centre archetype. Replaced by actual site data. */
+const DEFAULT_DC: DataCentreInputs = {
+  itLoadKw: 800, pue: 1.5, gridConnectionKw: 1_500,
+  upsTopology: "N+1", existingUpsCapacityKwh: 200, backupGeneratorKw: 1_200,
+  criticalLoadKw: 400, minResilienceDurationMin: 15,
+  plannedExpansionKw: 200, commercialDispatchFraction: 0.50,
+};
 import { INDUSTRIAL_DEFAULTS, FINGRID_REFERENCE } from "@/lib/industrial-calculator-data";
 import {
   SITE_ARCHETYPES, getArchetype, applyArchetypeDefaults,
@@ -342,6 +351,8 @@ export default function IndustrialCalculatorPage() {
   const [csvName, setCsvName] = useState<string | null>(null);
   const [tariffConfirmed, setTariffConfirmed] = useState(false);
   const [archetypeId, setArchetypeId] = useState<ArchetypeId | "none">("none");
+  const [dataCentre, setDc] = useState<DataCentreInputs | undefined>(undefined);
+  const udc = (u: Partial<DataCentreInputs>) => setDc(d => ({ ...(d ?? DEFAULT_DC), ...u }));
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Apply an archetype's preliminary defaults to the current inputs.
@@ -349,7 +360,7 @@ export default function IndustrialCalculatorPage() {
     setArchetypeId(id);
     const arch = getArchetype(id);
     const next = applyArchetypeDefaults(
-      { site, battery, capex, opex, financing, revenue },
+      { site, battery, capex, opex, financing, revenue, dataCentre },
       arch,
     );
     setSite(next.site);
@@ -357,12 +368,13 @@ export default function IndustrialCalculatorPage() {
     setCapex(next.capex);
     setOpex(next.opex);
     setRevenue(next.revenue);
+    setDc(next.dataCentre);
   }
 
   // ── Calculation ────────────────────────────────────────────────────────────
   const inputs: IndustrialInputs = useMemo(
-    () => ({ site, battery, capex, opex, financing, revenue }),
-    [site, battery, capex, opex, financing, revenue],
+    () => ({ site, battery, capex, opex, financing, revenue, dataCentre }),
+    [site, battery, capex, opex, financing, revenue, dataCentre],
   );
   const intervalStatus: IntervalDataStatus | null = useMemo(
     () => csvReport
@@ -492,7 +504,7 @@ export default function IndustrialCalculatorPage() {
             Selecting an archetype pre-fills typical load, tariff and revenue-stream defaults for an Indicative Opportunity screen —
             it never substitutes for actual interval data, which is required for an investment-grade result.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             {SITE_ARCHETYPES.map(a => (
               <button
                 key={a.id}
@@ -519,6 +531,90 @@ export default function IndustrialCalculatorPage() {
             </div>
           )}
         </div>
+
+        {/* ── Data Centre Engineering Inputs ─────────────────────────────── */}
+        {archetypeId === "data_centre" && dataCentre && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <h3 className="font-bold text-base flex items-center gap-2 text-amber-800">
+                <Shield className="w-5 h-5" />Data Centre Engineering Inputs
+              </h3>
+              <Badge variant="outline" className="border-amber-300 text-amber-800 text-xs">Advanced / Engineering Review Required</Badge>
+            </div>
+            <p className="text-xs text-amber-700 mb-4">
+              These inputs govern the hard ring-fencing of protected UPS/resilience capacity before any commercial dispatch claim.
+              Protected kW and kWh are reserved at a hard boundary — never counted as commercial revenue.
+              All values must be confirmed by a qualified power systems or critical-facilities engineer before any investment decision.
+            </p>
+
+            {/* Facility parameters */}
+            <p className="text-xs font-semibold text-amber-800 mb-2">Facility Parameters</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-5">
+              <Num label="IT load" value={dataCentre.itLoadKw} onChange={v => udc({ itLoadKw: v })} unit="kW" step={50} min={0}
+                tip="IT equipment power demand at full draw (kW). The load the UPS system must sustain. Does not include cooling, lighting, or other facility loads." />
+              <Num label="PUE" value={dataCentre.pue} onChange={v => udc({ pue: v })} unit="" step={0.05} min={1.0} max={3.0}
+                tip="Power Usage Effectiveness = total facility power / IT power. PUE 1.0 = ideal. Typical modern DC: 1.3–1.6; legacy: 1.8–2.5."
+                hint={`Total facility ≈ ${(dataCentre.itLoadKw * dataCentre.pue).toFixed(0)} kW`} />
+              <Num label="Grid connection" value={dataCentre.gridConnectionKw} onChange={v => udc({ gridConnectionKw: v })} unit="kW" step={100} min={0}
+                tip="Total contracted grid connection capacity at the facility (kW). Key constraint for expansion planning and grid-deferral sizing." />
+              <Num label="Existing UPS capacity" value={dataCentre.existingUpsCapacityKwh} onChange={v => udc({ existingUpsCapacityKwh: v })} unit="kWh" step={50} min={0}
+                tip="Total UPS battery capacity already installed (kWh) BEFORE adding the new BESS. The new BESS extends or supplements this." />
+              <Num label="Backup generator" value={dataCentre.backupGeneratorKw} onChange={v => udc({ backupGeneratorKw: v })} unit="kW" step={100} min={0}
+                tip="On-site backup generator capacity (kW). 0 = no generator. A generator covering the full IT load allows shorter bridge-time and more commercial headroom."
+                hint={dataCentre.backupGeneratorKw >= dataCentre.itLoadKw * dataCentre.pue ? "Covers full facility" : dataCentre.backupGeneratorKw > 0 ? "Partial coverage" : "No generator"} />
+            </div>
+
+            {/* Ring-fencing parameters */}
+            <div className="border-t border-amber-200 pt-4">
+              <p className="text-xs font-semibold text-amber-800 mb-2">Ring-Fencing Parameters — Protected from Commercial Dispatch</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-4">
+                <div>
+                  <FieldTip label="UPS topology" tip="Redundancy architecture: 2N = fully redundant (two independent UPS feeds); N+1 = one redundant module; N = no redundancy; none = no UPS (BESS is the primary backup). Affects available commercial headroom." />
+                  <Select value={dataCentre.upsTopology} onValueChange={(v: DataCentreInputs["upsTopology"]) => udc({ upsTopology: v })}>
+                    <SelectTrigger className="text-sm mt-1"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="2N">2N — Fully Redundant</SelectItem>
+                      <SelectItem value="N+1">N+1 — Module Redundant</SelectItem>
+                      <SelectItem value="N">N — No Redundancy</SelectItem>
+                      <SelectItem value="none">None — No UPS</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Num label="Critical load (ring-fenced)" value={dataCentre.criticalLoadKw} onChange={v => udc({ criticalLoadKw: v })} unit="kW" step={50} min={0}
+                  tip="Protected load the new BESS must sustain during a grid outage (kW). Hard ring-fenced from commercial dispatch — never counted as commercial revenue. Typically = IT load for full protection; may be a subset when the generator covers the rest after bridge time."
+                  hint={`Ring-fences ${Math.min(dataCentre.criticalLoadKw, battery.ratedPowerMW * 1000).toFixed(0)} of ${(battery.ratedPowerMW * 1000).toFixed(0)} kW rated`} />
+                <Num label="Min resilience duration" value={dataCentre.minResilienceDurationMin} onChange={v => udc({ minResilienceDurationMin: v })} unit="min" step={5} min={1}
+                  tip="Minimum runtime the ring-fenced capacity must sustain the critical load (minutes). Ring-fenced energy = criticalLoadKw × minutes / 60 kWh. Typical UPS bridge-time to generator: 10–20 min."
+                  hint={`Ring-fenced: ${(dataCentre.criticalLoadKw * dataCentre.minResilienceDurationMin / 60).toFixed(1)} kWh`} />
+                <Num label="Commercial dispatch %" value={dataCentre.commercialDispatchFraction * 100} onChange={v => udc({ commercialDispatchFraction: Math.max(0, Math.min(100, v)) / 100 })} unit="%" step={5} min={0} max={100}
+                  tip="Fraction of remaining gross capacity (after resilience block) committed to commercial dispatch. The rest is held as SOC headroom / additional resilience margin."
+                  hint={`Commercial: ${(Math.max(0, battery.ratedEnergyMWh * 1000 - dataCentre.criticalLoadKw * dataCentre.minResilienceDurationMin / 60) * dataCentre.commercialDispatchFraction).toFixed(0)} kWh`} />
+                <Num label="Planned IT expansion" value={dataCentre.plannedExpansionKw} onChange={v => udc({ plannedExpansionKw: v })} unit="kW" step={50} min={0}
+                  tip="Planned IT load growth within the project horizon (kW). Used for sizing guidance and grid-deferral evaluation. Does not affect BESS revenue calculations directly." />
+              </div>
+
+              {/* Computed ring-fencing summary */}
+              {result.allocation.dataCentreRingfencing && (
+                <div className="bg-white/70 border border-amber-200 rounded-xl p-3 text-xs">
+                  <p className="font-semibold text-amber-800 mb-2">Computed Ring-Fencing</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {[
+                      ["Gross battery", `${(battery.ratedEnergyMWh * 1000).toFixed(0)} kWh / ${(battery.ratedPowerMW * 1000).toFixed(0)} kW`],
+                      ["Reserved (resilience)", `${(result.allocation.dataCentreRingfencing.resilienceEnergyMWh * 1000).toFixed(0)} kWh / ${result.allocation.dataCentreRingfencing.resiliencePowerKw.toFixed(0)} kW`],
+                      ["Available commercial", `${(result.allocation.dataCentreRingfencing.effectiveEnergyMWh * 1000).toFixed(0)} kWh / ${result.allocation.dataCentreRingfencing.effectivePowerKw.toFixed(0)} kW`],
+                      ["Dispatch fraction applied", `${(result.allocation.dataCentreRingfencing.commercialDispatchFraction * 100).toFixed(0)}% of remaining`],
+                    ].map(([l, v]) => (
+                      <div key={l as string}>
+                        <div className="text-amber-700 font-medium">{l}</div>
+                        <div className="font-mono font-semibold text-foreground">{v}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* ── Input Panel ───────────────────────────────────────────────── */}
         <Tabs defaultValue="site">
@@ -1026,6 +1122,28 @@ export default function IndustrialCalculatorPage() {
             </div>
           </TabsContent>
         </Tabs>
+
+        {/* ── Advanced / Engineering Review Required ───────────────────────── */}
+        {result.requiresAdvancedEngineering && (
+          <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <Shield className="w-5 h-5 text-amber-700" />
+              <h2 className="font-bold text-lg text-amber-800">Advanced / Engineering Review Required</h2>
+              <Badge variant="outline" className="border-amber-400 text-amber-800 text-xs font-medium">Data Centre</Badge>
+            </div>
+            <p className="text-sm text-amber-800 mb-3">{result.advancedEngineeringNote}</p>
+            <ul className="text-xs text-amber-700 space-y-1">
+              {[
+                "Ring-fenced power/energy values are derived from user-declared inputs — not a validated site engineering study.",
+                "UPS topology interactions (2N / N+1 / N) and generator tie-in auto-transfer logic must be confirmed by a critical-facilities engineer.",
+                "Financial results on this page are Indicative Opportunity screens only — regardless of interval data quality.",
+                "Do not make procurement or investment decisions on the basis of these results without specialist engineering review.",
+              ].map((w, i) => (
+                <li key={i} className="flex gap-1.5"><span className="flex-shrink-0">→</span><span>{w}</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* ── Confidence Level ─────────────────────────────────────────────── */}
         <div className={`border rounded-2xl p-5 ${result.confidence.level === "investment_grade" ? "bg-green-50 border-green-200" : result.confidence.level === "detailed" ? "bg-blue-50 border-blue-200" : "bg-amber-50 border-amber-200"}`}>

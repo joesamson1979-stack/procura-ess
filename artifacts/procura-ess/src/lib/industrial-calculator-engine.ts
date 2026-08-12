@@ -17,7 +17,7 @@
  * or stream formulas change, so stored results are traceable. Values are
  * planning assumptions until actual supplier/RFQ data replaces them.
  */
-export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i5";
+export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i6";
 
 // ─── Grid Capacity Treatment ──────────────────────────────────────────────────
 /**
@@ -108,6 +108,55 @@ export interface OpexInputs {
   residualValueEur: number;
 }
 
+/**
+ * Data Centre-specific engineering inputs.
+ *
+ * Present only when the data_centre archetype is active. These inputs govern
+ * the ring-fencing of protected UPS/resilience capacity BEFORE any commercial
+ * dispatch claim (peak shaving, arbitrage, reserve, VPP) is evaluated. The
+ * same MW/MWh is never counted as both resilience reserve and commercial
+ * revenue.
+ *
+ * MUST be confirmed by a qualified power systems or critical facilities
+ * engineer before any investment-grade conclusion is drawn.
+ */
+export interface DataCentreInputs {
+  /** IT load at full draw (kW) — the load served by the UPS system. */
+  itLoadKw: number;
+  /** Power Usage Effectiveness — total facility power / IT power (≥ 1.0). */
+  pue: number;
+  /** Total grid connection capacity at the facility (kW). */
+  gridConnectionKw: number;
+  /** UPS system topology — determines redundancy level and available commercial headroom. */
+  upsTopology: "2N" | "N+1" | "N" | "none";
+  /** Existing UPS battery capacity already installed (kWh), before adding new BESS. */
+  existingUpsCapacityKwh: number;
+  /** On-site backup generator capacity (kW). 0 = no generator. */
+  backupGeneratorKw: number;
+  /**
+   * Critical / protected load the new BESS must sustain during an outage (kW).
+   * Ring-fenced from commercial dispatch. Typically = itLoadKw for full IT
+   * protection; may be a subset when the generator covers the rest after
+   * bridging time.
+   */
+  criticalLoadKw: number;
+  /**
+   * Minimum runtime the ring-fenced capacity must sustain the critical load
+   * (minutes). Sets the ring-fenced energy: criticalLoadKw × duration / 60 / 1000 MWh.
+   */
+  minResilienceDurationMin: number;
+  /** Planned IT expansion load within the project horizon (kW). Used for sizing guidance. */
+  plannedExpansionKw: number;
+  /**
+   * Fraction of the remaining gross battery capacity (after the resilience
+   * block is ring-fenced) the operator commits to commercial dispatch (0–1).
+   * The remainder is held as additional SOC buffer / resilience margin.
+   * Example: 0.50 means half of the non-ring-fenced capacity is offered
+   * to commercial streams; the other half stays as headroom.
+   */
+  commercialDispatchFraction: number;
+}
+
 export interface FinancingInputs {
   equityPct: number;
   interestRatePct: number;
@@ -182,6 +231,12 @@ export interface IndustrialInputs {
   opex: OpexInputs;
   financing: FinancingInputs;
   revenue: RevenueInputs;
+  /**
+   * Data Centre-specific engineering parameters. Present only when the
+   * data_centre archetype is active. Triggers ring-fencing of protected
+   * UPS/resilience capacity before any commercial dispatch is computed.
+   */
+  dataCentre?: DataCentreInputs;
 }
 
 // ─── Output Types ─────────────────────────────────────────────────────────────
@@ -248,6 +303,25 @@ export interface CapacityAllocation {
   cyclesOversubscribed: boolean;
   /** Derate applied to all energy-based streams when cycle budget exceeded. */
   energyDerateFactor: number;
+  /**
+   * Data Centre ring-fencing summary. Present only when `inputs.dataCentre`
+   * is defined. Protected UPS/resilience power and energy are subtracted from
+   * the physical battery rating BEFORE any commercial claim is evaluated;
+   * the same MW/MWh is never monetised as both resilience reserve and
+   * commercial revenue.
+   */
+  dataCentreRingfencing?: {
+    /** kW ring-fenced for critical load UPS output (never available to commercial streams). */
+    resiliencePowerKw: number;
+    /** MWh ring-fenced to sustain criticalLoadKw × minResilienceDurationMin (hard floor). */
+    resilienceEnergyMWh: number;
+    /** Fraction of remaining capacity offered to commercial dispatch (0–1). */
+    commercialDispatchFraction: number;
+    /** kW actually available for commercial peak-shaving, reserve etc. after ring-fencing. */
+    effectivePowerKw: number;
+    /** MWh actually available for commercial cycling after ring-fencing. */
+    effectiveEnergyMWh: number;
+  };
   notes: string[];
 }
 
@@ -381,6 +455,15 @@ export interface IndustrialResult {
   warnings: string[];
   totalCommittedReserveMW: number;
   annualEquivCyclesY1: number;
+  /**
+   * True when the Data Centre archetype is active. Automated results are
+   * screening estimates only — not investment-grade until a qualified power
+   * systems / critical-facilities engineer has verified the ring-fencing
+   * assumptions, UPS topology, generator tie-in, and DC grid-code requirements.
+   */
+  requiresAdvancedEngineering: boolean;
+  /** Human-readable explanation of what specialist review covers (empty string when false). */
+  advancedEngineeringNote: string;
 }
 
 // ─── Scenario Factor Tables ───────────────────────────────────────────────────
@@ -577,25 +660,59 @@ export function computeAllocation(inputs: IndustrialInputs): CapacityAllocation 
   const ratedKw = battery.ratedPowerMW * 1_000;
   const usable = computeUsableMWh(battery);
 
+  // ── Data Centre ring-fencing (pre-commercial, hard boundary) ─────────────
+  // Protected UPS/resilience energy and power are ring-fenced BEFORE any
+  // commercial claim (peak shaving, arbitrage, reserve, VPP) is evaluated.
+  // effectiveRatedKw and effectiveUsable are the battery ratings available
+  // exclusively for commercial dispatch — the same MW/MWh cannot be counted
+  // as both resilience reserve and commercial revenue.
+  let effectiveRatedKw = ratedKw;
+  let effectiveUsable = usable;
+  let dataCentreRingfencing: CapacityAllocation["dataCentreRingfencing"];
+
+  if (inputs.dataCentre) {
+    const dc = inputs.dataCentre;
+    // Hard power floor: ring-fence up to criticalLoadKw from the physical rating.
+    const resiliencePowerKw = Math.min(dc.criticalLoadKw, ratedKw);
+    // Hard energy floor: kW × minutes / 60 → kWh → /1000 → MWh.
+    const resilienceEnergyMWh = (dc.criticalLoadKw * dc.minResilienceDurationMin) / 60 / 1_000;
+    const fraction = Math.max(0, Math.min(1, dc.commercialDispatchFraction));
+    // After removing the resilience block, only `fraction` of the remainder
+    // is offered to commercial streams; the rest is SOC headroom/margin.
+    effectiveRatedKw = Math.max(0, (ratedKw - resiliencePowerKw) * fraction);
+    effectiveUsable = Math.max(0, (usable - resilienceEnergyMWh) * fraction);
+    dataCentreRingfencing = {
+      resiliencePowerKw,
+      resilienceEnergyMWh,
+      commercialDispatchFraction: fraction,
+      effectivePowerKw: effectiveRatedKw,
+      effectiveEnergyMWh: effectiveUsable,
+    };
+    notes.push(
+      `Data Centre ring-fencing: ${resiliencePowerKw.toFixed(0)} kW / ${(resilienceEnergyMWh * 1_000).toFixed(0)} kWh protected for ${dc.criticalLoadKw} kW critical load × ${dc.minResilienceDurationMin} min resilience reserve. ${(fraction * 100).toFixed(0)}% of remaining ${(ratedKw - resiliencePowerKw).toFixed(0)} kW / ${((usable - resilienceEnergyMWh) * 1_000).toFixed(0)} kWh = ${effectiveRatedKw.toFixed(0)} kW / ${(effectiveUsable * 1_000).toFixed(0)} kWh available for commercial dispatch. Protected capacity is never counted as commercial revenue.`,
+    );
+  }
+
   // ── Power budget ──
   // Grid-capacity treatment is a one-time capital benefit at Year 0, not a
   // recurring annual revenue that claims battery power. Only demand-charge
   // peak-reduction contributes to the power budget; grid capacity is excluded.
+  // For Data Centre: uses effectiveRatedKw (commercial dispatch rating only).
   const peakShaveNeeded = revenue.peakReductionEnabled;
   const peakShavingKw = peakShaveNeeded
-    ? Math.min(revenue.reduciblePeakKw, ratedKw)
+    ? Math.min(revenue.reduciblePeakKw, effectiveRatedKw)
     : 0;
   const evBufferKw = revenue.evChargingEnabled
-    ? Math.min(revenue.evPeakBufferKw, ratedKw)
+    ? Math.min(revenue.evPeakBufferKw, effectiveRatedKw)
     : 0;
   const reserveCommittedKw =
     revenue.reserveServices.filter(s => s.enabled).reduce((s, x) => s + x.committedMW, 0) * 1_000;
   const powerClaimedKw = peakShavingKw + evBufferKw + reserveCommittedKw;
-  const powerOversubscribed = powerClaimedKw > ratedKw;
-  const powerDerateFactor = powerOversubscribed ? ratedKw / powerClaimedKw : 1.0;
+  const powerOversubscribed = powerClaimedKw > effectiveRatedKw;
+  const powerDerateFactor = powerOversubscribed ? effectiveRatedKw / powerClaimedKw : 1.0;
   if (powerOversubscribed) {
     notes.push(
-      `Power-based streams claim ${Math.round(powerClaimedKw)} kW against a ${Math.round(ratedKw)} kW rating — all power-based revenues derated ×${powerDerateFactor.toFixed(2)} to prevent double-counting the same inverter capacity.`,
+      `Power-based streams claim ${Math.round(powerClaimedKw)} kW against a ${Math.round(effectiveRatedKw)} kW commercial capacity — all power-based revenues derated ×${powerDerateFactor.toFixed(2)} to prevent double-counting the same inverter capacity.`,
     );
   }
 
@@ -616,34 +733,36 @@ export function computeAllocation(inputs: IndustrialInputs): CapacityAllocation 
   }
 
   // ── Cycle budget ──
+  // For Data Centre: cycle claims use effectiveUsable (commercial MWh only).
+  // Ring-fenced resilience energy is never in the cycle budget.
   const cycleBudgetPerYear = battery.maxCyclesPerYear;
   const arbitrageCyclesClaimed = revenue.arbitrageEnabled ? revenue.arbitrageCyclesPerYear : 0;
   const totalRenewableMWh = site.solarAnnualMWh + site.windAnnualMWh;
   const scShiftMWh = revenue.selfConsumptionEnabled
     ? totalRenewableMWh * (revenue.selfConsumptionImprovementPct / 100)
     : 0;
-  const selfConsumptionCyclesClaimed = usable > 0 ? scShiftMWh / usable : 0;
+  const selfConsumptionCyclesClaimed = effectiveUsable > 0 ? scShiftMWh / effectiveUsable : 0;
   const evShiftMWh = revenue.evChargingEnabled
     ? revenue.evAnnualChargingMWh * (revenue.evShiftableSharePct / 100)
     : 0;
-  const evShiftCyclesClaimed = usable > 0 ? evShiftMWh / usable : 0;
+  const evShiftCyclesClaimed = effectiveUsable > 0 ? evShiftMWh / effectiveUsable : 0;
   const curtailmentCyclesClaimed =
-    revenue.curtailmentEnabled && usable > 0 ? revenue.curtailmentMWhPerYear / usable : 0;
+    revenue.curtailmentEnabled && effectiveUsable > 0 ? revenue.curtailmentMWhPerYear / effectiveUsable : 0;
   const reserveActivationMWh = revenue.reserveServices
     .filter(s => s.enabled && s.activationEnergyEnabled)
     .reduce((s, x) => s + x.activationEnergyMWhPerYear, 0);
-  const reserveActivationCyclesClaimed = usable > 0 ? reserveActivationMWh / usable : 0;
+  const reserveActivationCyclesClaimed = effectiveUsable > 0 ? reserveActivationMWh / effectiveUsable : 0;
 
   // ── Reserve/market time-partition (enforced, not warning-only) ──
   // While capacity is committed to a reserve product it must hold SOC headroom
   // and cannot cycle for market streams. The fraction of battery-hours
-  // committed is: Σ (committed MW / rated MW) × (eligible hours / 8760).
+  // committed is: Σ (committed MW / effective commercial MW) × (eligible hours / 8760).
   // Market cycling (arbitrage, self-consumption, EV shift, curtailment) only
   // has access to the remaining, non-committed cycle budget.
   const reserveOverlapFraction = Math.min(1, revenue.reserveServices
     .filter(s => s.enabled)
     .reduce((sum, s) =>
-      sum + Math.min(1, (s.committedMW * 1_000) / Math.max(1e-9, ratedKw)) * (s.eligibleHoursPerYear / 8760), 0));
+      sum + Math.min(1, (s.committedMW * 1_000) / Math.max(1e-9, effectiveRatedKw)) * (s.eligibleHoursPerYear / 8760), 0));
 
   const marketCyclesClaimed =
     arbitrageCyclesClaimed + selfConsumptionCyclesClaimed + evShiftCyclesClaimed + curtailmentCyclesClaimed;
@@ -684,6 +803,7 @@ export function computeAllocation(inputs: IndustrialInputs): CapacityAllocation 
     evShiftCyclesClaimed, curtailmentCyclesClaimed, reserveActivationCyclesClaimed,
     reserveOverlapFraction, marketCycleBudgetPerYear, activationDerateFactor,
     cyclesClaimed, cyclesOversubscribed, energyDerateFactor,
+    dataCentreRingfencing,
     notes,
   };
 }
@@ -1525,6 +1645,16 @@ export function calculateIndustrial(
     reserveActivationThroughput(inputs.revenue);
   const annualEquivCyclesY1 = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
 
+  const requiresAdvancedEngineering = !!inputs.dataCentre;
+  const advancedEngineeringNote = requiresAdvancedEngineering
+    ? "Data Centre BESS requires specialist engineering review before any investment decision. " +
+      "Automated results are screening estimates based on user-declared inputs. " +
+      "UPS topology interactions, generator tie-in logic, critical power bus design, " +
+      "ring-fenced capacity verification, DC grid-code requirements, and fire-suppression " +
+      "compliance in co-location environments must be confirmed by a qualified power systems " +
+      "or critical-facilities engineer."
+    : "";
+
   return {
     assumptionsVersion: ENGINE_ASSUMPTIONS_VERSION,
     totalCapexEur: baseCapex,
@@ -1539,5 +1669,7 @@ export function calculateIndustrial(
     warnings,
     totalCommittedReserveMW,
     annualEquivCyclesY1,
+    requiresAdvancedEngineering,
+    advancedEngineeringNote,
   };
 }

@@ -12,10 +12,10 @@
  * produced them.
  */
 
-import type { IndustrialInputs } from "./industrial-calculator-engine";
+import type { IndustrialInputs, DataCentreInputs } from "./industrial-calculator-engine";
 import type { GridCapacityTreatment } from "./industrial-calculator-engine";
 
-export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a1";
+export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a2";
 export const ARCHETYPE_ASSUMPTIONS_NOTE =
   "Archetype defaults are preliminary screening assumptions (version " +
   ARCHETYPE_ASSUMPTIONS_VERSION +
@@ -27,7 +27,8 @@ export type ArchetypeId =
   | "supermarket"
   | "hotel"
   | "warehouse"
-  | "apartment";
+  | "apartment"
+  | "data_centre";
 
 export interface ArchetypeStreamGuidance {
   stream: string;
@@ -51,6 +52,7 @@ export interface ArchetypeDefaults {
       | "evChargerCapacityKw"
       | "evAnnualChargingMWh"
       | "gridCapacityTreatment"
+      | "resilienceEnabled"
     >
   >;
   /**
@@ -60,6 +62,12 @@ export interface ArchetypeDefaults {
    * Null → all scenarios share the same all-in CAPEX (standard behaviour).
    */
   capexScenarioRates?: { conservative: number; base: number; upside: number };
+  /**
+   * Data Centre-specific engineering defaults. Present only for the
+   * data_centre archetype. These are conservative screening assumptions
+   * that must be replaced by actual site engineering data.
+   */
+  dataCentre?: Partial<DataCentreInputs>;
 }
 
 export interface SiteArchetype {
@@ -74,6 +82,59 @@ export interface SiteArchetype {
 }
 
 export const SITE_ARCHETYPES: SiteArchetype[] = [
+  {
+    id: "data_centre",
+    label: "Data Centre",
+    description:
+      "Hyperscale, co-lo or enterprise DC. 24/7 critical IT load; UPS topology + resilience reserve must be ring-fenced before any commercial dispatch. Requires engineering review.",
+    streamGuidance: [
+      { stream: "UPS runtime extension / resilience", relevance: "primary", note: "Extending UPS hold-up time beyond the standard 10–15 min bridging window is often the decisive value proposition. Must be sized against confirmed critical load, not gross IT load." },
+      { stream: "Grid connection deferral / avoided upgrade", relevance: "primary", note: "DC expansion headroom is frequently gated by grid connection capacity. A BESS can defer or avoid a costly upgrade when paired with planned IT load growth." },
+      { stream: "Peak shaving / demand charge", relevance: "secondary", note: "Commercial dispatch portion (after ring-fencing) can shave metered demand peaks. DC load is very flat, so reducible peaks are typically smaller than other archetypes." },
+      { stream: "Spot arbitrage", relevance: "situational", note: "Only the commercial dispatch fraction may cycle for arbitrage. Reliability-first operators typically exclude arbitrage; include only if operations team explicitly agrees." },
+      { stream: "Reserve / VPP", relevance: "situational", note: "Very rare for customer-owned DC BESS — SLA requirements and grid code prequalification timelines are significant barriers. Treat as long-term optionality, not base-case revenue." },
+    ],
+    screeningNotes: [
+      "Ring-fencing must be confirmed by a qualified power systems or critical-facilities engineer — automated results are indicative only.",
+      "UPS topology (N, N+1, 2N) determines how much new BESS capacity is additional vs. redundant and which fraction can be commercially dispatched.",
+      "Generator presence/absence is critical: a DC without a generator must hold much more energy in reserve than one with 10-second auto-transfer.",
+      "DC load is extremely flat (load factor 85–95%) — daily cycling headroom is limited; peak-shaving opportunity is smaller than the nameplate peak suggests.",
+      "Fire suppression requirements (NFPA 855, FM Global, EN 62933) for BESS co-located with IT equipment must be addressed before site engineering.",
+    ],
+    defaults: {
+      site: {
+        annualConsumptionMWh: 10_500,
+        peakDemandKw: 1_200,
+        contractedCapacityKw: 1_500,
+        facilityType: "data_centre",
+        operatingHoursPerYear: 8_760,
+        loadFactorPct: 90,
+        energyTariffEur_kWh: 0.095,
+        networkDemandChargeEur_kW_month: 8.5,
+      },
+      battery: { ratedPowerMW: 1.0, ratedEnergyMWh: 2.0 },
+      revenue: {
+        peakReductionEnabled: true,
+        reduciblePeakKw: 150,
+        arbitrageEnabled: false,
+        resilienceEnabled: true,
+        gridCapacityTreatment: "deferred_n_years" as GridCapacityTreatment,
+      },
+      capexScenarioRates: { conservative: 650, base: 500, upside: 400 },
+      dataCentre: {
+        itLoadKw: 800,
+        pue: 1.5,
+        gridConnectionKw: 1_500,
+        upsTopology: "N+1",
+        existingUpsCapacityKwh: 200,
+        backupGeneratorKw: 1_200,
+        criticalLoadKw: 400,
+        minResilienceDurationMin: 15,
+        plannedExpansionKw: 200,
+        commercialDispatchFraction: 0.50,
+      },
+    },
+  },
   {
     id: "ev_charging",
     label: "EV Charging Hub",
@@ -305,6 +366,28 @@ export function applyArchetypeDefaults(
     archetype.defaults.capexScenarioRates?.base ?? ARCHETYPE_BENCHMARK_CAPEX_EUR_KWH;
   const benchmarkCapex = Math.round(battery.ratedEnergyMWh * 1_000 * capexRateEur_kWh);
 
+  // Data Centre: merge archetype DC defaults over current DC inputs (or use defaults
+  // when no prior DC state exists). Non-DC archetypes clear dataCentre to undefined.
+  const dataCentre: IndustrialInputs["dataCentre"] = archetype.defaults.dataCentre
+    ? {
+        itLoadKw:                   archetype.defaults.dataCentre.itLoadKw                   ?? 800,
+        pue:                        archetype.defaults.dataCentre.pue                        ?? 1.5,
+        gridConnectionKw:           archetype.defaults.dataCentre.gridConnectionKw           ?? 1_500,
+        upsTopology:                archetype.defaults.dataCentre.upsTopology                ?? "N+1",
+        existingUpsCapacityKwh:     archetype.defaults.dataCentre.existingUpsCapacityKwh     ?? 200,
+        backupGeneratorKw:          archetype.defaults.dataCentre.backupGeneratorKw          ?? 0,
+        criticalLoadKw:             archetype.defaults.dataCentre.criticalLoadKw             ?? 400,
+        minResilienceDurationMin:   archetype.defaults.dataCentre.minResilienceDurationMin   ?? 15,
+        plannedExpansionKw:         archetype.defaults.dataCentre.plannedExpansionKw         ?? 0,
+        commercialDispatchFraction: archetype.defaults.dataCentre.commercialDispatchFraction ?? 0.50,
+        // Merge over any prior DC state the user may have edited
+        ...inputs.dataCentre,
+        // Re-apply archetype defaults that the user has NOT explicitly overridden
+        // (archetype wins over generic engine defaults, user inputs win over archetype)
+        ...archetype.defaults.dataCentre,
+      }
+    : undefined; // Non-DC archetypes: clear DC inputs
+
   return {
     ...inputs,
     site: { ...inputs.site, ...archetype.defaults.site },
@@ -321,5 +404,6 @@ export function applyArchetypeDefaults(
     // rates × CAPEX. Only terminal values (decommissioning, residualValue) live in opex inputs.
     opex: { ...inputs.opex },
     revenue: { ...inputs.revenue, ...archetype.defaults.revenue },
+    dataCentre,
   };
 }
