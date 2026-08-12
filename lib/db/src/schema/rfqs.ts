@@ -1,4 +1,4 @@
-import { pgTable, serial, text, boolean, real, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, boolean, real, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -25,6 +25,9 @@ export const rfqsTable = pgTable("rfqs", {
   adminNotes: text("admin_notes"),
   surveyData: text("survey_data"),
   attachments: text("attachments"),
+  // Calculator snapshot from the customer's pre-submission calculator session.
+  // Stored verbatim (JSONB); bypasses Zod validation like surveyData/attachments.
+  calculatorSnapshot: jsonb("calculator_snapshot"),
   // Linked to authenticated customer — nullable because anonymous submissions are allowed
   clerkUserId: text("clerk_user_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

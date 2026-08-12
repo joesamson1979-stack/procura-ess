@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
-import { ArrowLeft, Building2, User, MapPin, Zap, Calendar, Battery, Phone, Mail, Loader2, Save, Users, Factory, FileText, Plus, FolderKanban } from "lucide-react";
+import { ArrowLeft, Building2, User, MapPin, Zap, Calendar, Battery, Phone, Mail, Loader2, Save, Users, Factory, FileText, Plus, FolderKanban, Calculator, Sun } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { StatusBadge } from "./dashboard";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -224,6 +224,8 @@ export default function RfqDetailPage() {
                 </div>
               </CardContent>
             </Card>
+
+            <CalculatorSnapshotCard rfq={rfq} />
           </div>
 
           <div className="space-y-6">
@@ -402,6 +404,139 @@ export default function RfqDetailPage() {
 
       </div>
     </AdminLayout>
+  );
+}
+
+interface CalcSnapshot {
+  batteryKwh?: number;
+  batteryKw?: number;
+  annualConsumption?: number;
+  solarKwp?: number;
+  vpp?: boolean;
+  tariff?: string;
+  location?: string;
+  scenarios?: Array<{
+    label?: string;
+    annualBenefit?: number;
+    paybackYears?: number;
+    tenYearReturn?: number;
+  }>;
+}
+
+// Runtime validation — the snapshot originates from a public endpoint, so every
+// displayed field is type-checked; malformed fields become undefined and render as "—".
+const asNum = (v: unknown): number | undefined =>
+  typeof v === "number" && Number.isFinite(v) ? v : undefined;
+const asStr = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+function parseSnapshot(raw: unknown): CalcSnapshot | null {
+  let obj: unknown = raw;
+  if (typeof raw === "string") {
+    try { obj = JSON.parse(raw); } catch { return null; }
+  }
+  if (obj == null || typeof obj !== "object" || Array.isArray(obj)) return null;
+  const o = obj as Record<string, unknown>;
+  const scenarios = Array.isArray(o.scenarios)
+    ? o.scenarios
+        .filter((s): s is Record<string, unknown> => s != null && typeof s === "object" && !Array.isArray(s))
+        .map(s => ({
+          label: asStr(s.label),
+          annualBenefit: asNum(s.annualBenefit),
+          paybackYears: asNum(s.paybackYears),
+          tenYearReturn: asNum(s.tenYearReturn),
+        }))
+    : undefined;
+  const snap: CalcSnapshot = {
+    batteryKwh: asNum(o.batteryKwh),
+    batteryKw: asNum(o.batteryKw),
+    annualConsumption: asNum(o.annualConsumption),
+    solarKwp: asNum(o.solarKwp),
+    vpp: typeof o.vpp === "boolean" ? o.vpp : undefined,
+    tariff: asStr(o.tariff),
+    location: asStr(o.location),
+    scenarios,
+  };
+  const hasData = Object.values(snap).some(v => v !== undefined);
+  return hasData ? snap : null;
+}
+
+const eur = (n: number) =>
+  new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+
+function CalculatorSnapshotCard({ rfq }: { rfq: unknown }) {
+  const snap = parseSnapshot((rfq as { calculatorSnapshot?: unknown })?.calculatorSnapshot);
+  if (!snap) return null;
+
+  return (
+    <Card className="border-border shadow-sm">
+      <CardHeader className="bg-muted/10 border-b border-border">
+        <div className="flex items-center gap-2">
+          <Calculator className="w-4 h-4 text-primary" />
+          <CardTitle>From Customer's Calculator</CardTitle>
+        </div>
+        <CardDescription>Indicative — from customer's calculator session</CardDescription>
+      </CardHeader>
+      <CardContent className="p-6 space-y-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-6 gap-x-8">
+          <DetailItem
+            icon={Battery}
+            label="Battery"
+            value={
+              snap.batteryKwh != null
+                ? `${snap.batteryKwh} kWh${snap.batteryKw != null ? ` / ${snap.batteryKw} kW` : ""}`
+                : "—"
+            }
+          />
+          <DetailItem
+            icon={Sun}
+            label="Solar"
+            value={snap.solarKwp != null && snap.solarKwp > 0 ? `${snap.solarKwp} kWp` : "None"}
+          />
+          <DetailItem icon={Zap} label="VPP / FCR" value={snap.vpp ? "Included" : "Not included"} />
+          <DetailItem
+            icon={FileText}
+            label="Tariff"
+            value={snap.tariff ? snap.tariff.charAt(0).toUpperCase() + snap.tariff.slice(1) : "—"}
+          />
+          <DetailItem
+            icon={Building2}
+            label="Annual Consumption"
+            value={snap.annualConsumption != null ? `${snap.annualConsumption.toLocaleString("fi-FI")} kWh` : "—"}
+          />
+        </div>
+
+        {snap.scenarios && snap.scenarios.length > 0 && (
+          <div className="border-t border-border/50 pt-5">
+            <h4 className="text-sm font-semibold text-foreground mb-3">Indicative Scenarios</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {snap.scenarios.map((s, i) => (
+                <div key={i} className="p-4 rounded-lg border border-border/50 bg-muted/10">
+                  <div className="text-sm font-medium text-foreground mb-2">{s.label ?? `Scenario ${i + 1}`}</div>
+                  <div className="space-y-1.5 text-sm">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">Annual benefit</span>
+                      <span className="font-semibold text-foreground">{s.annualBenefit != null ? `${eur(s.annualBenefit)}/yr` : "—"}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">Payback</span>
+                      <span className="font-semibold text-foreground">{s.paybackYears != null ? `${s.paybackYears.toFixed(1)} yrs` : "—"}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground">10-yr return</span>
+                      <span className="font-semibold text-foreground">{s.tenYearReturn != null ? eur(s.tenYearReturn) : "—"}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <p className="text-xs text-muted-foreground">
+          All figures are indicative — from the customer's calculator session. They do not reflect a formal quote.
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 

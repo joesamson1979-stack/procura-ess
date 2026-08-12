@@ -72,7 +72,7 @@ router.get("/customer-portal/draft/:type", requireAuth, async (req, res): Promis
   const { userId } = getAuth(req);
   if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
 
-  const rfqType = req.params.type;
+  const rfqType = Array.isArray(req.params.type) ? req.params.type[0] : req.params.type;
   if (!["residential", "commercial"].includes(rfqType)) {
     res.status(400).json({ error: "type must be 'residential' or 'commercial'" });
     return;
@@ -104,7 +104,7 @@ router.put("/customer-portal/draft/:type", requireAuth, async (req, res): Promis
   const { userId } = getAuth(req);
   if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
 
-  const rfqType = req.params.type;
+  const rfqType = Array.isArray(req.params.type) ? req.params.type[0] : req.params.type;
   if (!["residential", "commercial"].includes(rfqType)) {
     res.status(400).json({ error: "type must be 'residential' or 'commercial'" });
     return;
@@ -149,7 +149,7 @@ router.delete("/customer-portal/draft/:type", requireAuth, async (req, res): Pro
   const { userId } = getAuth(req);
   if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
 
-  const rfqType = req.params.type;
+  const rfqType = Array.isArray(req.params.type) ? req.params.type[0] : req.params.type;
   if (!["residential", "commercial"].includes(rfqType)) {
     res.status(400).json({ error: "type must be 'residential' or 'commercial'" });
     return;

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql, desc } from "drizzle-orm";
+import { eq, and, sql, desc } from "drizzle-orm";
 import { db, quotesTable, quoteItemsTable, productsTable } from "@workspace/db";
 import {
   ListQuotesQueryParams,

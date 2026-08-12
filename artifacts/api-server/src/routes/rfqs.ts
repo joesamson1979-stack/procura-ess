@@ -12,6 +12,7 @@ import {
 import { requireAdminAuth } from "../lib/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { getAuth } from "@clerk/express";
+import { normalizeCalculatorSnapshot } from "../lib/calculator-snapshot";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -96,12 +97,12 @@ router.post("/rfqs", async (req, res): Promise<void> => {
     req.body.attachments != null
       ? JSON.stringify(req.body.attachments)
       : undefined;
-  // calculatorSnapshot — optional JSONB field; stored verbatim alongside surveyData.
-  // Bypasses Zod schema (same pattern as surveyData/attachments).
-  const calculatorSnapshot =
-    req.body.calculatorSnapshot != null
-      ? req.body.calculatorSnapshot
-      : undefined;
+  // calculatorSnapshot — optional JSONB field stored alongside surveyData.
+  // Not part of the Zod body schema (same pattern as surveyData/attachments),
+  // but normalized to a bounded shape so the admin UI can trust the types.
+  const calculatorSnapshot = normalizeCalculatorSnapshot(
+    req.body.calculatorSnapshot
+  );
 
   // Link the authenticated customer if a Clerk session is present
   const auth = getAuth(req);
@@ -109,7 +110,7 @@ router.post("/rfqs", async (req, res): Promise<void> => {
 
   const [rfq] = await db
     .insert(rfqsTable)
-    .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments, clerkUserId, ...(calculatorSnapshot !== undefined && { calculatorSnapshot: JSON.stringify(calculatorSnapshot) }) } as any)
+    .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments, clerkUserId, ...(calculatorSnapshot !== undefined && { calculatorSnapshot }) })
     .returning();
 
   // Send RFQ confirmation email — fire-and-forget; never blocks the response
