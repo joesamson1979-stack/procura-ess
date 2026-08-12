@@ -109,7 +109,7 @@ export interface ResidentialResult {
   recommendation: ResidentialRecommendation;
   benefits: ResidentialBenefitStreams;
   financials: ResidentialFinancials;
-  indicativePriceRange: { lowEur: number; highEur: number };
+  indicativePriceRange: { lowEur: number; highEur: number; baselineExVatEur: number };
   solarNote: string | null;        // shown when solar entered
   solarOpportunity: string | null; // shown when no solar entered
   dataNote: string;
@@ -119,6 +119,22 @@ export interface ResidentialResult {
 // ─── Shared helpers ──────────────────────────────────────────────────────────
 
 const D = MARKET_DATA;
+
+/**
+ * Residential installed-cost baseline (Onninen starter-account pricing).
+ * Equipment scales per kWh from the ~20 kWh reference package (€6,250 ex VAT);
+ * standard installation (€1,200 ex VAT) is a fixed component.
+ * Returns EX-VAT euros.
+ */
+export function baselineInstalledCostExVat(batteryKwh: number): number {
+  const B = D.residentialCostBaseline;
+  return batteryKwh * (B.equipmentExVat_EUR / B.referenceSystemKwh) + B.installationExVat_EUR;
+}
+
+/** Consumer-facing VAT-inclusive baseline (Finnish VAT 25.5%). */
+export function baselineInstalledCostInclVat(batteryKwh: number): number {
+  return baselineInstalledCostExVat(batteryKwh) * (1 + D.residentialCostBaseline.vatRate);
+}
 
 function solarYield(inputs: ResidentialInputs): number {
   if (inputs.solarKwp <= 0) return 0;
@@ -347,7 +363,17 @@ export function calculateResidential(inputs: ResidentialInputs): ResidentialResu
 
   // ── Kotitalousvähennys (transparent effective-CAPEX treatment) ──
   const taxCreditApplied = inputs.kotitalousvahennys === true;
-  const estimatedLabour = inputs.installedCostEur * D.kotitalousvahennys.typicalLabourFraction;
+  // Labour estimate anchored to the real installation component of the supplier
+  // baseline (€1,200 ex VAT standard installation, shown incl. VAT), rather than
+  // a percentage of total system cost — a %-of-total proxy overstates labour now
+  // that equipment dominates the baseline. Capped by the legacy 35% proxy so a
+  // low-cost entry can never *increase* the credit above the old estimate.
+  const baselineInstallInclVat =
+    D.residentialCostBaseline.installationExVat_EUR * (1 + D.residentialCostBaseline.vatRate);
+  const estimatedLabour = Math.min(
+    baselineInstallInclVat,
+    inputs.installedCostEur * D.kotitalousvahennys.typicalLabourFraction,
+  );
   const taxCreditEur = taxCreditApplied
     ? Math.min(estimatedLabour * D.kotitalousvahennys.labourDeductionRate, D.kotitalousvahennys.maxCreditPerPerson_EUR)
     : 0;
@@ -390,9 +416,12 @@ export function calculateResidential(inputs: ResidentialInputs): ResidentialResu
   const degraded = inputs.batteryKwh * Math.pow(1 - D.battery.annualCapacityDegradation, 10);
 
   // ── Indicative installed price range for the entered size ──
-  const P = D.installedPriceRange;
-  const priceLow = inputs.batteryKwh * P.residential_EUR_per_kWh_low + P.residential_baseInstall_EUR_low;
-  const priceHigh = inputs.batteryKwh * P.residential_EUR_per_kWh_high + P.residential_baseInstall_EUR_high;
+  // Low = real supplier baseline (Onninen, ex VAT → shown incl. VAT for consumers);
+  // High = baseline × site-complexity uplift (retrofit / complex electrical work).
+  const B = D.residentialCostBaseline;
+  const baselineExVat = baselineInstalledCostExVat(inputs.batteryKwh);
+  const priceLow = baselineExVat * (1 + B.vatRate);
+  const priceHigh = baselineExVat * B.siteComplexityUpliftHigh * (1 + B.vatRate);
 
   // ── Notes ──
   const volUp = D.reserves.fcrD_up_2025_procured_MW;
@@ -437,7 +466,7 @@ export function calculateResidential(inputs: ResidentialInputs): ResidentialResu
       effectiveCapexEur: r0(effectiveCapex),
       taxCreditApplied,
       taxCreditNote: taxCreditApplied
-        ? `Kotitalousvähennys estimate: 40% of an assumed labour share (${Math.round(D.kotitalousvahennys.typicalLabourFraction * 100)}% of installed cost), capped at €${D.kotitalousvahennys.maxCreditPerPerson_EUR.toLocaleString("fi-FI")} per person. ${D.kotitalousvahennys.note}`
+        ? `Kotitalousvähennys estimate: 40% of the estimated installation-labour component (~€${Math.round(estimatedLabour).toLocaleString("fi-FI")} incl. VAT, based on the standard-installation baseline), capped at €${D.kotitalousvahennys.maxCreditPerPerson_EUR.toLocaleString("fi-FI")} per person. ${D.kotitalousvahennys.note}`
         : D.kotitalousvahennys.note,
       paybackYears: { lower: r1(payback.lower), expected: r1(payback.expected), upper: r1(payback.upper) },
       tenYearCumulativeBenefitEur: { lower: r0(cum10.lower), expected: r0(cum10.expected), upper: r0(cum10.upper) },
@@ -449,7 +478,11 @@ export function calculateResidential(inputs: ResidentialInputs): ResidentialResu
         "All benefit figures are in today's euros with no electricity-price inflation applied. " +
         "The 'cost of doing nothing' figure separately assumes 3%/yr price escalation and is labelled as such.",
     },
-    indicativePriceRange: { lowEur: Math.round(priceLow / 500) * 500, highEur: Math.round(priceHigh / 500) * 500 },
+    indicativePriceRange: {
+      lowEur: Math.round(priceLow / 100) * 100,
+      highEur: Math.round(priceHigh / 100) * 100,
+      baselineExVatEur: r0(baselineExVat),
+    },
     solarNote,
     solarOpportunity,
     dataNote: `Tariff data: ${D.meta.tariffDataYear} Finnish market averages. FCR reserve prices: Fingrid ${D.meta.fcrDataYear} yearly-market results (CC-BY 4.0). Compiled ${D.meta.lastUpdated}.`,

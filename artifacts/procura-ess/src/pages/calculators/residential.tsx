@@ -10,7 +10,7 @@ import {
   Calculator, Info, AlertTriangle, ExternalLink, ChevronDown, ChevronUp,
   BatteryCharging, Zap, Radio, Sun, Euro, PiggyBank,
 } from "lucide-react";
-import { calculateResidential, ResidentialInputs, StreamBand } from "@/lib/calculator-engine";
+import { calculateResidential, baselineInstalledCostInclVat, ResidentialInputs, StreamBand } from "@/lib/calculator-engine";
 import { MARKET_DATA } from "@/lib/calculator-data";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -33,7 +33,7 @@ export default function ResidentialCalculatorPage() {
   // Inputs
   const [batteryKwh, setBatteryKwh] = useState(10);
   const [batteryKw, setBatteryKw] = useState(5);
-  const [installedCost, setInstalledCost] = useState(12000);
+  const [installedCost, setInstalledCost] = useState(() => Math.round(baselineInstalledCostInclVat(10) / 100) * 100);
   const [annualConsumption, setAnnualConsumption] = useState(8000);
   const [tariff, setTariff] = useState<"spot" | "fixed">("spot");
   const [fixedTariff, setFixedTariff] = useState(0.16);
@@ -162,7 +162,7 @@ export default function ResidentialCalculatorPage() {
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
                   <Input type="number" value={installedCost} onChange={e => setInstalledCost(Number(e.target.value))} className="pl-7" min={3000} max={100000} />
                 </div>
-                <p className="text-xs text-muted-foreground">Typical range: €8,000–€20,000 for 10–15 kWh residential system.</p>
+                <p className="text-xs text-muted-foreground">Supplier baseline for {batteryKwh} kWh: ~{currency(Math.round(baselineInstalledCostInclVat(batteryKwh) / 100) * 100)} installed incl. VAT. Complex sites can cost more.</p>
               </div>
 
               {mode === "advanced" && (
@@ -355,7 +355,7 @@ export default function ResidentialCalculatorPage() {
               <h3 className="font-semibold mb-1">Indicative Installed Price Range</h3>
               <div className="text-xl font-bold">{currency(result.indicativePriceRange.lowEur)} – {currency(result.indicativePriceRange.highEur)}</div>
               <p className="text-xs text-muted-foreground mt-1">
-                Typical Finnish market range for a {batteryKwh} kWh residential system, installed incl. VAT. Actual quotes depend on brand, site conditions, and electrical work required.
+                For a {batteryKwh} kWh residential system, installed, incl. 25.5% VAT. Lower bound reflects a real supplier baseline ({currency(result.indicativePriceRange.baselineExVatEur)} ex VAT: battery + hybrid inverter package plus standard installation); upper bound allows for retrofit or complex electrical work. Actual quotes depend on brand and site conditions.
                 {F.taxCreditApplied && <> With the home improvement tax credit, your estimated effective cost is reduced by ~{currency(F.taxCreditEur)}.</>}
               </p>
             </div>
@@ -511,7 +511,7 @@ export default function ResidentialCalculatorPage() {
               <p><strong>Flexibility / VPP revenue</strong> scales with your inverter's power rating (kW) — not battery energy — because Fingrid reserve products procure power capacity. The expected estimate uses the volume-weighted FCR-D price from Fingrid's official 2025 yearly-market results; the upper estimate blends in partial FCR-N participation. All figures are net of a {D.vpp.aggregatorSharePct}% aggregator share and scaled by an 80% availability factor — a home battery cannot offer reserve capacity during the hours it is charging or discharging for the household, so full-year reserve duty is never assumed. Eligibility is a separate, real barrier: your battery model and area must qualify — this is stated alongside the estimate, not hidden inside it.</p>
               <p><strong>Battery degradation</strong> is modelled per revenue type: energy-dependent savings (price-shifting, solar) decline with energy capacity at {(D.battery.annualCapacityDegradation * 100).toFixed(1)}%/yr (floored at 70%); power-dependent revenue (flexibility) declines with power capability at {(D.battery.annualPowerDegradation * 100).toFixed(1)}%/yr (floored at 95%).</p>
               <p><strong>All benefit figures are in today's euros</strong> — no electricity-price inflation is applied to savings. The separate "cost of doing nothing" figure assumes 3%/yr price escalation and is labelled accordingly.</p>
-              <p><strong>Kotitalousvähennys</strong> (if selected) estimates 40% of an assumed labour share ({Math.round(D.kotitalousvahennys.typicalLabourFraction * 100)}% of installed cost), capped at {currency(D.kotitalousvahennys.maxCreditPerPerson_EUR)} per person per year, per 2024 Finnish Tax Administration rules. It reduces the effective investment, never the displayed benefit streams.</p>
+              <p><strong>Kotitalousvähennys</strong> (if selected) estimates 40% of the installation-labour component, anchored to the standard-installation baseline (€{D.residentialCostBaseline.installationExVat_EUR.toLocaleString("fi-FI")} ex VAT) and capped at {currency(D.kotitalousvahennys.maxCreditPerPerson_EUR)} per person per year, per 2024 Finnish Tax Administration rules. It reduces the effective investment, never the displayed benefit streams.</p>
               <p><strong>Data currency:</strong> tariff structure and spot statistics are {D.meta.tariffDataYear} Finnish market data; FCR reserve prices are official Fingrid {D.meta.fcrDataYear} yearly-market results. Source: {D.meta.primarySource}. Spot price data: {D.meta.spotDataSource}.</p>
               <p><strong>Licensing note:</strong> {D.meta.licenceNote}</p>
             </div>

@@ -11,7 +11,7 @@ import {
   ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2,
   Info, AlertTriangle, Sparkles, ChevronDown, ChevronUp, Plus,
 } from "lucide-react";
-import { calculateResidential, type ResidentialInputs } from "@/lib/calculator-engine";
+import { calculateResidential, baselineInstalledCostInclVat, type ResidentialInputs } from "@/lib/calculator-engine";
 
 // ─── Options ──────────────────────────────────────────────────────────────────
 
@@ -238,7 +238,7 @@ export default function ResidentialRfqForm() {
 
   // Mini-calculator (Step 1, direct entry)
   const [miniKwh, setMiniKwh] = useState(10);
-  const [miniCost, setMiniCost] = useState(12000);
+  const [miniCost, setMiniCost] = useState(() => Math.round(baselineInstalledCostInclVat(10) / 100) * 100);
 
   const { isLoaded: clerkLoaded, isSignedIn } = useUser();
   const [showSignUp, setShowSignUp] = useState(false);
@@ -487,7 +487,7 @@ export default function ResidentialRfqForm() {
       return calculateResidential({
         batteryKwh: kwh,
         batteryKw: Math.max(3, Math.round(kwh / 2)),
-        installedCostEur: kwh * 1100,
+        installedCostEur: Math.round(baselineInstalledCostInclVat(kwh)),
         annualConsumptionKwh: annual,
         tariffType: "spot",
         fixedTariffEur: 0.16,
@@ -707,7 +707,7 @@ export default function ResidentialRfqForm() {
                                 <Input type="number" value={miniCost} onChange={e => setMiniCost(Number(e.target.value))}
                                   className="pl-7" min={3000} max={100000} />
                               </div>
-                              <p className="text-xs text-muted-foreground">Typical range: €8,000–€20,000 for a 10–15 kWh system.</p>
+                              <p className="text-xs text-muted-foreground">Supplier baseline for {miniKwh} kWh: ~{currency(Math.round(baselineInstalledCostInclVat(miniKwh) / 100) * 100)} installed incl. VAT. Complex sites can cost more.</p>
                             </div>
                           </div>
                           {miniResult && (

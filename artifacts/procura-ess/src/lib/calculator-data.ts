@@ -109,13 +109,24 @@ export const MARKET_DATA = {
     peakDemandReductionPct: 0.75,        // % of peak demand shaveable by a correctly sized ESS
   },
 
-  // ── Residential Installed Price Range ────────────────────────────────────
-  // Source: Finnish battery storage market survey (installers, Q4 2024)
-  installedPriceRange: {
-    residential_EUR_per_kWh_low: 700,       // budget LFP systems, straightforward installation
-    residential_EUR_per_kWh_high: 1400,     // premium NMC/LFP, complex or retrofit installation
-    residential_baseInstall_EUR_low: 1000,  // base electrical work, standard setup
-    residential_baseInstall_EUR_high: 2000, // base electrical work, complex or high-spec setup
+  // ── Residential Installed Cost Baseline (real supplier pricing) ──────────
+  // Source: Onninen starter-account pricing (agreed baseline, 2026).
+  // Reference system ≈ 19.2–20 kWh Dyness battery + compatible 10 kW Solis
+  // hybrid inverter: €6,250 ex VAT complete equipment package, plus €1,200
+  // ex VAT standard installation → €7,450 ex VAT total installed baseline.
+  // All figures below are EX VAT. Finnish VAT (25.5%) is applied only where
+  // a consumer-facing VAT-inclusive figure is explicitly shown.
+  residentialCostBaseline: {
+    referenceSystemKwh: 20,             // ~19.2–20 kWh Dyness reference package
+    equipmentExVat_EUR: 6250,           // battery + 10 kW Solis hybrid inverter, ex VAT
+    installationExVat_EUR: 1200,        // standard installation, ex VAT (fixed, not per-kWh)
+    totalInstalledExVat_EUR: 7450,      // = equipment + installation, ex VAT
+    vatRate: 0.255,                     // Finnish VAT 25.5% (from Sept 2024)
+    siteComplexityUpliftHigh: 1.30,     // upper indicative bound: retrofit / complex electrical work
+    note:
+      "Baseline from real supplier (Onninen) starter-account pricing for a ~20 kWh Dyness + 10 kW Solis " +
+      "hybrid package. Equipment scales per kWh from the reference system; standard installation is a " +
+      "fixed component. Actual installer quotes vary with brand, site conditions and electrical work.",
   },
 
   // ── Kotitalousvähennys (Finnish Home Improvement Tax Deduction) ──────────
