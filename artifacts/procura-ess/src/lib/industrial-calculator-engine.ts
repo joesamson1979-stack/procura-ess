@@ -17,7 +17,7 @@
  * or stream formulas change, so stored results are traceable. Values are
  * planning assumptions until actual supplier/RFQ data replaces them.
  */
-export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i7";
+export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i8";
 
 // ─── Grid Capacity Treatment ──────────────────────────────────────────────────
 /**
@@ -155,6 +155,15 @@ export interface DataCentreInputs {
    * to commercial streams; the other half stays as headroom.
    */
   commercialDispatchFraction: number;
+  /**
+   * Scenario-specific spot-market arbitrage spread for Data Centre dispatch (EUR/kWh).
+   * Replaces the global `revenue.arbitrageDiffEur_kWh` for DC projects, reflecting
+   * reliability-first operations where the tradeable fraction and price exposure
+   * differ from standard C&I assumptions.
+   * ScenarioFactors arbitrage multipliers (0.70 / 1.00 / 1.20) still apply on top.
+   * Omit to fall back to the global `revenue.arbitrageDiffEur_kWh` input.
+   */
+  arbitrageScenarioRates?: { conservative: number; base: number; upside: number };
 }
 
 export interface FinancingInputs {
@@ -629,9 +638,11 @@ function capacityFraction(battery: BatteryInputs, year: number): number {
  * site — it is NOT included here, to avoid double counting.
  * Kept consistent with the cycle-budget claims in computeAllocation.
  */
-function arbitrageThroughput(inputs: IndustrialInputs, capFraction: number): number {
+function arbitrageThroughput(inputs: IndustrialInputs, capFraction: number, dcEffectiveUsableMWh?: number): number {
   const { battery, revenue, site } = inputs;
-  const usable = computeUsableMWh(battery) * capFraction;
+  // For Data Centre: use post-ring-fencing commercially available energy.
+  // Protected UPS/resilience energy must never enter arbitrage throughput.
+  const usable = (dcEffectiveUsableMWh !== undefined ? dcEffectiveUsableMWh : computeUsableMWh(battery)) * capFraction;
   const rte = battery.roundTripEfficiencyPct / 100;
   const avail = battery.availabilityPct / 100;
   const arbCycles = revenue.arbitrageEnabled ? revenue.arbitrageCyclesPerYear : 0;
@@ -897,13 +908,27 @@ function computeRevenueY1(
   const pDerate = alloc.powerDerateFactor;
   const eDerate = alloc.energyDerateFactor;
   const dDerate = alloc.demandChargeDerateFactor;
-  const usable = computeUsableMWh(battery) * capFraction;
+
+  // For Data Centre: use post-ring-fencing commercially available energy (effectiveEnergyMWh).
+  // Protected UPS/resilience energy must never enter arbitrage or throughput calculations.
+  const dcRingfencing = alloc.dataCentreRingfencing;
+  const usable = (dcRingfencing ? dcRingfencing.effectiveEnergyMWh : computeUsableMWh(battery)) * capFraction;
   const rte = battery.roundTripEfficiencyPct / 100;
   const avail = battery.availabilityPct / 100;
 
+  // For Data Centre: use scenario-specific arbitrage spread when configured.
+  // Conservative/Base/Upside multipliers from ScenarioFactors still apply on top.
+  // Non-DC archetypes always use the global revenue.arbitrageDiffEur_kWh input.
+  const dcScenarioRates = inputs.dataCentre?.arbitrageScenarioRates;
+  const arbitrageDiff = dcScenarioRates
+    ? (factors.label === "Conservative" ? dcScenarioRates.conservative
+      : factors.label === "Upside" ? dcScenarioRates.upside
+      : dcScenarioRates.base)
+    : revenue.arbitrageDiffEur_kWh;
+
   // 1. Arbitrage — market-facing, scales with usable energy; shares the cycle budget
   const arbitrageEur = revenue.arbitrageEnabled
-    ? usable * rte * revenue.arbitrageCyclesPerYear * revenue.arbitrageDiffEur_kWh * 1_000 * avail * factors.arbitrage * eDerate
+    ? usable * rte * revenue.arbitrageCyclesPerYear * arbitrageDiff * 1_000 * avail * factors.arbitrage * eDerate
     : 0;
 
   // 2. Peak demand reduction — deterministic, power-based (kW × EUR/kW/month × 12); shares the power budget
@@ -1139,8 +1164,10 @@ function buildYearlyData(
 
   // Year 1 base metrics (for energy-scaling)
   const revenueY1 = computeRevenueY1(inputs, factors, 1.0, allocation);
+  // For Data Centre: throughput uses post-ring-fencing effective energy only.
+  const dcEffectiveUsableMWh = allocation.dataCentreRingfencing?.effectiveEnergyMWh;
   const throughputY1 =
-    arbitrageThroughput(inputs, 1.0) +
+    arbitrageThroughput(inputs, 1.0, dcEffectiveUsableMWh) +
     reserveActivationThroughput(inputs.revenue);
   const opexY1 = computeOpex(totalCapex, throughputY1, factors);
   const usableY1 = computeUsableMWh(inputs.battery);
@@ -1183,7 +1210,7 @@ function buildYearlyData(
       scaledRev.reserveTotalEur;
 
     const throughput =
-      arbitrageThroughput(inputs, capFrac) +
+      arbitrageThroughput(inputs, capFrac, dcEffectiveUsableMWh) +
       reserveActivationThroughput(inputs.revenue);
     const opex = computeOpex(totalCapex, throughput, factors);
     const net = scaledRev.totalEur - opex;
@@ -1237,8 +1264,9 @@ function buildScenario(
   const irrPct = irrRaw !== null ? irrRaw * 100 : null;
 
   const revenueY1 = computeRevenueY1(inputs, factors, 1.0, allocation);
+  const dcEffUsableMWh = allocation.dataCentreRingfencing?.effectiveEnergyMWh;
   const throughputY1 =
-    arbitrageThroughput(inputs, 1.0) +
+    arbitrageThroughput(inputs, 1.0, dcEffUsableMWh) +
     reserveActivationThroughput(inputs.revenue);
   const opexY1 = computeOpex(totalCapex, throughputY1, factors);
   const netY1 = revenueY1.totalEur - opexY1;
@@ -1319,9 +1347,12 @@ function computeBankabilityScore(
       : "IRR could not be computed — verify revenue and cost inputs";
 
   // 4. Utilization & Cycling (max 15)
-  const usable = computeUsableMWh(inputs.battery);
+  // For Data Centre: use post-ring-fencing effective energy for throughput and cycle ratio.
+  const _allocForBank = computeAllocation(inputs);
+  const _dcEffBankMWh = _allocForBank.dataCentreRingfencing?.effectiveEnergyMWh;
+  const usable = _dcEffBankMWh ?? computeUsableMWh(inputs.battery);
   const throughputY1 =
-    arbitrageThroughput(inputs, 1.0) +
+    arbitrageThroughput(inputs, 1.0, _dcEffBankMWh) +
     reserveActivationThroughput(inputs.revenue);
   const equivCyclesY1 = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
   const cyclesOk = equivCyclesY1 <= inputs.battery.maxCyclesPerYear;
@@ -1429,11 +1460,34 @@ function buildSizingCandidates(
       },
     };
     // Grid capital benefit is a fixed grid connection cost — it does NOT scale
-    // linearly with battery size. Pass it unchanged for all sizing candidates.
+    // linearly with battery size. For Data Centre candidates, the benefit is only
+    // granted when the candidate retains meaningful commercial power after all
+    // ring-fencing and topology constraints; otherwise the candidate cannot provide
+    // the grid-capacity support that justifies the deferral/avoidance value.
     const scaledAllocation = computeAllocation(scaledInputs);
-    const scenario = buildScenario(scaledInputs, scaledCapex, SCENARIO_FACTORS[1], scaledAllocation, gridCapitalBenefitEur);
+    let candidateGridBenefit = gridCapitalBenefitEur;
+    let gridBenefitNote = "";
+    if (scaledInputs.dataCentre && scaledAllocation.dataCentreRingfencing) {
+      const effKw = scaledAllocation.dataCentreRingfencing.effectivePowerKw;
+      // Threshold: 5% of candidate rated power or 10 kW, whichever is greater.
+      const threshold = Math.max(10, scaledMW * 1_000 * 0.05);
+      if (effKw < threshold) {
+        candidateGridBenefit = 0;
+        gridBenefitNote =
+          `Grid-upgrade benefit suppressed: after ring-fencing only ${effKw.toFixed(0)} kW ` +
+          `commercial power remains (threshold ${threshold.toFixed(0)} kW). ` +
+          `This candidate cannot meaningfully support grid-capacity deferral.`;
+      }
+    }
+    const scenario = buildScenario(scaledInputs, scaledCapex, SCENARIO_FACTORS[1], scaledAllocation, candidateGridBenefit);
     const conflict =
       contractedMW > 0 && scaledMW > contractedMW * 1.2;
+    const conflictNote = [
+      conflict
+        ? `Battery power (${scaledMW.toFixed(1)} MW) may exceed contracted grid capacity (${contractedMW.toFixed(1)} MW). Grid reinforcement may be required.`
+        : "",
+      gridBenefitNote,
+    ].filter(Boolean).join(" ");
     return {
       powerMW: scaledMW,
       energyMWh: scaledMWh,
@@ -1445,9 +1499,7 @@ function buildSizingCandidates(
       annualNetBenefitEurY1: scenario.annualNetBenefitEurY1,
       isBaseCase: f === 1.0,
       conflictsWithGrid: conflict,
-      conflictNote: conflict
-        ? `Battery power (${scaledMW.toFixed(1)} MW) may exceed contracted grid capacity (${contractedMW.toFixed(1)} MW). Grid reinforcement may be required.`
-        : "",
+      conflictNote,
     };
   });
 }
@@ -1523,7 +1575,15 @@ export function assessConfidence(
   // Interval data exists — investment grade only if validation passed AND
   // tariff data is present AND tariffs/assumptions are confirmed.
   const gradeBlockers: string[] = [];
-  if (!interval.ok) {
+  // A complete 365-day calendar year (35,040 valid 15-min intervals) computes as
+  // ~11.99 months under the 30.44 days/month divisor. Accept coverage ≥11.95 months
+  // as full-year when completeness, gaps, and data-quality gates all pass independently.
+  const effectiveCoverageOk =
+    interval.ok ||
+    (interval.coverageMonths >= 11.95 &&
+      interval.completenessPct >= 97 &&
+      interval.errorCount === 0);
+  if (!effectiveCoverageOk) {
     gradeBlockers.push(
       `Interval data must pass validation (${interval.errorCount} blocking issue(s): coverage ≥12 months, ≤3% missing, no long meter gaps, no implausible values)`,
     );
@@ -1534,7 +1594,7 @@ export function assessConfidence(
   if (!tariffConfirmed) {
     gradeBlockers.push("Tariff and project assumptions must be confirmed against actual bills/quotes (mark them confirmed once checked)");
   }
-  if (interval.ok && !measuredDataApplied) {
+  if (effectiveCoverageOk && !measuredDataApplied) {
     gradeBlockers.push("The measured interval statistics (consumption, peak, load factor) must be applied as the active model inputs — the financial model currently runs on manually entered load values");
   }
   if (interval.resolution === "hourly") {
@@ -1651,9 +1711,12 @@ function collectWarnings(
   }
 
   // Cycling
-  const usable = computeUsableMWh(battery);
+  // For Data Centre: use post-ring-fencing effective energy for throughput and cycle ratio.
+  const _allocForWarn = computeAllocation(inputs);
+  const _dcEffWarnMWh = _allocForWarn.dataCentreRingfencing?.effectiveEnergyMWh;
+  const usable = _dcEffWarnMWh ?? computeUsableMWh(battery);
   const throughputY1 =
-    arbitrageThroughput(inputs, 1.0) +
+    arbitrageThroughput(inputs, 1.0, _dcEffWarnMWh) +
     reserveActivationThroughput(revenue);
   const equivCycles = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
   if (equivCycles > battery.maxCyclesPerYear) {
@@ -1775,9 +1838,10 @@ export function calculateIndustrial(
     .filter(s => s.enabled)
     .reduce((sum, s) => sum + s.committedMW, 0);
 
-  const usable = computeUsableMWh(inputs.battery);
+  const _dcEffMainMWh = allocation.dataCentreRingfencing?.effectiveEnergyMWh;
+  const usable = _dcEffMainMWh ?? computeUsableMWh(inputs.battery);
   const throughputY1 =
-    arbitrageThroughput(inputs, 1.0) +
+    arbitrageThroughput(inputs, 1.0, _dcEffMainMWh) +
     reserveActivationThroughput(inputs.revenue);
   const annualEquivCyclesY1 = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
 

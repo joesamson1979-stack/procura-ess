@@ -11,4 +11,4 @@
 - [Residential cost baseline](residential-cost-baseline.md) — Onninen ex-VAT baseline (20 kWh = €7,450 ex VAT); VAT 25.5% only on consumer-facing figures; derive all price copy from helpers
 - [Industrial engine honesty](industrial-engine-honesty.md) — every value stream must claim from power/demand-charge/cycle budgets; Finnish CSV `;`+decimal-comma parsing; archetypes rescale capex
 - [Tender draft lifecycle](tender-draft-lifecycle.md) — POST /tender saves draft (isDraft=true, invite stays Accepted); POST /tender/submit finalises (isDraft=false, submittedAt=NOW(), invite→Submitted); PATCH /tender updates draft fields
-- [Data Centre BESS archetype](dc-archetype.md) — ring-fencing in computeAllocation() uses effectiveRatedKw/effectiveUsable; requiresAdvancedEngineering flag always true for DC; engine i6 / archetype a2
+- [Data Centre BESS archetype](dc-archetype.md) — ring-fencing in computeAllocation() uses effectiveRatedKw/effectiveUsable; requiresAdvancedEngineering flag always true for DC; engine i8 / archetype a3

@@ -1,98 +1,58 @@
 ---
-name: Data Centre BESS Archetype
-description: Design decisions, ring-fencing logic, confidence rules, and invariants for the data_centre archetype in the Industrial BESS engine.
+name: Data Centre BESS archetype
+description: Engine/archetype versions, ring-fencing rules, four DC-specific fixes, and regression test field names
 ---
 
-# Data Centre BESS Archetype
+## Versions (current)
+- Engine: `2026.08-i8` (`industrial-calculator-engine.ts`)
+- Archetypes: `2026.08-a3` (`industrial-archetypes.ts`)
 
-## Engine / Archetype Versions
-- Engine: `2026.08-i7`
-- Archetype set: `2026.08-a2`
+## Ring-fencing (computeAllocation DC branch)
+`effectiveRatedKw = max(0, (ratedKw − resiliencePowerKw) × effectiveFraction)`
+`effectiveUsable  = max(0, (usableMWh − resilienceEnergyMWh) × effectiveFraction)`
 
-## Architecture
+`effectiveFraction = min(declaredFraction, TOPOLOGY_CAP[upsTopology])`
+Topology caps: 2N→0.40, N+1→0.70, N/none→1.0
 
-- `DataCentreInputs` interface: 10 fields in `industrial-calculator-engine.ts`
-- `dataCentre?: DataCentreInputs` field on `IndustrialInputs`
-- Ring-fencing computed at TOP of `computeAllocation()` before any commercial claim
-- `effectiveRatedKw` and `effectiveUsable` replace physical ratings in ALL commercial budget guards
-- `dataCentreRingfencing` on `CapacityAllocation` — full breakdown for UI display
-- `requiresAdvancedEngineering: boolean` and `advancedEngineeringNote: string` on `IndustrialResult`
+Existing-UPS offset (gap formula): `resilienceEnergyMWh = max(0, targetMWh − existingUpsCapacityKwh/1000)`
 
-## Ring-Fencing Formula (i7 — three-layer)
+## Four DC-specific fixes (i8)
 
-```
-1. Topology cap
-   TOPOLOGY_CAP = { "2N": 0.40, "N+1": 0.70, "N": 1.0, "none": 1.0 }
-   effectiveFraction = min(commercialDispatchFraction, TOPOLOGY_CAP[upsTopology])
+### 1. Arbitrage / throughput use effectiveUsable (not full physical usable)
+All call sites pass `dcEffectiveUsableMWh = allocation.dataCentreRingfencing?.effectiveEnergyMWh` to:
+- `arbitrageThroughput(inputs, capFrac, dcEffectiveUsableMWh)` — third optional param added in i8
+- `computeRevenueY1`: `const usable = (dcRingfencing ? dcRingfencing.effectiveEnergyMWh : computeUsableMWh(battery)) * capFraction`
+- `computeBankabilityScore` and `collectWarnings`: call `computeAllocation(inputs)` internally to obtain the effective usable
+- `calculateIndustrial` top-level: `_dcEffMainMWh = allocation.dataCentreRingfencing?.effectiveEnergyMWh`
 
-2. Power ring-fence (unchanged)
-   resiliencePowerKw = min(criticalLoadKw, ratedKw)
+**Why:** protected UPS/resilience energy must never enter arbitrage or throughput; the i7 arbitrage formula used full 1,800 kWh physical usable, inflating throughput and all variable-cost/NPV outputs by 2.6×.
 
-3. Energy ring-fence with existing-UPS gap formula (i7)
-   targetResilienceEnergyMWh = criticalLoadKw × minResilienceDurationMin / 60 / 1000
-   existingUpsOffsetMWh      = min(existingUpsCapacityKwh / 1000, targetResilienceEnergyMWh)
-   resilienceEnergyMWh       = max(0, targetResilienceEnergyMWh - existingUpsOffsetMWh)
+### 2. Scenario-specific arbitrage spreads for DC
+`arbitrageScenarioRates?: { conservative: number; base: number; upside: number }` added to `DataCentreInputs`.
+Archetype defaults: `{ conservative: 0.030, base: 0.041, upside: 0.056 }` (EUR/kWh).
+In `computeRevenueY1`: DC scenarios use `dcScenarioRates[label]`; ScenarioFactors arbitrage multiplier (0.70/1.00/1.20) still applies on top. Non-DC always use `revenue.arbitrageDiffEur_kWh`.
 
-4. Commercial capacity
-   effectiveRatedKw = max(0, (ratedKw - resiliencePowerKw) × effectiveFraction)
-   effectiveUsable  = max(0, (usable  - resilienceEnergyMWh) × effectiveFraction)
-```
+**Why:** DC reliability-first dispatch has different price exposure per scenario; a single global spread was analytically inconsistent with the reference workbook.
 
-**Important:** existing UPS offsets ENERGY only, not power. Power ring-fence is always the full criticalLoadKw.
+### 3. Full-year coverage recognition (365-day / 30.44 artefact)
+In `assessConfidence`: `effectiveCoverageOk = interval.ok || (interval.coverageMonths >= 11.95 && interval.completenessPct >= 97 && interval.errorCount === 0)`. Both the coverage-blocker check and the "measured data applied" check now use `effectiveCoverageOk`. `interval-data.ts` is NOT modified.
 
-## Confidence Hard-Cap (i7)
+**Why:** 365 days × 96 intervals = 35,040 rows, but `(tEnd − tStart) / 30.44 = 11.99 months < 12.0`, blocking investment-grade incorrectly. The completeness/gap/error gates are unchanged.
 
-`assessConfidence()` always adds a DC-specific blocker when `inputs.dataCentre` is defined:
-- DC results are NEVER eligible for `investment_grade`
-- Maximum automated level: `"detailed"` with label `"Detailed Feasibility / Advanced Engineering Review Required"`
-- An additional blocker fires if IT load × PUE diverges from site peak demand by > 10%
-- Non-DC archetypes: completely unaffected (blocker only fires inside `if (inputs.dataCentre)`)
+### 4. Sizing optimizer — grid benefit suppressed when DC ring-fencing leaves < 5% effective power
+In `buildSizingCandidates`: for each DC candidate, `effectivePowerKw = scaledAllocation.dataCentreRingfencing.effectivePowerKw`. Threshold = `max(10, scaledMW * 1000 * 0.05)`. If `effKw < threshold`, `candidateGridBenefit = 0` and a note is appended to `conflictNote`.
+At ×0.5 scale with 480 kW critical load: 8 kW effective < 25 kW threshold → benefit suppressed.
+At ×0.75 and above: 108 kW+ effective → benefit retained.
 
-## Generator / Topology Validation (i7)
+**Why:** the ×0.5 candidate was getting the full €479k grid benefit despite providing only 8 kW commercial power — an artefact, not a genuine commercial case.
 
-Added to `computeAllocation()` notes and `collectWarnings()`:
-- **No generator + bridge < 30 min**: warning — insufficient for no-generator site
-- **Generator >= criticalLoadKw + bridge > 2 min**: note — conservative; reduces commercial headroom
-- **Partial generator coverage**: note — verify ring-fenced power covers the unprotected portion
-- **Topology cap fires**: note naming topology and capped fraction
+## requiresAdvancedEngineering
+`!!inputs.dataCentre` — always true for DC. DC confidence hard-capped at "detailed" (unconditional `gradeBlockers.push`); `investment_grade` is structurally unreachable regardless of data quality.
 
-## dataCentreRingfencing fields (i7 — extended)
-
-| Field | Description |
-|---|---|
-| `resiliencePowerKw` | kW ring-fenced (never commercial) |
-| `targetResilienceEnergyMWh` | Raw energy target before existing-UPS offset |
-| `existingUpsOffsetMWh` | kWh covered by pre-existing UPS battery |
-| `resilienceEnergyMWh` | Net ring-fenced energy on new BESS (gap) |
-| `topologyCapFraction` | Max fraction from UPS topology |
-| `effectiveFraction` | min(declared, topologyCap) |
-| `commercialDispatchFraction` | Alias of effectiveFraction (UI compat) |
-| `effectivePowerKw` | Commercial kW after ring-fencing |
-| `effectiveEnergyMWh` | Commercial MWh after ring-fencing |
-
-## Key Invariants
-
-- Ring-fenced capacity CANNOT be claimed by any commercial stream — structural enforcement via effectiveRatedKw/effectiveUsable
-- `gridUpgradeDeferralEur = 0` in `computeRevenueY1()` — unchanged
-- `cfSeries[0] = -totalCapex + gridCapitalBenefitEur` — unchanged
-- Non-DC archetypes: `dataCentre = undefined` → no ring-fencing, no topology cap, no confidence blocker
-- EV Benchmark #1: isolated by `dataCentre = undefined`; all frozen values confirmed unaffected through i7
-
-## Screening Defaults (data_centre archetype, a2)
-
-- IT load: 800 kW, PUE 1.5 → 1,200 kW facility, grid 1,500 kW
-- Existing UPS: 200 kWh (covers full 100 kWh target at 15 min bridge → net energy ring-fencing = 0)
-- Generator: 1,200 kW (covers full critical load → bridge is conservative)
-- Critical load ring-fenced: 400 kW, min bridge: 15 min, topology: N+1, fraction: 0.50
-- Effective fraction: 0.50 (not capped by N+1 which allows up to 0.70)
-- Net commercial: 900 kWh / 300 kW (more than old i6 because existing UPS covers energy gap)
-- CAPEX: C=€650/kWh, B=€500/kWh, U=€400/kWh on 2.0 MWh gross
-
-## Classification
-
-- `requiresAdvancedEngineering = true` always when `inputs.dataCentre` is defined
-- Confidence hard-capped at "Detailed Feasibility / Advanced Engineering Review Required"
-- UI: amber banner before confidence section + badge on DC inputs panel header
-- `collectWarnings()` adds PUE/peak divergence and no-generator warnings
-
-**Why:** DC BESS topology interactions (UPS redundancy, generator tie-in, critical power bus) cannot be automated. The ring-fencing must be structurally enforced AND the confidence scorer must be DC-aware so the badge and banner never contradict each other.
+## Regression test field names (gotcha)
+BatteryInputs uses `usableDoDPct` (NOT `depthOfDischargePct`) and requires `endOfLifeCapacityPct`.
+RevenueInputs uses `deferredUpgradeCostEur` / `deferralYears` (NOT `gridUpgradeCostEur` / `gridDeferralYears`).
+RevenueInputs uses `resilienceValueEur_year` (NOT `resilienceEur`).
+CapexInputs uses `batteryEur`, `pcsEur`, `epcEur`, `bosEur`, `gridConnectionEur`, `engineeringEur`, `fireProtectionEur`, `otherCapexEur`, `contingencyPct`.
+SiteInputs requires `solarCapacityKwp`, `windCapacityKw`, `peakEnergyPremiumEur_kWh`.
+Pass `options.intervalStatus` to `calculateIndustrial` to reach "detailed" confidence in tests.

@@ -15,7 +15,7 @@
 import type { IndustrialInputs, DataCentreInputs } from "./industrial-calculator-engine";
 import type { GridCapacityTreatment } from "./industrial-calculator-engine";
 
-export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a2";
+export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a3";
 export const ARCHETYPE_ASSUMPTIONS_NOTE =
   "Archetype defaults are preliminary screening assumptions (version " +
   ARCHETYPE_ASSUMPTIONS_VERSION +
@@ -132,6 +132,10 @@ export const SITE_ARCHETYPES: SiteArchetype[] = [
         minResilienceDurationMin: 15,
         plannedExpansionKw: 200,
         commercialDispatchFraction: 0.50,
+        // Scenario-specific arbitrage spreads for DC reliability-first dispatch
+        // (EUR/kWh). Replaces global arbitrageDiffEur_kWh for DC projects.
+        // ScenarioFactors multipliers (0.70 / 1.00 / 1.20) still apply on top.
+        arbitrageScenarioRates: { conservative: 0.030, base: 0.041, upside: 0.056 },
       },
     },
   },
@@ -380,6 +384,7 @@ export function applyArchetypeDefaults(
         minResilienceDurationMin:   archetype.defaults.dataCentre.minResilienceDurationMin   ?? 15,
         plannedExpansionKw:         archetype.defaults.dataCentre.plannedExpansionKw         ?? 0,
         commercialDispatchFraction: archetype.defaults.dataCentre.commercialDispatchFraction ?? 0.50,
+        arbitrageScenarioRates: archetype.defaults.dataCentre.arbitrageScenarioRates,
         // Merge over any prior DC state the user may have edited
         ...inputs.dataCentre,
         // Re-apply archetype defaults that the user has NOT explicitly overridden
