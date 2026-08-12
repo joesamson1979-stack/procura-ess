@@ -116,13 +116,11 @@ interface CalculatorSnap {
   vpp: boolean;
   tariff: "spot" | "fixed";
   location: "south" | "central" | "north";
-  scenarios: Array<{
-    label: string;
-    annualBenefit: number;
-    paybackYears: number;
-    tenYearReturn: number;
-    roi10Pct: number;
-  }>;
+  expectedAnnualBenefit: number;
+  annualBenefitLower: number;
+  annualBenefitUpper: number;
+  expectedPaybackYears: number;
+  tenYearNetReturn: number;
 }
 
 const INIT: Survey = {
@@ -475,8 +473,8 @@ export default function ResidentialRfqForm() {
   // ─── Indicative calc for Recommendation step ──────────────────────────────
 
   function buildRecommendationResult() {
-    // Prefer snap scenarios (user tuned the calculator themselves)
-    if (calculatorSnap?.scenarios) return null; // handled inline with snap data
+    // Prefer snap figures (user tuned the calculator themselves)
+    if (calculatorSnap) return null; // handled inline with snap data
     const kwh = essCapacityToKwh(survey.essCapacityKwh);
     if (!kwh || !survey.goals.includes("ess")) return null;
     const annual = annualKwhToNumber(survey.annualKwh) ?? 8000;
@@ -655,8 +653,8 @@ export default function ResidentialRfqForm() {
                     </p>
                   </div>
 
-                  {calculatorSnap?.scenarios ? (
-                    /* Show snap scenarios */
+                  {calculatorSnap ? (
+                    /* Show snap figures */
                     <div className="space-y-3">
                       <div className="flex flex-wrap gap-2 text-xs text-muted-foreground mb-1">
                         <span className="bg-muted px-2 py-1 rounded">Battery: {calculatorSnap.batteryKwh} kWh</span>
@@ -665,22 +663,11 @@ export default function ResidentialRfqForm() {
                         {calculatorSnap.vpp && <span className="bg-muted px-2 py-1 rounded">VPP: included</span>}
                         <span className="bg-primary/10 text-primary px-2 py-1 rounded font-medium">From your calculator</span>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        {calculatorSnap.scenarios.map(s => {
-                          const colorClass = s.label === "Conservative"
-                            ? "border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 text-amber-700 dark:text-amber-400"
-                            : s.label === "Base case"
-                            ? "border-primary/30 bg-primary/5 text-primary"
-                            : "border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 text-green-700 dark:text-green-400";
-                          return (
-                            <div key={s.label} className={`border rounded-xl p-4 ${colorClass}`}>
-                              <p className="text-xs font-semibold uppercase tracking-widest mb-1">{s.label}</p>
-                              <p className="text-2xl font-bold">{currency(s.annualBenefit)}<span className="text-sm ml-0.5 opacity-80">/yr</span></p>
-                              <p className="text-xs mt-1">Payback <strong>{s.paybackYears} yrs</strong></p>
-                              <p className="text-xs">10yr net return: <strong>{currency(s.tenYearReturn)}</strong></p>
-                            </div>
-                          );
-                        })}
+                      <div className="border border-primary/30 bg-primary/5 rounded-xl p-4">
+                        <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">Expected annual benefit</p>
+                        <p className="text-2xl font-bold text-primary">{currency(calculatorSnap.expectedAnnualBenefit)}<span className="text-sm ml-0.5 opacity-80">/yr</span></p>
+                        <p className="text-xs mt-1 text-muted-foreground">Estimate range: {currency(calculatorSnap.annualBenefitLower)}–{currency(calculatorSnap.annualBenefitUpper)}/yr</p>
+                        <p className="text-xs mt-1 text-muted-foreground">Expected payback <strong>{calculatorSnap.expectedPaybackYears} yrs</strong> · 10-yr net return <strong>{currency(calculatorSnap.tenYearNetReturn)}</strong></p>
                       </div>
                     </div>
                   ) : (
@@ -724,22 +711,11 @@ export default function ResidentialRfqForm() {
                             </div>
                           </div>
                           {miniResult && (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                              {miniResult.scenarios.map(s => {
-                                const colorClass = s.label === "Conservative"
-                                  ? "border-amber-200 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400"
-                                  : s.label === "Base case"
-                                  ? "border-primary/30 bg-primary/5 text-primary"
-                                  : "border-green-200 bg-green-50 dark:bg-green-950/20 text-green-700 dark:text-green-400";
-                                return (
-                                  <div key={s.label} className={`border rounded-xl p-4 ${colorClass}`}>
-                                    <p className="text-xs font-semibold uppercase tracking-widest mb-1">{s.label}</p>
-                                    <p className="text-2xl font-bold">{currency(s.annualBenefit.totalAnnualBenefitEur)}<span className="text-sm ml-0.5 opacity-80">/yr</span></p>
-                                    <p className="text-xs mt-1">Payback <strong>{s.paybackYears} yrs</strong></p>
-                                    <p className="text-xs">10yr net return: <strong>{currency(s.tenYearReturnEur)}</strong></p>
-                                  </div>
-                                );
-                              })}
+                            <div className="border border-primary/30 bg-primary/5 rounded-xl p-4">
+                              <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">Expected annual benefit</p>
+                              <p className="text-2xl font-bold text-primary">{currency(miniResult.benefits.combinedAnnual.expected)}<span className="text-sm ml-0.5 opacity-80">/yr</span></p>
+                              <p className="text-xs mt-1 text-muted-foreground">Estimate range: {currency(miniResult.benefits.combinedAnnual.lower)}–{currency(miniResult.benefits.combinedAnnual.upper)}/yr</p>
+                              <p className="text-xs mt-1 text-muted-foreground">Expected payback <strong>{miniResult.financials.paybackYears.expected} yrs</strong> · 10-yr net return <strong>{currency(miniResult.financials.tenYearNetReturnEur.expected)}</strong></p>
                             </div>
                           )}
                           <p className="text-xs text-muted-foreground text-center">
@@ -1119,9 +1095,7 @@ export default function ResidentialRfqForm() {
               {/* ── Step 8: Recommendation ── */}
               {currentStep === 8 && (() => {
                 const recResult = buildRecommendationResult();
-                const snapScenarios = calculatorSnap?.scenarios;
-                const base = snapScenarios ? snapScenarios[1] : recResult?.scenarios?.[1];
-                const hasEstimate = !!(snapScenarios || recResult);
+                const hasEstimate = !!(calculatorSnap || recResult);
                 const kwh = essCapacityToKwh(survey.essCapacityKwh);
                 return (
                   <div className="space-y-6">
@@ -1173,50 +1147,28 @@ export default function ResidentialRfqForm() {
                     </div>
 
                     {/* Indicative financials */}
-                    {hasEstimate && base && (
+                    {hasEstimate && (
                       <div className="border border-border rounded-xl overflow-hidden">
                         <div className="px-4 py-2.5 bg-muted/40 border-b border-border flex items-center justify-between">
                           <p className="text-sm font-semibold">Indicative financial estimate</p>
                           <span className="text-xs text-muted-foreground bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded">Estimate — not a quote</span>
                         </div>
                         <div className="p-4 space-y-3">
-                          {snapScenarios ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                              {snapScenarios.map(s => {
-                                const colorClass = s.label === "Conservative"
-                                  ? "border-amber-200 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400"
-                                  : s.label === "Base case"
-                                  ? "border-primary/30 bg-primary/5 text-primary"
-                                  : "border-green-200 bg-green-50 dark:bg-green-950/20 text-green-700 dark:text-green-400";
-                                return (
-                                  <div key={s.label} className={`border rounded-xl p-3 ${colorClass}`}>
-                                    <p className="text-xs font-semibold uppercase tracking-widest mb-1">{s.label}</p>
-                                    <p className="text-xl font-bold">~{currency(s.annualBenefit)}<span className="text-xs ml-0.5 opacity-80">/yr</span></p>
-                                    <p className="text-xs mt-0.5">Payback ~{s.paybackYears} yrs</p>
-                                  </div>
-                                );
-                              })}
+                          {calculatorSnap ? (
+                            <div className="border border-primary/30 bg-primary/5 rounded-xl p-4">
+                              <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">Expected annual benefit</p>
+                              <p className="text-xl font-bold text-primary">~{currency(calculatorSnap.expectedAnnualBenefit)}<span className="text-xs ml-0.5 opacity-80">/yr</span></p>
+                              <p className="text-xs mt-0.5 text-muted-foreground">Estimate range: {currency(calculatorSnap.annualBenefitLower)}–{currency(calculatorSnap.annualBenefitUpper)}/yr · Expected payback ~{calculatorSnap.expectedPaybackYears} yrs</p>
                             </div>
                           ) : recResult && (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                              {recResult.scenarios.map(s => {
-                                const colorClass = s.label === "Conservative"
-                                  ? "border-amber-200 bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400"
-                                  : s.label === "Base case"
-                                  ? "border-primary/30 bg-primary/5 text-primary"
-                                  : "border-green-200 bg-green-50 dark:bg-green-950/20 text-green-700 dark:text-green-400";
-                                return (
-                                  <div key={s.label} className={`border rounded-xl p-3 ${colorClass}`}>
-                                    <p className="text-xs font-semibold uppercase tracking-widest mb-1">{s.label}</p>
-                                    <p className="text-xl font-bold">~{currency(s.annualBenefit.totalAnnualBenefitEur)}<span className="text-xs ml-0.5 opacity-80">/yr</span></p>
-                                    <p className="text-xs mt-0.5">Payback ~{s.paybackYears} yrs</p>
-                                  </div>
-                                );
-                              })}
+                            <div className="border border-primary/30 bg-primary/5 rounded-xl p-4">
+                              <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">Expected annual benefit</p>
+                              <p className="text-xl font-bold text-primary">~{currency(recResult.benefits.combinedAnnual.expected)}<span className="text-xs ml-0.5 opacity-80">/yr</span></p>
+                              <p className="text-xs mt-0.5 text-muted-foreground">Estimate range: {currency(recResult.benefits.combinedAnnual.lower)}–{currency(recResult.benefits.combinedAnnual.upper)}/yr · Expected payback ~{recResult.financials.paybackYears.expected} yrs</p>
                             </div>
                           )}
                           <p className="text-xs text-muted-foreground">
-                            Based on {snapScenarios ? "your calculator settings" : `a ${kwh} kWh battery, Fingrid 2024 spot data, and Finnish electricity market assumptions`}. Figures use the existing Procura ESS engine — <a href="/calculators/residential" target="_blank" className="underline">full methodology</a>.
+                            Based on {calculatorSnap ? "your calculator settings" : `a ${kwh} kWh battery, Fingrid 2024 spot data, and Finnish electricity market assumptions`}. Figures use the existing Procura ESS engine — <a href="/calculators/residential" target="_blank" className="underline">full methodology</a>.
                           </p>
                         </div>
                       </div>
@@ -1337,9 +1289,7 @@ export default function ResidentialRfqForm() {
                       <SR label="Battery" value={`${calculatorSnap.batteryKwh} kWh / ${calculatorSnap.batteryKw} kW`} />
                       {calculatorSnap.solarKwp > 0 && <SR label="Solar" value={`${calculatorSnap.solarKwp} kWp`} />}
                       <SR label="VPP" value={calculatorSnap.vpp ? "Yes" : "No"} />
-                      {calculatorSnap.scenarios[1] && (
-                        <SR label="Base-case estimate" value={`~${currency(calculatorSnap.scenarios[1].annualBenefit)}/yr (indicative only)`} />
-                      )}
+                      <SR label="Expected annual benefit" value={`~${currency(calculatorSnap.expectedAnnualBenefit)}/yr (indicative only)`} />
                     </SummarySection>
                   )}
 
