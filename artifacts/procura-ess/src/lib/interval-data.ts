@@ -77,10 +77,80 @@ const SPIKE_MULTIPLIER = 8;                       // > 8× the 99th percentile �
 const FLATLINE_RUN_HOURS = 48;                    // identical nonzero value for 2+ days → meter fault suspect
 
 /**
- * Parse a timestamped CSV export (two+ columns: timestamp, ..., kW value in the
- * last numeric column). Accepts ISO 8601, `dd.mm.yyyy hh:mm`, and epoch
- * seconds/millis. Rows without a parseable timestamp are counted, not guessed.
+ * Parse a timestamped CSV export (two+ columns: timestamp + kW consumption).
+ * Accepts ISO 8601, `dd.mm.yyyy hh:mm`, and epoch seconds/millis.
+ * Rows without a parseable timestamp are counted, not guessed.
+ *
+ * Column selection strategy (multi-column files):
+ *   1. If a header row is present, pick the leftmost column whose name
+ *      matches a load/consumption/power keyword (see LOAD_KEYWORDS) and does
+ *      NOT match an exclusion keyword (see EXCLUDE_KEYWORDS). This handles
+ *      multi-column exports from SCADA systems, BMS tools, and simulation
+ *      outputs that include additional telemetry (SOC, spot price, etc.).
+ *   2. If no matching header column is found, fall back to scanning each
+ *      data row right-to-left for the last parseable numeric cell. This
+ *      preserves backwards-compatibility for headerless two-column Finnish
+ *      meter exports (timestamp;kWh).
  */
+
+/**
+ * Header keywords that indicate the column contains site load/consumption.
+ * Applied to a normalised header string where `_` and `-` are replaced with
+ * spaces, so snake_case and kebab-case column names match correctly (e.g.
+ * `synthetic_site_load_kw` → `synthetic site load kw` → matches `\bload\b`).
+ */
+const LOAD_KEYWORDS =
+  /\b(kw|kva|load|consumption|kulutus|verbrauch|demand|power|import|energy|watt)\b/i;
+
+/**
+ * Header keywords that indicate the column is NOT site load even if it
+ * contains numeric kW-range values. Evaluated on the same normalised string.
+ * When any exclusion keyword matches, the column is skipped regardless of
+ * whether a load keyword also matched.
+ *
+ * Examples of excluded columns:
+ *   battery_soc_kwh            → "battery soc kwh"   → soc + battery
+ *   synthetic_spot_price_eur   → "synthetic spot price eur" → spot + price
+ *   battery_power_kw_positive_discharge → "battery … discharge" → battery + discharge
+ *   grid_export_kw             → "grid export kw"    → export
+ *   pv_generation_kw           → "pv generation kw"  → pv + generation
+ */
+const EXCLUDE_KEYWORDS =
+  /\b(soc|state of charge|battery|bess|spot|price|export|residual|reactive|apparent|cos|pf|frequency|voltage|current|eur|generation|pv|solar|wind|grid out|discharge|forecast|setpoint|target|limit)\b/i;
+
+/**
+ * Normalise a CSV header cell for keyword matching: convert underscores and
+ * hyphens to spaces so that snake_case / kebab-case names receive correct
+ * word-boundary treatment by LOAD_KEYWORDS and EXCLUDE_KEYWORDS.
+ */
+function normaliseHeader(cell: string): string {
+  return cell.replace(/[_\-]/g, " ").trim();
+}
+
+/**
+ * Inspect the header row (first line if at least one cell is non-numeric) and
+ * return the 1-based column index that best represents site load consumption,
+ * or null if no confident match is found (caller falls back to right-to-left
+ * numeric scan for headerless or simple two-column files).
+ *
+ * Selection rule: leftmost column whose normalised header matches LOAD_KEYWORDS
+ * AND does not match EXCLUDE_KEYWORDS.
+ */
+function detectLoadColumnFromHeader(headerCells: string[]): number | null {
+  // A "header row" is one where the first cell looks like text (not a number
+  // or epoch timestamp). Pure-numeric first cells are data rows.
+  const firstCell = headerCells[0];
+  const looksLikeHeader =
+    isNaN(Number(firstCell)) && !/^\d{10,13}$/.test(firstCell);
+  if (!looksLikeHeader) return null;
+
+  for (let c = 1; c < headerCells.length; c++) {
+    const h = normaliseHeader(headerCells[c]);
+    if (LOAD_KEYWORDS.test(h) && !EXCLUDE_KEYWORDS.test(h)) return c;
+  }
+  return null;
+}
+
 export function parseIntervalCsv(text: string): ParsedIntervalData {
   const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
   const points: IntervalPoint[] = [];
@@ -95,20 +165,44 @@ export function parseIntervalCsv(text: string): ParsedIntervalData {
   const delimiter = sample.includes(";") ? ";" : sample.includes("\t") ? "\t" : ",";
   const decimalCommaAllowed = delimiter !== ",";
 
+  // ── Column selection ──
+  // Inspect the first line to detect a header and the preferred load column.
+  const firstCells = lines[0]
+    .split(delimiter)
+    .map(c => c.trim().replace(/^"|"$/g, ""));
+  const preferredCol: number | null = detectLoadColumnFromHeader(firstCells);
+
   for (let i = 0; i < lines.length; i++) {
     const cells = lines[i].split(delimiter).map(c => c.trim().replace(/^"|"$/g, ""));
     if (cells.length < 2) { unparseable++; continue; }
     const ts = parseTimestamp(cells[0]);
-    // last parseable numeric cell = kW value
+
     let kw: number | null = null;
-    for (let c = cells.length - 1; c >= 1; c--) {
-      const cell = decimalCommaAllowed && /^-?\d+(?:,\d+)?$/.test(cells[c])
-        ? cells[c].replace(",", ".")
-        : cells[c];
-      if (!/^-?\d*\.?\d+(?:[eE][+-]?\d+)?$/.test(cell)) continue;
-      const v = parseFloat(cell);
-      if (isFinite(v)) { kw = v; break; }
+
+    if (preferredCol !== null && preferredCol < cells.length) {
+      // ── Header-guided column selection ──
+      // A specific load column was identified from the header; use it directly.
+      const cell = decimalCommaAllowed && /^-?\d+(?:,\d+)?$/.test(cells[preferredCol])
+        ? cells[preferredCol].replace(",", ".")
+        : cells[preferredCol];
+      if (/^-?\d*\.?\d+(?:[eE][+-]?\d+)?$/.test(cell)) {
+        const v = parseFloat(cell);
+        if (isFinite(v)) kw = v;
+      }
+    } else {
+      // ── Fallback: last parseable numeric cell ──
+      // Used for headerless files or files where no header column matched.
+      // Preserves existing behaviour for standard two-column Finnish exports.
+      for (let c = cells.length - 1; c >= 1; c--) {
+        const cell = decimalCommaAllowed && /^-?\d+(?:,\d+)?$/.test(cells[c])
+          ? cells[c].replace(",", ".")
+          : cells[c];
+        if (!/^-?\d*\.?\d+(?:[eE][+-]?\d+)?$/.test(cell)) continue;
+        const v = parseFloat(cell);
+        if (isFinite(v)) { kw = v; break; }
+      }
     }
+
     if (ts === null || kw === null) {
       // allow one header row silently
       if (i === 0) continue;

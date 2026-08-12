@@ -1257,7 +1257,7 @@ export default function IndustrialCalculatorPage() {
         <div className="bg-card border border-border rounded-2xl p-6">
           <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><Upload className="w-5 h-5 text-primary" />Actual Interval Data — Required for Investment-Grade Results</h2>
           <p className="text-xs text-muted-foreground mb-4">
-            Upload ~12 months of actual metered consumption (CSV: timestamp + kW). 15-minute resolution preferred;
+            Upload ~12 months of actual metered consumption. 15-minute resolution preferred;
             hourly accepted as a lower-resolution preliminary input. The file is validated for coverage, completeness,
             duplicates, gaps, DST handling and implausible values. Without validated interval data, results above remain
             an <strong>Indicative Opportunity</strong> screen based on archetype/manual estimates.
@@ -1268,7 +1268,7 @@ export default function IndustrialCalculatorPage() {
           >
             <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
             <p className="text-sm font-medium">{csvName ?? "Click to upload CSV"}</p>
-            <p className="text-xs text-muted-foreground mt-1">CSV · timestamp + kW consumption · 15-min or hourly · ISO 8601 / dd.mm.yyyy / epoch timestamps</p>
+            <p className="text-xs text-muted-foreground mt-1">CSV · timestamp + consumption/load/power column (kW) · 15-min or hourly · comma or semicolon delimiter · ISO 8601 / dd.mm.yyyy / epoch timestamps. Multi-column exports from SCADA, BMS or simulation tools are supported — the load column is identified automatically from its header. Extra columns such as spot price, SOC, battery power or grid export are ignored.</p>
             <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleCsv} />
           </div>
           {csvError && <p className="text-sm text-red-600 mt-2 flex items-center gap-1"><AlertCircle className="w-4 h-4" />{csvError}</p>}
