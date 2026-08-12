@@ -278,17 +278,10 @@ export function getArchetype(id: ArchetypeId): SiteArchetype {
  * higher fixed costs. Replaced by actual supplier quotes for any decision.
  */
 const ARCHETYPE_BENCHMARK_CAPEX_EUR_KWH = 850;
-/** Annual fixed O&M as a share of CAPEX (screening benchmark). */
-const ARCHETYPE_FIXED_OM_PCT_OF_CAPEX = 1.5;
-/**
- * EMS / SCADA / remote-monitoring software as a share of CAPEX (screening benchmark).
- * Derived from INDUSTRIAL_DEFAULTS: €25,000 / €15,000,000 CAPEX ≈ 0.167 %/yr.
- * Scales the emsSoftwareEur_year default proportionally to system size so that
- * small archetypes (e.g. 400 kW / €360k EV hub → ~€600/yr) are not saddled with
- * the large-system default (€25,000/yr) that was calibrated for 5 MW / €15 M projects.
- * Users retain a manual override in the OPEX panel.
- */
-const ARCHETYPE_EMS_SOFTWARE_PCT_OF_CAPEX = 0.167;
+// Note: OPEX rates (fixed O&M, insurance, EMS/software, variable O&M) are now
+// embedded in SCENARIO_FACTORS inside industrial-calculator-engine.ts and applied
+// engine-side per scenario. The archetype no longer pre-fills OpexInputs rate
+// fields — those are superseded by the scenario-specific rates.
 
 /**
  * Merge archetype defaults into a full input object.
@@ -323,13 +316,10 @@ export function applyArchetypeDefaults(
       // Store scenario rates so the engine can derive Conservative/Upside CAPEX.
       capexScenarioRates: archetype.defaults.capexScenarioRates ?? null,
     },
-    opex: {
-      ...inputs.opex,
-      fixedOMEur_year: Math.round(benchmarkCapex * ARCHETYPE_FIXED_OM_PCT_OF_CAPEX / 100),
-      // Scale EMS/software proportionally to system CAPEX rather than inheriting the
-      // generic €25,000/yr industrial default (calibrated for 5 MW / €15 M systems).
-      emsSoftwareEur_year: Math.round(benchmarkCapex * ARCHETYPE_EMS_SOFTWARE_PCT_OF_CAPEX / 100),
-    },
+    // OPEX rates (fixedOM, insurance, EMS, varOM) are now applied engine-side via
+    // SCENARIO_FACTORS — each Conservative/Base/Upside scenario uses its own research-backed
+    // rates × CAPEX. Only terminal values (decommissioning, residualValue) live in opex inputs.
+    opex: { ...inputs.opex },
     revenue: { ...inputs.revenue, ...archetype.defaults.revenue },
   };
 }

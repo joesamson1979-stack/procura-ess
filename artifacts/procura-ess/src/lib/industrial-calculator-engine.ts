@@ -17,7 +17,7 @@
  * or stream formulas change, so stored results are traceable. Values are
  * planning assumptions until actual supplier/RFQ data replaces them.
  */
-export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i4";
+export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i5";
 
 // ─── Grid Capacity Treatment ──────────────────────────────────────────────────
 /**
@@ -282,6 +282,21 @@ export interface ScenarioOutput {
   irrPct: number | null;
   yearlyData: YearlyData[];
   scenarioAssumptions: string[];
+  /**
+   * Research-backed OPEX rates applied in this scenario (% of CAPEX/yr or €/MWh)
+   * and their computed absolute values at Year 1.
+   * VPP/aggregator fees are a separate revenue deduction under Reserve Services.
+   */
+  opexRates: {
+    fixedOMPctOfCapex: number;
+    insurancePctOfCapex: number;
+    emsSoftwarePctOfCapex: number;
+    variableOMEur_MWh: number;
+    fixedOMEurY1: number;
+    insuranceEurY1: number;
+    emsSoftwareEurY1: number;
+    variableOMEurY1: number;
+  };
 }
 
 export interface BankabilityComponent {
@@ -372,18 +387,32 @@ export interface IndustrialResult {
 
 interface ScenarioFactors {
   label: "Conservative" | "Base Case" | "Upside";
-  arbitrage: number;          // market-facing
-  reservePrice: number;       // market-facing
-  reserveHours: number;       // market-facing
-  curtailment: number;        // market-facing
+  // Revenue multipliers (market-facing streams only; deterministic streams always 1.0)
+  arbitrage: number;
+  reservePrice: number;
+  reserveHours: number;
+  curtailment: number;
   selfConsumption: number;    // deterministic → always 1.0
   demandReduction: number;    // deterministic → always 1.0
   gridUpgrade: number;        // deterministic → always 1.0
+  /**
+   * Research-backed OPEX rates for this scenario (% of CAPEX per year or €/MWh).
+   * Applied engine-side so each scenario carries distinct cost assumptions.
+   * VPP/aggregator fees are modeled as revenue deductions under Reserve Services —
+   * they are NOT included in these OPEX rates.
+   * Battery augmentation is tracked separately (inputs.battery.augmentationCostEur)
+   * and never double-counted here.
+   */
+  fixedOMPctOfCapex: number;      // % of scenario CAPEX per year
+  insurancePctOfCapex: number;    // % of scenario CAPEX per year
+  emsSoftwarePctOfCapex: number;  // % of scenario CAPEX per year (SCADA, remote monitoring)
+  variableOMEur_MWh: number;      // €/MWh of energy throughput (wear-related maintenance)
 }
 
 const SCENARIO_FACTORS: ScenarioFactors[] = [
   {
     label: "Conservative",
+    // Revenue multipliers
     arbitrage: 0.70,
     reservePrice: 0.65,
     reserveHours: 0.80,
@@ -391,9 +420,15 @@ const SCENARIO_FACTORS: ScenarioFactors[] = [
     selfConsumption: 1.00,
     demandReduction: 1.00,
     gridUpgrade: 1.00,
+    // OPEX rates — higher cost burden (conservative operator efficiency)
+    fixedOMPctOfCapex:     1.25,
+    insurancePctOfCapex:   0.50,
+    emsSoftwarePctOfCapex: 0.25,
+    variableOMEur_MWh:     1.50,
   },
   {
     label: "Base Case",
+    // Revenue multipliers
     arbitrage: 1.00,
     reservePrice: 1.00,
     reserveHours: 1.00,
@@ -401,9 +436,15 @@ const SCENARIO_FACTORS: ScenarioFactors[] = [
     selfConsumption: 1.00,
     demandReduction: 1.00,
     gridUpgrade: 1.00,
+    // OPEX rates — mid-market research benchmark
+    fixedOMPctOfCapex:     0.75,
+    insurancePctOfCapex:   0.35,
+    emsSoftwarePctOfCapex: 0.17,
+    variableOMEur_MWh:     1.00,
   },
   {
     label: "Upside",
+    // Revenue multipliers
     arbitrage: 1.20,
     reservePrice: 1.25,
     reserveHours: 1.05,
@@ -411,6 +452,11 @@ const SCENARIO_FACTORS: ScenarioFactors[] = [
     selfConsumption: 1.00,
     demandReduction: 1.00,
     gridUpgrade: 1.00,
+    // OPEX rates — efficient-operator assumption
+    fixedOMPctOfCapex:     0.50,
+    insurancePctOfCapex:   0.30,
+    emsSoftwarePctOfCapex: 0.10,
+    variableOMEur_MWh:     0.50,
   },
 ];
 
@@ -423,12 +469,18 @@ const SCENARIO_ASSUMPTION_TEXT: Record<string, string[]> = {
     "Demand reduction and self-consumption savings unchanged (deterministic)",
     "CAPEX at Conservative rate (EUR/kWh) where scenario rates are active",
     "Grid capacity benefit unchanged — one-time capital offset, not varied across scenarios",
+    "OPEX: fixed O&M 1.25%/yr · insurance 0.50%/yr · EMS/software 0.25%/yr · variable O&M €1.50/MWh (higher cost burden)",
+    "VPP/aggregator fees are separate revenue deductions under Reserve Services — not in OPEX rates",
+    "Battery augmentation costs (if enabled) are separate and not double-counted in OPEX",
   ],
   "Base Case": [
     "All revenue assumptions as entered by the user",
     "No market scenario adjustment applied",
     "CAPEX at Base rate (EUR/kWh) where scenario rates are active",
     "Grid capacity benefit at full PV calculation using project WACC",
+    "OPEX: fixed O&M 0.75%/yr · insurance 0.35%/yr · EMS/software 0.17%/yr · variable O&M €1.00/MWh (mid-market benchmark)",
+    "VPP/aggregator fees are separate revenue deductions under Reserve Services — not in OPEX rates",
+    "Battery augmentation costs (if enabled) are separate and not double-counted in OPEX",
   ],
   Upside: [
     "Arbitrage spread at 120% of entered value (wider price differentials)",
@@ -438,6 +490,9 @@ const SCENARIO_ASSUMPTION_TEXT: Record<string, string[]> = {
     "Demand reduction and self-consumption savings unchanged (deterministic)",
     "CAPEX at Upside rate (EUR/kWh) where scenario rates are active",
     "Grid capacity benefit unchanged — one-time capital offset, not varied across scenarios",
+    "OPEX: fixed O&M 0.50%/yr · insurance 0.30%/yr · EMS/software 0.10%/yr · variable O&M €0.50/MWh (efficient-operator assumption)",
+    "VPP/aggregator fees are separate revenue deductions under Reserve Services — not in OPEX rates",
+    "Battery augmentation costs (if enabled) are separate and not double-counted in OPEX",
   ],
 };
 
@@ -765,18 +820,24 @@ function computeRevenueY1(
   };
 }
 
+/**
+ * Compute annual operating expenditure for one scenario year using the
+ * research-backed rates embedded in ScenarioFactors.
+ *
+ * Excludes:
+ *  - Battery augmentation  (inputs.battery.augmentationCostEur, applied at augmentationYear)
+ *  - Decommissioning / residual value (inputs.opex.*, applied at project end)
+ *  - VPP/aggregator fees (revenue deduction under Reserve Services, not an OPEX line)
+ */
 function computeOpex(
-  inputs: IndustrialInputs,
   totalCapex: number,
   throughputMWh: number,
+  factors: ScenarioFactors,
 ): number {
-  const insurance = (inputs.opex.insurancePctOfCapex / 100) * totalCapex;
-  return (
-    inputs.opex.fixedOMEur_year +
-    inputs.opex.variableOMEur_MWh * throughputMWh +
-    inputs.opex.emsSoftwareEur_year +
-    insurance
-  );
+  const fixedOM   = (factors.fixedOMPctOfCapex   / 100) * totalCapex;
+  const insurance = (factors.insurancePctOfCapex / 100) * totalCapex;
+  const ems       = (factors.emsSoftwarePctOfCapex / 100) * totalCapex;
+  return fixedOM + factors.variableOMEur_MWh * throughputMWh + ems + insurance;
 }
 
 /**
@@ -884,7 +945,7 @@ function buildYearlyData(
   const throughputY1 =
     arbitrageThroughput(inputs, 1.0) +
     reserveActivationThroughput(inputs.revenue);
-  const opexY1 = computeOpex(inputs, totalCapex, throughputY1);
+  const opexY1 = computeOpex(totalCapex, throughputY1, factors);
   const usableY1 = computeUsableMWh(inputs.battery);
 
   // Year-0 starting point includes the one-time grid capital benefit as an
@@ -927,7 +988,7 @@ function buildYearlyData(
     const throughput =
       arbitrageThroughput(inputs, capFrac) +
       reserveActivationThroughput(inputs.revenue);
-    const opex = computeOpex(inputs, totalCapex, throughput);
+    const opex = computeOpex(totalCapex, throughput, factors);
     const net = scaledRev.totalEur - opex;
 
     let cf = net;
@@ -982,12 +1043,18 @@ function buildScenario(
   const throughputY1 =
     arbitrageThroughput(inputs, 1.0) +
     reserveActivationThroughput(inputs.revenue);
-  const opexY1 = computeOpex(inputs, totalCapex, throughputY1);
+  const opexY1 = computeOpex(totalCapex, throughputY1, factors);
   const netY1 = revenueY1.totalEur - opexY1;
 
   // Net economic investment = CAPEX minus one-time grid capital benefit.
   // Simple payback is on net investment (benchmark-standard practice).
   const netInvestmentEur = Math.max(0, totalCapex - gridCapitalBenefitEur);
+
+  // Expose the individual OPEX components for UI display and transparency.
+  const fixedOMEurY1   = (factors.fixedOMPctOfCapex   / 100) * totalCapex;
+  const insuranceEurY1 = (factors.insurancePctOfCapex / 100) * totalCapex;
+  const emsEurY1       = (factors.emsSoftwarePctOfCapex / 100) * totalCapex;
+  const varOMEurY1     = factors.variableOMEur_MWh * throughputY1;
 
   return {
     label: factors.label,
@@ -1003,6 +1070,16 @@ function buildScenario(
     irrPct,
     yearlyData,
     scenarioAssumptions: SCENARIO_ASSUMPTION_TEXT[factors.label] ?? [],
+    opexRates: {
+      fixedOMPctOfCapex:     factors.fixedOMPctOfCapex,
+      insurancePctOfCapex:   factors.insurancePctOfCapex,
+      emsSoftwarePctOfCapex: factors.emsSoftwarePctOfCapex,
+      variableOMEur_MWh:     factors.variableOMEur_MWh,
+      fixedOMEurY1,
+      insuranceEurY1,
+      emsSoftwareEurY1: emsEurY1,
+      variableOMEurY1:  varOMEurY1,
+    },
   };
 }
 

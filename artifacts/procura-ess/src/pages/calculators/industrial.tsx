@@ -144,6 +144,7 @@ function ScenCard({ s, wacc, indicative }: { s: ScenarioOutput; wacc: number; in
           ["IRR", s.irrPct !== null ? (indicative ? pctApprox(s.irrPct) : pct(s.irrPct)) : "—", s.irrPct !== null && s.irrPct >= wacc ? "text-green-700" : "text-red-600"],
           ["Payback", s.simplePaybackYears !== null ? (indicative ? yearsApprox(s.simplePaybackYears) : `${s.simplePaybackYears.toFixed(1)} yr`) : ">horizon", "text-foreground"],
           ["Disc. PB", s.discountedPaybackYears !== null ? (indicative ? yearsApprox(s.discountedPaybackYears) : `${s.discountedPaybackYears} yr`) : ">horizon", "text-foreground"],
+          ["OPEX Y1", indicative ? eurApprox(s.annualOpexEurY1) : eur(s.annualOpexEurY1), "text-muted-foreground"],
         ].map(([l, v, c]) => (
           <div key={l as string} className="bg-background/60 rounded-lg p-2 text-center">
             <div className={`text-sm font-semibold ${c}`}>{v}</div>
@@ -679,12 +680,58 @@ export default function IndustrialCalculatorPage() {
 
               {/* OPEX */}
               <div className="bg-card border border-border rounded-2xl p-6">
-                <h3 className="font-semibold text-lg mb-4">Operating Expenditure (OPEX) & Terminal</h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
-                  <Num label="Fixed O&M" value={opex.fixedOMEur_year} onChange={v => uo({ fixedOMEur_year: v })} unit="€/yr" step={5000} min={0} tip="Annual fixed operation and maintenance costs (staff, inspection, scheduled servicing). Typical: 1–2% of CAPEX/year." />
-                  <Num label="Variable O&M" value={opex.variableOMEur_MWh} onChange={v => uo({ variableOMEur_MWh: v })} unit="€/MWh" step={0.1} min={0} tip="Variable O&M cost per MWh of energy throughput. Covers wear-related maintenance and cell replacement provisions. Typical: €1–€3/MWh." />
-                  <Num label="EMS / software" value={opex.emsSoftwareEur_year} onChange={v => uo({ emsSoftwareEur_year: v })} unit="€/yr" step={500} min={0} tip="Energy Management System licensing, SCADA, remote monitoring and optimisation software costs. Archetype default: ~0.17% of system CAPEX/yr (e.g. ~€600/yr for a €360k EV-hub system). Override with a project-specific quote." hint={`≈ ${((opex.emsSoftwareEur_year / Math.max(1, capex.allInCapexEur)) * 100).toFixed(2)}% of CAPEX/yr`} />
-                  <Num label="Insurance" value={opex.insurancePctOfCapex} onChange={v => uo({ insurancePctOfCapex: v })} unit="% CAPEX/yr" step={0.05} min={0} max={5} tip="Annual insurance cost as a percentage of total CAPEX. Grid-scale BESS: typically 0.3–0.8% of CAPEX per year." hint={`≈ ${eurFull(opex.insurancePctOfCapex / 100 * totalCapex)}/yr`} />
+                <h3 className="font-semibold text-lg mb-1">Operating Expenditure (OPEX)</h3>
+                <p className="text-xs text-muted-foreground mb-4">
+                  OPEX rates are applied engine-side per scenario using research-backed benchmarks.
+                  Each scenario carries distinct assumptions — Conservative reflects a higher cost burden,
+                  Base a mid-market benchmark, Upside an efficient-operator assumption.
+                </p>
+                {/* Scenario OPEX rates table — read-only display */}
+                <div className="overflow-x-auto mb-5">
+                  <table className="w-full text-sm border-collapse">
+                    <thead>
+                      <tr className="border-b text-muted-foreground text-xs">
+                        <th className="text-left pb-2 pr-4 font-medium">Component</th>
+                        <th className="text-right pb-2 px-3 font-medium text-amber-700">Conservative</th>
+                        <th className="text-right pb-2 px-3 font-medium text-primary">Base Case</th>
+                        <th className="text-right pb-2 pl-3 font-medium text-green-700">Upside</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        ["Fixed O&M (% CAPEX/yr)",    "1.25%", "0.75%", "0.50%"],
+                        ["Insurance (% CAPEX/yr)",     "0.50%", "0.35%", "0.30%"],
+                        ["EMS / Software (% CAPEX/yr)","0.25%", "0.17%", "0.10%"],
+                        ["Variable O&M (€/MWh)",       "€1.50", "€1.00", "€0.50"],
+                      ].map(([component, cons, base, upside]) => (
+                        <tr key={component} className="border-b last:border-0">
+                          <td className="py-1.5 pr-4 text-foreground">{component}</td>
+                          <td className="py-1.5 px-3 text-right font-mono text-amber-700">{cons}</td>
+                          <td className="py-1.5 px-3 text-right font-mono text-primary">{base}</td>
+                          <td className="py-1.5 pl-3 text-right font-mono text-green-700">{upside}</td>
+                        </tr>
+                      ))}
+                      {result && (
+                        <tr className="bg-muted/30">
+                          <td className="py-1.5 pr-4 text-xs text-muted-foreground italic">OPEX total Y1 at {(battery.ratedEnergyMWh * 1000).toFixed(0)} kWh / {eurFull(totalCapex)} CAPEX</td>
+                          <td className="py-1.5 px-3 text-right text-xs font-mono text-amber-700">{eurFull(result.scenarios[0].annualOpexEurY1)}</td>
+                          <td className="py-1.5 px-3 text-right text-xs font-mono text-primary">{eurFull(result.scenarios[1].annualOpexEurY1)}</td>
+                          <td className="py-1.5 pl-3 text-right text-xs font-mono text-green-700">{eurFull(result.scenarios[2].annualOpexEurY1)}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-muted-foreground mb-5 border-l-2 border-muted pl-3">
+                  <strong>VPP / aggregator fees</strong> (where applicable) are modeled as revenue
+                  deductions under Revenue → Reserve Services — they are separate from the OPEX
+                  rates above and are not double-counted here.{" "}
+                  <strong>Battery augmentation</strong> costs (if enabled) are tracked separately
+                  at the specified augmentation year.
+                </p>
+                {/* Terminal adjustments — project-specific, remain user-editable */}
+                <h4 className="text-sm font-semibold mb-3 text-muted-foreground uppercase tracking-wide">Terminal Adjustments (project-specific)</h4>
+                <div className="grid grid-cols-2 gap-5">
                   <Num label="Decommissioning cost" value={opex.decommissioningEur} onChange={v => uo({ decommissioningEur: v })} unit="€" step={10000} min={0} tip="Expected cost of decommissioning at end of project life (dismantling, disposal, site restoration). Deducted from final year cash flow." />
                   <Num label="Residual / salvage value" value={opex.residualValueEur} onChange={v => uo({ residualValueEur: v })} unit="€" step={10000} min={0} tip="Expected salvage value or secondary market value of battery cells/equipment at end of project. Added to final year cash flow." />
                 </div>
@@ -1465,7 +1512,7 @@ export default function IndustrialCalculatorPage() {
                       ["Self-consumption improvement", "Deterministic / Engineering Estimate", "User-entered; verify with renewable energy simulation"],
                       ["Battery degradation", "Modeled", "Compound calendar model at user-entered %/yr; no cycle degradation (conservative)"],
                       ["CAPEX", "User Estimate", "Itemized or all-in; confirm with EPC contractor tender"],
-                      ["OPEX", "User Estimate", "Confirm fixed O&M with service agreement; variable OM from manufacturer data"],
+                      ["OPEX", "Scenario-Specific Rates", "Conservative: fixed O&M 1.25% + insurance 0.50% + EMS 0.25%/CAPEX + €1.50/MWh. Base: 0.75% + 0.35% + 0.17% + €1.00/MWh. Upside: 0.50% + 0.30% + 0.10% + €0.50/MWh. VPP/aggregator fees are separate revenue deductions under Reserve Services."],
                       ["IRR / NPV / Payback", "Modeled", "Unlevered (project-level) pre-financing. No tax-shield modelling."],
                       ["Bankability score", "Internal Screening Indicator", "Not a credit rating. Not comparable across projects without consistent inputs."],
                     ].map(([a, c, s]) => (
