@@ -182,7 +182,7 @@ export default function CommercialPortalPage() {
             <div>
               <p className="text-sm text-muted-foreground mb-1">Customer Portal</p>
               <h1 className="text-3xl font-bold tracking-tight">Commercial Projects</h1>
-              <p className="text-muted-foreground mt-1">Commercial &amp; Industrial</p>
+              <p className="text-muted-foreground mt-1">50–1,000 kW commercial energy storage</p>
             </div>
             <Button asChild>
               <Link href="/quote-request?type=commercial">
@@ -246,7 +246,7 @@ export default function CommercialPortalPage() {
               </div>
               <h2 className="text-xl font-bold mb-2">No quotes submitted yet</h2>
               <p className="text-muted-foreground mb-6 max-w-xs mx-auto">
-                Request a quote for your commercial or industrial energy storage project.
+                Request a quote for your commercial energy storage project (50–1,000 kW).
               </p>
               <Button asChild>
                 <Link href="/quote-request?type=commercial">

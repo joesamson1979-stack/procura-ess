@@ -260,7 +260,7 @@ export default function ResidentialRfqForm() {
       const urlRes = await fetch("/api/rfqs/upload-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentType: ct }),
+        body: JSON.stringify({ contentType: ct, fileSize: file.size }),
       });
       if (!urlRes.ok) throw new Error("Could not prepare upload. Please try again.");
       const { uploadURL, objectPath } = await urlRes.json();
@@ -291,6 +291,7 @@ export default function ResidentialRfqForm() {
     try {
       const res = await fetch("/api/rfqs", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           company: survey.nameOrCompany,

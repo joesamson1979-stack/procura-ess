@@ -278,8 +278,9 @@ export default function CommercialRfqForm() {
       try {
         await fetch(`${BASE}/api/customer-portal/draft/commercial`, {
           method: 'PUT',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ survey, attachments, stepIndex }),
+          body: JSON.stringify({ draftData: { survey, attachments, stepIndex } }),
         });
       } catch (_) {}
     }, 2500);
@@ -294,13 +295,14 @@ export default function CommercialRfqForm() {
     if (!isSignedIn) return;
     (async () => {
       try {
-        const res = await fetch(`${BASE}/api/customer-portal/draft/commercial`);
+        const res = await fetch(`${BASE}/api/customer-portal/draft/commercial`, { credentials: 'include' });
         if (res.ok) {
-          const parsed = await res.json();
-          if (parsed.survey && (parsed.survey.company || parsed.survey.scope?.length > 0)) {
-            setSurvey(s => ({ ...INIT, ...parsed.survey }));
-            if (parsed.attachments) setAttachments(parsed.attachments);
-            if (typeof parsed.stepIndex === 'number') setStepIndex(parsed.stepIndex);
+          const data = await res.json();
+          const saved = data?.draftData;
+          if (saved?.survey && (saved.survey.company || saved.survey.scope?.length > 0)) {
+            setSurvey(s => ({ ...INIT, ...saved.survey }));
+            if (Array.isArray(saved.attachments) && saved.attachments.length > 0) setAttachments(saved.attachments);
+            if (typeof saved.stepIndex === 'number' && saved.stepIndex > 0) setStepIndex(saved.stepIndex);
           }
         }
       } catch (_) {}
@@ -332,7 +334,7 @@ export default function CommercialRfqForm() {
       const urlRes = await fetch("/api/rfqs/upload-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentType: ct }),
+        body: JSON.stringify({ contentType: ct, fileSize: file.size }),
       });
       if (!urlRes.ok) throw new Error("Could not prepare upload. Please try again.");
       const { uploadURL, objectPath } = await urlRes.json();
@@ -365,6 +367,7 @@ export default function CommercialRfqForm() {
     try {
       const res = await fetch("/api/rfqs", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           company: survey.company,
@@ -392,7 +395,7 @@ export default function CommercialRfqForm() {
       try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
       if (isSignedIn) {
         try {
-          await fetch(`${BASE}/api/customer-portal/draft/commercial`, { method: 'DELETE' });
+          await fetch(`${BASE}/api/customer-portal/draft/commercial`, { method: 'DELETE', credentials: 'include' });
         } catch (_) {}
       }
       setLocation(`/rfq/success?rfqNumber=${encodeURIComponent(data.rfqNumber)}`);
@@ -409,8 +412,9 @@ export default function CommercialRfqForm() {
       if (isSignedIn) {
         await fetch(`${BASE}/api/customer-portal/draft/commercial`, {
           method: 'PUT',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ survey, attachments, stepIndex }),
+          body: JSON.stringify({ draftData: { survey, attachments, stepIndex } }),
         });
       }
       setDraftSaved(true);

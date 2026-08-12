@@ -51,7 +51,7 @@ router.get("/customer-portal/rfqs", requireAuth, async (req, res): Promise<void>
       customerType: rfq.customerType,
       municipality: rfq.municipality,
       createdAt: rfq.createdAt,
-      surveyData: rfq.surveyData ? JSON.parse(rfq.surveyData) : null,
+      surveyData: rfq.surveyData ? (() => { try { return JSON.parse(rfq.surveyData!); } catch { return null; } })() : null,
       project: project
         ? {
             id: project.id,
