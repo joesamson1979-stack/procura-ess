@@ -594,24 +594,40 @@ export default function IndustrialCalculatorPage() {
               </div>
 
               {/* Computed ring-fencing summary */}
-              {result.allocation.dataCentreRingfencing && (
-                <div className="bg-white/70 border border-amber-200 rounded-xl p-3 text-xs">
-                  <p className="font-semibold text-amber-800 mb-2">Computed Ring-Fencing</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {[
-                      ["Gross battery", `${(battery.ratedEnergyMWh * 1000).toFixed(0)} kWh / ${(battery.ratedPowerMW * 1000).toFixed(0)} kW`],
-                      ["Reserved (resilience)", `${(result.allocation.dataCentreRingfencing.resilienceEnergyMWh * 1000).toFixed(0)} kWh / ${result.allocation.dataCentreRingfencing.resiliencePowerKw.toFixed(0)} kW`],
-                      ["Available commercial", `${(result.allocation.dataCentreRingfencing.effectiveEnergyMWh * 1000).toFixed(0)} kWh / ${result.allocation.dataCentreRingfencing.effectivePowerKw.toFixed(0)} kW`],
-                      ["Dispatch fraction applied", `${(result.allocation.dataCentreRingfencing.commercialDispatchFraction * 100).toFixed(0)}% of remaining`],
-                    ].map(([l, v]) => (
-                      <div key={l as string}>
-                        <div className="text-amber-700 font-medium">{l}</div>
-                        <div className="font-mono font-semibold text-foreground">{v}</div>
+              {result.allocation.dataCentreRingfencing && (() => {
+                const rf = result.allocation.dataCentreRingfencing;
+                const topologyCapped = rf.effectiveFraction < (dataCentre?.commercialDispatchFraction ?? 1);
+                const hasExistingOffset = rf.existingUpsOffsetMWh > 0;
+                return (
+                  <div className="bg-white/70 border border-amber-200 rounded-xl p-3 text-xs">
+                    <p className="font-semibold text-amber-800 mb-2">Computed Ring-Fencing</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <div className="text-amber-700 font-medium">Gross battery</div>
+                        <div className="font-mono font-semibold">{(battery.ratedEnergyMWh * 1000).toFixed(0)} kWh / {(battery.ratedPowerMW * 1000).toFixed(0)} kW</div>
                       </div>
-                    ))}
+                      <div>
+                        <div className="text-amber-700 font-medium">Reserved (resilience)</div>
+                        <div className="font-mono font-semibold">{(rf.resilienceEnergyMWh * 1000).toFixed(0)} kWh / {rf.resiliencePowerKw.toFixed(0)} kW</div>
+                        {hasExistingOffset && (
+                          <div className="text-amber-600 mt-0.5">{(rf.existingUpsOffsetMWh * 1000).toFixed(0)} kWh covered by existing UPS</div>
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-amber-700 font-medium">Available commercial</div>
+                        <div className="font-mono font-semibold">{(rf.effectiveEnergyMWh * 1000).toFixed(0)} kWh / {rf.effectivePowerKw.toFixed(0)} kW</div>
+                      </div>
+                      <div>
+                        <div className="text-amber-700 font-medium">Effective dispatch fraction</div>
+                        <div className="font-mono font-semibold">{(rf.effectiveFraction * 100).toFixed(0)}% of remaining</div>
+                        {topologyCapped && (
+                          <div className="text-amber-600 mt-0.5">{dataCentre?.upsTopology} topology cap ({(rf.topologyCapFraction * 100).toFixed(0)}% max)</div>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           </div>
         )}

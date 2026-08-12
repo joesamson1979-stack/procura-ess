@@ -17,7 +17,7 @@
  * or stream formulas change, so stored results are traceable. Values are
  * planning assumptions until actual supplier/RFQ data replaces them.
  */
-export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i6";
+export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i7";
 
 // ─── Grid Capacity Treatment ──────────────────────────────────────────────────
 /**
@@ -313,9 +313,17 @@ export interface CapacityAllocation {
   dataCentreRingfencing?: {
     /** kW ring-fenced for critical load UPS output (never available to commercial streams). */
     resiliencePowerKw: number;
-    /** MWh ring-fenced to sustain criticalLoadKw × minResilienceDurationMin (hard floor). */
+    /** Raw target ring-fenced energy before existing-UPS offset (criticalLoadKw × duration). */
+    targetResilienceEnergyMWh: number;
+    /** MWh of target covered by the already-installed UPS battery (gap formula). */
+    existingUpsOffsetMWh: number;
+    /** MWh actually ring-fenced on the new BESS (target − existing offset, ≥ 0). */
     resilienceEnergyMWh: number;
-    /** Fraction of remaining capacity offered to commercial dispatch (0–1). */
+    /** Maximum commercial fraction imposed by UPS topology (2N→0.40, N+1→0.70, N/none→1.0). */
+    topologyCapFraction: number;
+    /** Effective commercial fraction: min(declared, topologyCap). */
+    effectiveFraction: number;
+    /** Alias of effectiveFraction for UI compatibility. */
     commercialDispatchFraction: number;
     /** kW actually available for commercial peak-shaving, reserve etc. after ring-fencing. */
     effectivePowerKw: number;
@@ -672,25 +680,94 @@ export function computeAllocation(inputs: IndustrialInputs): CapacityAllocation 
 
   if (inputs.dataCentre) {
     const dc = inputs.dataCentre;
+
+    // ── Topology cap ──────────────────────────────────────────────────────────
+    // 2N (fully redundant) dedicates ~50% of capacity to the redundant path —
+    // that capacity is never simultaneously available for commercial dispatch.
+    // N+1 carries smaller overhead. N / none impose no topology-based reduction.
+    const TOPOLOGY_CAP: Record<DataCentreInputs["upsTopology"], number> = {
+      "2N": 0.40, "N+1": 0.70, "N": 1.0, "none": 1.0,
+    };
+    const topologyCapFraction = TOPOLOGY_CAP[dc.upsTopology];
+    const declaredFraction = Math.max(0, Math.min(1, dc.commercialDispatchFraction));
+    const effectiveFraction = Math.min(declaredFraction, topologyCapFraction);
+
+    // ── Power ring-fence ──────────────────────────────────────────────────────
     // Hard power floor: ring-fence up to criticalLoadKw from the physical rating.
     const resiliencePowerKw = Math.min(dc.criticalLoadKw, ratedKw);
-    // Hard energy floor: kW × minutes / 60 → kWh → /1000 → MWh.
-    const resilienceEnergyMWh = (dc.criticalLoadKw * dc.minResilienceDurationMin) / 60 / 1_000;
-    const fraction = Math.max(0, Math.min(1, dc.commercialDispatchFraction));
-    // After removing the resilience block, only `fraction` of the remainder
-    // is offered to commercial streams; the rest is SOC headroom/margin.
-    effectiveRatedKw = Math.max(0, (ratedKw - resiliencePowerKw) * fraction);
-    effectiveUsable = Math.max(0, (usable - resilienceEnergyMWh) * fraction);
+
+    // ── Energy ring-fence with existing-UPS offset (gap formula) ─────────────
+    // Target: kW × minutes / 60 → kWh → /1000 → MWh.
+    const targetResilienceEnergyMWh =
+      (dc.criticalLoadKw * dc.minResilienceDurationMin) / 60 / 1_000;
+    // Existing UPS battery already installed offsets part of the required energy.
+    // Only the INCREMENTAL gap must be ring-fenced on the new BESS.
+    // Power ring-fencing is unchanged — existing UPS provides runtime, not power rating.
+    const existingUpsOffsetMWh = Math.min(
+      dc.existingUpsCapacityKwh / 1_000,
+      targetResilienceEnergyMWh,
+    );
+    const resilienceEnergyMWh = Math.max(0, targetResilienceEnergyMWh - existingUpsOffsetMWh);
+
+    // ── Commercial capacity (post ring-fence, post topology cap) ──────────────
+    effectiveRatedKw = Math.max(0, (ratedKw - resiliencePowerKw) * effectiveFraction);
+    effectiveUsable  = Math.max(0, (usable - resilienceEnergyMWh) * effectiveFraction);
+
     dataCentreRingfencing = {
       resiliencePowerKw,
+      targetResilienceEnergyMWh,
+      existingUpsOffsetMWh,
       resilienceEnergyMWh,
-      commercialDispatchFraction: fraction,
+      topologyCapFraction,
+      effectiveFraction,
+      commercialDispatchFraction: effectiveFraction,
       effectivePowerKw: effectiveRatedKw,
       effectiveEnergyMWh: effectiveUsable,
     };
+
+    // ── Ring-fencing summary note ─────────────────────────────────────────────
+    const offsetNote = existingUpsOffsetMWh > 0
+      ? ` (${(targetResilienceEnergyMWh * 1_000).toFixed(0)} kWh target minus ${(existingUpsOffsetMWh * 1_000).toFixed(0)} kWh covered by existing UPS)`
+      : "";
     notes.push(
-      `Data Centre ring-fencing: ${resiliencePowerKw.toFixed(0)} kW / ${(resilienceEnergyMWh * 1_000).toFixed(0)} kWh protected for ${dc.criticalLoadKw} kW critical load × ${dc.minResilienceDurationMin} min resilience reserve. ${(fraction * 100).toFixed(0)}% of remaining ${(ratedKw - resiliencePowerKw).toFixed(0)} kW / ${((usable - resilienceEnergyMWh) * 1_000).toFixed(0)} kWh = ${effectiveRatedKw.toFixed(0)} kW / ${(effectiveUsable * 1_000).toFixed(0)} kWh available for commercial dispatch. Protected capacity is never counted as commercial revenue.`,
+      `Data Centre ring-fencing: ${resiliencePowerKw.toFixed(0)} kW / ${(resilienceEnergyMWh * 1_000).toFixed(0)} kWh protected${offsetNote}. ` +
+      `${(effectiveFraction * 100).toFixed(0)}% of remaining ${(ratedKw - resiliencePowerKw).toFixed(0)} kW / ${((usable - resilienceEnergyMWh) * 1_000).toFixed(0)} kWh = ` +
+      `${effectiveRatedKw.toFixed(0)} kW / ${(effectiveUsable * 1_000).toFixed(0)} kWh available for commercial dispatch. Protected capacity is never counted as commercial revenue.`,
     );
+
+    // ── Topology cap note (when topology tightens the user-declared fraction) ─
+    if (effectiveFraction < declaredFraction) {
+      notes.push(
+        `UPS topology ${dc.upsTopology}: commercial dispatch fraction capped at ${(topologyCapFraction * 100).toFixed(0)}% ` +
+        `(you declared ${(declaredFraction * 100).toFixed(0)}%). The ${dc.upsTopology} redundancy architecture ` +
+        `reserves capacity that cannot be simultaneously dispatched commercially.`,
+      );
+    }
+
+    // ── Backup generator bridge-duration plausibility ─────────────────────────
+    const generatorCoversLoad   = dc.backupGeneratorKw >= dc.criticalLoadKw;
+    const generatorPartialCover = dc.backupGeneratorKw > 0 && dc.backupGeneratorKw < dc.criticalLoadKw;
+    if (dc.backupGeneratorKw === 0 && dc.minResilienceDurationMin < 30) {
+      notes.push(
+        `WARNING — No backup generator declared (0 kW). Without a generator the BESS bridge must sustain ` +
+        `the critical load until the grid is restored, which may take hours. ` +
+        `A bridge of ${dc.minResilienceDurationMin} min is likely insufficient for a no-generator site — ` +
+        `increase minResilienceDurationMin or confirm a guaranteed grid-restoration time.`,
+      );
+    } else if (generatorCoversLoad && dc.minResilienceDurationMin > 2) {
+      notes.push(
+        `Generator (${dc.backupGeneratorKw.toFixed(0)} kW) covers the full critical load (${dc.criticalLoadKw.toFixed(0)} kW). ` +
+        `Auto-transfer is typically 10–30 s; a declared bridge of ${dc.minResilienceDurationMin} min is conservative ` +
+        `and increases ring-fenced energy (reducing commercial headroom). ` +
+        `Consider whether this is intentional or can be shortened.`,
+      );
+    } else if (generatorPartialCover) {
+      notes.push(
+        `Generator (${dc.backupGeneratorKw.toFixed(0)} kW) partially covers the critical load (${dc.criticalLoadKw.toFixed(0)} kW). ` +
+        `Ring-fencing is applied to the full declared critical load — verify that the ring-fenced power ` +
+        `(${resiliencePowerKw.toFixed(0)} kW) correctly reflects the load the generator cannot supply.`,
+      );
+    }
   }
 
   // ── Power budget ──
@@ -1464,12 +1541,45 @@ export function assessConfidence(
     notes.push("Hourly interval data accepted as a lower-resolution preliminary input — 15-minute data is preferred; sub-hourly peaks may be underestimated.");
   }
 
+  // ── Data Centre hard cap ───────────────────────────────────────────────────
+  // DC results are NEVER eligible for Investment-Grade classification without
+  // specialist engineering sign-off, which cannot be automated. Hard-cap at
+  // Detailed Feasibility / Advanced Engineering Review Required regardless of
+  // interval data quality or tariff confirmation status.
+  if (inputs.dataCentre) {
+    gradeBlockers.push(
+      "Data Centre archetype — specialist power-systems and critical-facilities engineering review required before any investment decision. " +
+      "Automated analysis cannot substitute for engineering sign-off. Maximum automated confidence: Detailed Feasibility / Advanced Engineering Review Required.",
+    );
+    // IT load × PUE vs site peak demand consistency
+    const facilityKw = inputs.dataCentre.itLoadKw * inputs.dataCentre.pue;
+    const peakDemand = inputs.site.peakDemandKw;
+    const divergencePct = peakDemand > 0
+      ? (Math.abs(facilityKw - peakDemand) / peakDemand) * 100
+      : 0;
+    if (divergencePct > 10) {
+      gradeBlockers.push(
+        `IT load × PUE (${facilityKw.toFixed(0)} kW) differs from site peak demand (${peakDemand.toFixed(0)} kW) by ${divergencePct.toFixed(0)}%. ` +
+        `Demand-charge savings, peak-shaving revenue, and ring-fencing calculations use site peak demand. ` +
+        `Reconcile before treating results as validated (update Site → Peak Demand to ${facilityKw.toFixed(0)} kW, or confirm the discrepancy is intentional).`,
+      );
+    }
+  }
+
   if (gradeBlockers.length === 0) {
     notes.push("Investment-grade: based on ~12 months of validated actual interval data plus confirmed tariff/project assumptions. Market revenues remain estimates, not guarantees.");
     return { level: "investment_grade", label: "Investment-Grade Analysis", missingForNextLevel: [], notes };
   }
-  notes.push("Detailed Feasibility: real but incomplete data — a useful basis for scoping, not yet for an investment decision.");
-  return { level: "detailed", label: "Detailed Feasibility", missingForNextLevel: gradeBlockers, notes };
+
+  const isDataCentre = !!inputs.dataCentre;
+  const detailedLabel = isDataCentre
+    ? "Detailed Feasibility / Advanced Engineering Review Required"
+    : "Detailed Feasibility";
+  const detailedNote = isDataCentre
+    ? "Advanced Engineering Review Required: Data Centre results are capped at Detailed Feasibility. Specialist engineering and site-engineering review is required before investment decisions."
+    : "Detailed Feasibility: real but incomplete data — a useful basis for scoping, not yet for an investment decision.";
+  notes.push(detailedNote);
+  return { level: "detailed", label: detailedLabel, missingForNextLevel: gradeBlockers, notes };
 }
 
 // ─── Warnings ─────────────────────────────────────────────────────────────────
@@ -1585,6 +1695,32 @@ function collectWarnings(
     warns.push(
       `Total reserve MW commitment (${totalReserveMW.toFixed(1)} MW) exceeds site contracted grid capacity (${contractedMW.toFixed(1)} MW). Grid connection reinforcement may be required for full reserve participation.`,
     );
+  }
+
+  // ── Data Centre consistency checks ────────────────────────────────────────
+  if (inputs.dataCentre) {
+    const dc = inputs.dataCentre;
+    // IT load × PUE vs site peak demand
+    const facilityKw = dc.itLoadKw * dc.pue;
+    const divergencePct = site.peakDemandKw > 0
+      ? (Math.abs(facilityKw - site.peakDemandKw) / site.peakDemandKw) * 100
+      : 0;
+    if (divergencePct > 10) {
+      warns.push(
+        `Data Centre: IT load × PUE = ${facilityKw.toFixed(0)} kW but site peak demand is ${site.peakDemandKw.toFixed(0)} kW (${divergencePct.toFixed(0)}% gap). ` +
+        `Demand-charge savings, peak-shaving revenue, and ring-fencing all use the site peak demand figure. ` +
+        `Update Site → Peak Demand to ${facilityKw.toFixed(0)} kW to reflect actual facility draw, ` +
+        `or confirm the discrepancy is intentional (e.g. metering at a different point).`,
+      );
+    }
+    // No-generator short bridge
+    if (dc.backupGeneratorKw === 0 && dc.minResilienceDurationMin < 30) {
+      warns.push(
+        `Data Centre: No backup generator declared. Without a generator the BESS must bridge until grid restoration ` +
+        `(potentially hours). A ${dc.minResilienceDurationMin}-minute bridge is likely insufficient — ` +
+        `increase minimum resilience duration or confirm a contractual grid-restoration time.`,
+      );
+    }
   }
 
   return warns;
