@@ -13,6 +13,7 @@
  */
 
 import type { IndustrialInputs } from "./industrial-calculator-engine";
+import type { GridCapacityTreatment } from "./industrial-calculator-engine";
 
 export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a1";
 export const ARCHETYPE_ASSUMPTIONS_NOTE =
@@ -49,9 +50,16 @@ export interface ArchetypeDefaults {
       | "evChargingEnabled"
       | "evChargerCapacityKw"
       | "evAnnualChargingMWh"
-      | "gridUpgradeDeferralEnabled"
+      | "gridCapacityTreatment"
     >
   >;
+  /**
+   * When present, CAPEX is derived per scenario as
+   * ratedEnergyMWh × 1000 × rate (EUR/kWh).
+   * Base rate also sets the all-in CAPEX benchmark for O&M scaling.
+   * Null → all scenarios share the same all-in CAPEX (standard behaviour).
+   */
+  capexScenarioRates?: { conservative: number; base: number; upside: number };
 }
 
 export interface SiteArchetype {
@@ -100,9 +108,10 @@ export const SITE_ARCHETYPES: SiteArchetype[] = [
         evAnnualChargingMWh: 550,
         peakReductionEnabled: true,
         reduciblePeakKw: 300,
-        gridUpgradeDeferralEnabled: true,
+        gridCapacityTreatment: "deferred_n_years" as GridCapacityTreatment,
         arbitrageEnabled: false,
       },
+      capexScenarioRates: { conservative: 600, base: 450, upside: 350 },
     },
   },
   {
@@ -287,9 +296,13 @@ export function applyArchetypeDefaults(
   archetype: SiteArchetype,
 ): IndustrialInputs {
   const battery = { ...inputs.battery, ...archetype.defaults.battery };
-  const benchmarkCapex = Math.round(
-    battery.ratedEnergyMWh * 1_000 * ARCHETYPE_BENCHMARK_CAPEX_EUR_KWH,
-  );
+
+  // Use archetype base rate when scenario rates are supplied; fall back to
+  // the generic benchmark for archetypes without scenario-specific pricing.
+  const capexRateEur_kWh =
+    archetype.defaults.capexScenarioRates?.base ?? ARCHETYPE_BENCHMARK_CAPEX_EUR_KWH;
+  const benchmarkCapex = Math.round(battery.ratedEnergyMWh * 1_000 * capexRateEur_kWh);
+
   return {
     ...inputs,
     site: { ...inputs.site, ...archetype.defaults.site },
@@ -298,6 +311,8 @@ export function applyArchetypeDefaults(
       ...inputs.capex,
       useAllInOverride: true,
       allInCapexEur: benchmarkCapex,
+      // Store scenario rates so the engine can derive Conservative/Upside CAPEX.
+      capexScenarioRates: archetype.defaults.capexScenarioRates ?? null,
     },
     opex: {
       ...inputs.opex,

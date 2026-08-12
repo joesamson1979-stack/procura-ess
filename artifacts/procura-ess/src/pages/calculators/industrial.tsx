@@ -19,11 +19,12 @@ import {
   BarChart2, Shield, AlertCircle, DollarSign, CheckCircle2,
 } from "lucide-react";
 import {
-  calculateIndustrial, computeCapex, ENGINE_ASSUMPTIONS_VERSION,
+  calculateIndustrial, computeCapex, computeGridCapitalBenefit,
+  ENGINE_ASSUMPTIONS_VERSION,
   type IndustrialInputs, type SiteInputs, type BatteryInputs,
   type CapexInputs, type OpexInputs, type FinancingInputs,
   type RevenueInputs, type ReserveServiceInputs, type ScenarioOutput,
-  type IntervalDataStatus,
+  type IntervalDataStatus, type GridCapacityTreatment,
 } from "@/lib/industrial-calculator-engine";
 import { INDUSTRIAL_DEFAULTS, FINGRID_REFERENCE } from "@/lib/industrial-calculator-data";
 import {
@@ -135,6 +136,10 @@ function ScenCard({ s, wacc, indicative }: { s: ScenarioOutput; wacc: number; in
       )}
       <div className="grid grid-cols-2 gap-2 mt-3 mb-3">
         {[
+          ["CAPEX", indicative ? eurApprox(s.totalCapexEur) : eur(s.totalCapexEur), "text-foreground"],
+          s.netInvestmentEur < s.totalCapexEur
+            ? ["Net Invest.", indicative ? eurApprox(s.netInvestmentEur) : eur(s.netInvestmentEur), "text-blue-700"]
+            : ["Net Invest.", "—", "text-muted-foreground"],
           ["NPV", indicative ? eurApprox(s.npvEur) : `${npvPos ? "+" : ""}${eur(s.npvEur)}`, npvPos ? "text-green-700" : "text-red-600"],
           ["IRR", s.irrPct !== null ? (indicative ? pctApprox(s.irrPct) : pct(s.irrPct)) : "—", s.irrPct !== null && s.irrPct >= wacc ? "text-green-700" : "text-red-600"],
           ["Payback", s.simplePaybackYears !== null ? (indicative ? yearsApprox(s.simplePaybackYears) : `${s.simplePaybackYears.toFixed(1)} yr`) : ">horizon", "text-foreground"],
@@ -170,7 +175,7 @@ function RevChart({ rev }: { rev: ScenarioOutput["revenueY1"] }) {
   const data = [
     { name: "Spot Arbitrage", value: rev.arbitrageEur, cat: "market" },
     { name: "Demand Reduction", value: rev.peakReductionEur, cat: "deterministic" },
-    { name: "Grid Upgrade Def.", value: rev.gridUpgradeDeferralEur, cat: "deterministic" },
+    // Grid capacity benefit is a one-time CAPEX offset (not annual revenue) — excluded from chart.
     { name: "Self-Consumption", value: rev.selfConsumptionEur, cat: "deterministic" },
     { name: "Curtailment", value: rev.curtailmentEur, cat: "market" },
     { name: "EV Energy Shifting", value: rev.evShiftEur, cat: "market" },
@@ -609,14 +614,40 @@ export default function IndustrialCalculatorPage() {
                 </div>
                 {capex.useAllInOverride ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <Num label="Total all-in CAPEX" value={capex.allInCapexEur} onChange={v => uc({ allInCapexEur: v })} unit="€" step={50000} min={0} tip="Total installed cost including battery, PCS, EPC, civil works, grid connection and all other costs. Industry benchmark 2024–25: €500–€900/kWh all-in for Finnish industrial BESS projects." hint={`€${(capex.allInCapexEur / (battery.ratedEnergyMWh * 1000)).toFixed(0)}/kWh installed`} />
-                    <div className="bg-muted/40 rounded-xl p-3 text-sm space-y-1">
-                      <p className="font-medium text-muted-foreground">Industry benchmarks (FI 2024–25)</p>
-                      <p>1–10 MW: <span className="font-medium">€600–€900/kWh</span></p>
-                      <p>10–50 MW: <span className="font-medium">€500–€750/kWh</span></p>
-                      <p>50+ MW: <span className="font-medium">€400–€650/kWh</span></p>
-                      <p className="text-xs text-muted-foreground mt-1">Indicative. Use itemized mode for detailed analysis.</p>
-                    </div>
+                    <Num
+                      label={capex.capexScenarioRates ? "Total all-in CAPEX (Base scenario)" : "Total all-in CAPEX"}
+                      value={capex.allInCapexEur}
+                      onChange={v => uc({ allInCapexEur: v, capexScenarioRates: null })}
+                      unit="€" step={50000} min={0}
+                      tip="Total installed cost including battery, PCS, EPC, civil works, grid connection and all other costs. Editing this field overrides any archetype scenario rates and applies one CAPEX figure to all scenarios."
+                      hint={`€${(capex.allInCapexEur / (battery.ratedEnergyMWh * 1000)).toFixed(0)}/kWh installed`}
+                    />
+                    {capex.capexScenarioRates ? (
+                      <div className="bg-primary/5 border border-primary/20 rounded-xl p-3 text-sm space-y-2">
+                        <p className="font-medium text-primary text-xs">Scenario CAPEX rates active (archetype)</p>
+                        <div className="space-y-1 text-xs">
+                          {([
+                            ["Conservative", capex.capexScenarioRates.conservative, result.scenarios[0].totalCapexEur],
+                            ["Base Case",    capex.capexScenarioRates.base,         result.scenarios[1].totalCapexEur],
+                            ["Upside",       capex.capexScenarioRates.upside,       result.scenarios[2].totalCapexEur],
+                          ] as [string, number, number][]).map(([lbl, rate, capexVal]) => (
+                            <div key={lbl} className="flex justify-between items-center">
+                              <span className="text-muted-foreground">{lbl}</span>
+                              <span className="font-medium">€{rate}/kWh → {eurFull(capexVal)}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="text-xs text-muted-foreground">Edit the CAPEX field above to override these rates for all scenarios.</p>
+                      </div>
+                    ) : (
+                      <div className="bg-muted/40 rounded-xl p-3 text-sm space-y-1">
+                        <p className="font-medium text-muted-foreground">Industry benchmarks (FI 2024–25)</p>
+                        <p>1–10 MW: <span className="font-medium">€600–€900/kWh</span></p>
+                        <p>10–50 MW: <span className="font-medium">€500–€750/kWh</span></p>
+                        <p>50+ MW: <span className="font-medium">€400–€650/kWh</span></p>
+                        <p className="text-xs text-muted-foreground mt-1">Indicative. Use itemized mode for detailed analysis.</p>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -708,19 +739,72 @@ export default function IndustrialCalculatorPage() {
                 )}
               </div>
 
-              {/* Grid upgrade deferral */}
+              {/* Grid capacity economics — one-time capital offset */}
               <div className="border border-border rounded-xl p-4 space-y-3">
                 <div className="flex items-center gap-3">
-                  <Switch checked={revenue.gridUpgradeDeferralEnabled} onCheckedChange={v => ur({ gridUpgradeDeferralEnabled: v })} />
-                  <span className="font-medium text-sm">Grid Upgrade Deferral</span>
-                  <Badge variant="outline" className="text-xs text-green-700 border-green-200">Deterministic</Badge>
+                  <span className="font-medium text-sm">Grid Capacity Economics</span>
+                  <Badge variant="outline" className="text-xs text-blue-700 border-blue-200">Capital Offset</Badge>
                 </div>
-                {revenue.gridUpgradeDeferralEnabled && (
+                <div className="space-y-1">
+                  <FieldTip label="Treatment" tip="How the battery's grid-connection capacity benefit enters project economics. All treatments create a one-time CAPEX offset at Year 0 — they do not appear as recurring annual revenue. Simple payback is calculated on the net economic investment (CAPEX − benefit)." />
+                  <Select
+                    value={revenue.gridCapacityTreatment}
+                    onValueChange={v => ur({ gridCapacityTreatment: v as GridCapacityTreatment })}
+                  >
+                    <SelectTrigger className="text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None — no grid capacity benefit</SelectItem>
+                      <SelectItem value="avoided_permanently">Permanently avoided — full upgrade cost saved</SelectItem>
+                      <SelectItem value="deferred_n_years">Deferred N years — PV of future spend at WACC</SelectItem>
+                      <SelectItem value="scope_reduced">Scope reduced — original minus reduced scope cost</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {revenue.gridCapacityTreatment !== "none" && (
                   <div className="grid grid-cols-2 gap-4">
-                    <Num label="Deferred upgrade cost" value={revenue.deferredUpgradeCostEur} onChange={v => ur({ deferredUpgradeCostEur: v })} unit="€" step={50000} min={0} tip="Total cost of grid capacity upgrade that can be deferred. Get this figure from your DSO quote. Amortised over deferral years." />
-                    <Num label="Deferral period" value={revenue.deferralYears} onChange={v => ur({ deferralYears: v })} unit="years" min={1} tip="Number of years the upgrade can be deferred. Annual benefit = total cost ÷ years." hint={`Annual equivalent: ${eurFull(revenue.deferredUpgradeCostEur / Math.max(1, revenue.deferralYears))}/yr`} />
+                    <Num
+                      label="Grid upgrade cost (original)"
+                      value={revenue.deferredUpgradeCostEur}
+                      onChange={v => ur({ deferredUpgradeCostEur: v })}
+                      unit="€" step={50_000} min={0}
+                      tip="Total cost of the grid capacity upgrade from your DSO quote. Used as the basis for all treatment types."
+                    />
+                    {revenue.gridCapacityTreatment === "deferred_n_years" && (
+                      <Num
+                        label="Deferral period"
+                        value={revenue.deferralYears}
+                        onChange={v => ur({ deferralYears: v })}
+                        unit="years" min={1}
+                        tip="Number of years the upgrade can be deferred. Capital benefit = cost × (1 − 1/(1+WACC)^N) — the PV of spending that money in N years instead of today."
+                        hint={`Benefit: ${eurFull(Math.round(revenue.deferredUpgradeCostEur * (1 - 1 / Math.pow(1 + financing.discountRatePct / 100, Math.max(1, revenue.deferralYears)))))}`}
+                      />
+                    )}
+                    {revenue.gridCapacityTreatment === "scope_reduced" && (
+                      <Num
+                        label="Reduced scope cost"
+                        value={revenue.reducedUpgradeCostEur}
+                        onChange={v => ur({ reducedUpgradeCostEur: v })}
+                        unit="€" step={50_000} min={0}
+                        tip="Cost of the reduced-scope upgrade the site still needs with the battery. Benefit = original cost − reduced scope cost."
+                        hint={`Benefit: ${eurFull(Math.max(0, revenue.deferredUpgradeCostEur - revenue.reducedUpgradeCostEur))}`}
+                      />
+                    )}
                   </div>
                 )}
+                {revenue.gridCapacityTreatment !== "none" && (() => {
+                  const benefit = computeGridCapitalBenefit(revenue, financing.discountRatePct);
+                  return (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-800 space-y-1">
+                      <p className="font-semibold">One-time capital benefit: {eurFull(benefit)}</p>
+                      <p>
+                        {revenue.gridCapacityTreatment === "avoided_permanently" && "Full upgrade cost avoided permanently — recognised as a CAPEX offset at Year 0."}
+                        {revenue.gridCapacityTreatment === "deferred_n_years" && `Deferring ${eurFull(revenue.deferredUpgradeCostEur)} by ${revenue.deferralYears} yr at ${financing.discountRatePct}% WACC saves ${eurFull(benefit)} in present value. Recognised as a CAPEX offset at Year 0.`}
+                        {revenue.gridCapacityTreatment === "scope_reduced" && `Scope reduction saves ${eurFull(benefit)} (original ${eurFull(revenue.deferredUpgradeCostEur)} − reduced ${eurFull(revenue.reducedUpgradeCostEur)}). Recognised as a CAPEX offset at Year 0.`}
+                      </p>
+                      <p className="text-blue-700">Simple payback is calculated on the net economic investment (CAPEX − grid benefit), not gross CAPEX.</p>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Self-consumption */}
@@ -926,7 +1010,7 @@ export default function IndustrialCalculatorPage() {
           <MetricCard label="Year-1 Net (Base)" value={indicative ? eurApprox(base.annualNetBenefitEurY1) : eur(base.annualNetBenefitEurY1)} sub={indicative ? "screening estimate" : "revenue − opex"} color={base.annualNetBenefitEurY1 >= 0 ? "text-green-700" : "text-red-600"} />
           <MetricCard label="NPV (Base)" value={indicative ? eurApprox(base.npvEur) : eur(base.npvEur)} sub={indicative ? "screening estimate" : `at ${financing.discountRatePct}% WACC`} color={base.npvEur >= 0 ? "text-green-700" : "text-red-600"} />
           <MetricCard label="Project IRR" value={base.irrPct !== null ? (indicative ? pctApprox(base.irrPct) : pct(base.irrPct)) : "—"} sub={indicative ? "screening estimate" : base.irrPct !== null ? (base.irrPct >= financing.discountRatePct ? `+${(base.irrPct - financing.discountRatePct).toFixed(1)}pp vs WACC` : `−${(financing.discountRatePct - (base.irrPct ?? 0)).toFixed(1)}pp vs WACC`) : "Not computable"} color={base.irrPct !== null && base.irrPct >= financing.discountRatePct ? "text-green-700" : "text-red-600"} />
-          <MetricCard label="Simple Payback" value={base.simplePaybackYears !== null ? (indicative ? yearsApprox(base.simplePaybackYears) : `${base.simplePaybackYears.toFixed(1)} yr`) : ">horizon"} sub={indicative ? "screening estimate" : "Base case"} color="text-foreground" />
+          <MetricCard label="Simple Payback" value={base.simplePaybackYears !== null ? (indicative ? yearsApprox(base.simplePaybackYears) : `${base.simplePaybackYears.toFixed(1)} yr`) : ">horizon"} sub={indicative ? "screening estimate" : result.gridCapitalBenefitEur > 0 ? "on net investment" : "Base case"} color="text-foreground" />
           <MetricCard label="Disc. Payback" value={base.discountedPaybackYears !== null ? (indicative ? yearsApprox(base.discountedPaybackYears) : `${base.discountedPaybackYears} yr`) : ">horizon"} sub={indicative ? "screening estimate" : `at ${financing.discountRatePct}% WACC`} color="text-foreground" />
         </div>
 
@@ -938,8 +1022,11 @@ export default function IndustrialCalculatorPage() {
           </div>
           <p className="text-xs text-muted-foreground mt-2">
             Conservative/Upside scenarios vary market-facing assumptions (arbitrage spread, reserve prices/hours, curtailment).
-            Deterministic savings (demand reduction, grid upgrade deferral, self-consumption) are unchanged across scenarios.
-            Project costs are identical across all three scenarios.
+            Deterministic savings (demand reduction, self-consumption) are unchanged across scenarios.
+            {capex.capexScenarioRates
+              ? " CAPEX varies by scenario (Conservative/Base/Upside EUR/kWh rates — EV hub archetype)."
+              : " Project costs are identical across all three scenarios."}
+            {" "}Grid capacity benefit is a one-time capital offset at Year 0 — not recurring revenue — and is the same across all scenarios.
           </p>
         </div>
 
@@ -959,7 +1046,7 @@ export default function IndustrialCalculatorPage() {
                 {[
                   ["Spot Arbitrage", base.revenueY1.arbitrageEur, "Market"],
                   ["Demand Charge Reduction", base.revenueY1.peakReductionEur, "Deterministic"],
-                  ["Grid Upgrade Deferral", base.revenueY1.gridUpgradeDeferralEur, "Deterministic"],
+                  // Grid capacity benefit is a one-time CAPEX offset — not annual revenue. See Capital Economics below.
                   ["Self-Consumption", base.revenueY1.selfConsumptionEur, "Deterministic"],
                   ["Curtailment Reduction", base.revenueY1.curtailmentEur, "Market"],
                   ["EV Charging — Energy Shifting", base.revenueY1.evShiftEur, "Market"],
@@ -989,6 +1076,28 @@ export default function IndustrialCalculatorPage() {
                   <td className={`pt-2 text-right ${base.annualNetBenefitEurY1 >= 0 ? "text-green-700" : "text-red-600"}`}>{eurFull(base.annualNetBenefitEurY1)}</td>
                   <td></td><td></td>
                 </tr>
+                {result.gridCapitalBenefitEur > 0 && (
+                  <>
+                    <tr>
+                      <td colSpan={4} className="pt-3 pb-1 text-xs font-semibold text-blue-800 border-t-2">Capital Economics — Year 0 Offset</td>
+                    </tr>
+                    <tr>
+                      <td className="py-1">
+                        Grid Capital Benefit
+                        <span className="ml-1.5 text-xs text-muted-foreground">
+                          ({result.gridCapacityTreatment === "avoided_permanently" ? "permanently avoided" : result.gridCapacityTreatment === "deferred_n_years" ? `deferred ${revenue.deferralYears} yr` : "scope reduced"})
+                        </span>
+                      </td>
+                      <td className="py-1 text-right font-medium text-blue-700">+{eurFull(result.gridCapitalBenefitEur)}</td>
+                      <td colSpan={2} className="py-1 text-right text-xs text-muted-foreground">CAPEX offset</td>
+                    </tr>
+                    <tr className="font-semibold border-t">
+                      <td className="pt-1.5">Net Economic Investment</td>
+                      <td className="pt-1.5 text-right">{eurFull(base.netInvestmentEur)}</td>
+                      <td colSpan={2} className="pt-1.5 text-right text-xs text-muted-foreground">Gross CAPEX − grid benefit</td>
+                    </tr>
+                  </>
+                )}
               </tbody>
             </table>
           </div>
@@ -998,7 +1107,7 @@ export default function IndustrialCalculatorPage() {
         <div className="bg-card border border-border rounded-2xl p-6">
           <h2 className="font-bold text-lg mb-4 flex items-center gap-2"><TrendingUp className="w-5 h-5 text-primary" />Cash Flow — Base Case ({financing.projectHorizonYears}-Year Horizon)</h2>
           <CashFlowChart s={base} />
-          <p className="text-xs text-muted-foreground mt-2">Bars: annual net benefit (green = positive / red = negative). Lines: cumulative cash flow (blue) and cumulative NPV at {financing.discountRatePct}% WACC (purple dashed). Year 0 CAPEX of {eur(totalCapex)} not shown on chart.</p>
+          <p className="text-xs text-muted-foreground mt-2">Bars: annual net benefit (green = positive / red = negative). Lines: cumulative cash flow (blue) and cumulative NPV at {financing.discountRatePct}% WACC (purple dashed). Year 0: −{eur(totalCapex)} CAPEX{result.gridCapitalBenefitEur > 0 ? ` + ${eur(result.gridCapitalBenefitEur)} grid capital benefit = ${eur(base.netInvestmentEur)} net investment` : ""} (not shown on bars; both lines start from Year 0).</p>
           <button onClick={() => setShowYearly(v => !v)} className="flex items-center gap-1.5 text-sm text-primary hover:underline mt-4">
             {showYearly ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             {showYearly ? "Hide" : "Show"} year-by-year table
@@ -1352,7 +1461,7 @@ export default function IndustrialCalculatorPage() {
                       ["Forward reserve market prices (project years 2–15+)", "Not modeled", "Do NOT extrapolate 2025 prices across project life; use scenario sensitivity"],
                       ["Arbitrage spread", "Current Assumption / Modeled Scenario", "User-entered; varied ±20%–30% across scenarios"],
                       ["Demand charge savings", "Deterministic", "User-entered actual tariff rate; not varied by scenario"],
-                      ["Grid upgrade deferral", "Deterministic", "User-entered cost estimate; confirm with DSO"],
+                      ["Grid capacity benefit", "Capital Offset (Year 0)", "User-entered cost + treatment type; one-time CAPEX offset at Year 0, not recurring revenue; confirm upgrade cost with DSO"],
                       ["Self-consumption improvement", "Deterministic / Engineering Estimate", "User-entered; verify with renewable energy simulation"],
                       ["Battery degradation", "Modeled", "Compound calendar model at user-entered %/yr; no cycle degradation (conservative)"],
                       ["CAPEX", "User Estimate", "Itemized or all-in; confirm with EPC contractor tender"],

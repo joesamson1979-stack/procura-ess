@@ -17,7 +17,32 @@
  * or stream formulas change, so stored results are traceable. Values are
  * planning assumptions until actual supplier/RFQ data replaces them.
  */
-export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i3";
+export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i4";
+
+// ─── Grid Capacity Treatment ──────────────────────────────────────────────────
+/**
+ * How the battery's grid-connection / capacity benefit enters project economics.
+ *
+ *   none               — no grid-capacity benefit modelled.
+ *   avoided_permanently — the full upgrade cost is permanently avoided (one-time
+ *                         capital benefit = deferredUpgradeCostEur at Year 0).
+ *   deferred_n_years   — the upgrade is deferred N years; one-time PV benefit =
+ *                         cost × (1 − 1/(1+r)^N) using the project WACC.
+ *                         The benefit is recognised at Year 0 as a capital offset,
+ *                         NOT as recurring annual revenue.
+ *   scope_reduced       — only the original scope minus the reduced scope cost is
+ *                         saved (one-time benefit = deferredUpgradeCostEur −
+ *                         reducedUpgradeCostEur).
+ *
+ * All treatments feed into the Year-0 cash flow; none appear in the annual
+ * revenue stack.  Simple payback is computed on the net economic investment
+ * (CAPEX − gridCapitalBenefitEur) rather than gross CAPEX.
+ */
+export type GridCapacityTreatment =
+  | "none"
+  | "avoided_permanently"
+  | "deferred_n_years"
+  | "scope_reduced";
 
 // ─── Input Types ──────────────────────────────────────────────────────────────
 
@@ -64,6 +89,14 @@ export interface CapexInputs {
   fireProtectionEur: number;
   otherCapexEur: number;
   contingencyPct: number;
+  /**
+   * When non-null, the engine derives per-scenario CAPEX as
+   * ratedEnergyMWh × 1000 × rate (EUR/kWh) for each scenario.
+   * Populated by the EV hub archetype; null for all other archetypes
+   * and when the user has manually entered allInCapexEur.
+   * Only applied when useAllInOverride is true.
+   */
+  capexScenarioRates: { conservative: number; base: number; upside: number } | null;
 }
 
 export interface OpexInputs {
@@ -113,9 +146,16 @@ export interface RevenueInputs {
   peakReductionEnabled: boolean;
   reduciblePeakKw: number;
   demandChargeEur_kW_month: number;
-  gridUpgradeDeferralEnabled: boolean;
+  /**
+   * How the grid-capacity benefit is recognised in project economics.
+   * See GridCapacityTreatment for the four options.
+   * Replaces the former boolean gridUpgradeDeferralEnabled.
+   */
+  gridCapacityTreatment: GridCapacityTreatment;
   deferredUpgradeCostEur: number;
   deferralYears: number;
+  /** Cost of the reduced-scope upgrade (used only when treatment = "scope_reduced"). */
+  reducedUpgradeCostEur: number;
   selfConsumptionEnabled: boolean;
   selfConsumptionImprovementPct: number;
   gridPurchasePriceEur_kWh: number;
@@ -228,9 +268,14 @@ export interface YearlyData {
 export interface ScenarioOutput {
   label: "Conservative" | "Base Case" | "Upside";
   totalCapexEur: number;
+  /** One-time PV benefit from the grid-capacity treatment (Year 0 capital offset). */
+  gridCapitalBenefitEur: number;
+  /** Net economic investment = totalCapexEur − gridCapitalBenefitEur. */
+  netInvestmentEur: number;
   revenueY1: RevenueBreakdown;
   annualOpexEurY1: number;
   annualNetBenefitEurY1: number;
+  /** Simple payback on net economic investment (not gross CAPEX). */
   simplePaybackYears: number | null;
   discountedPaybackYears: number | null;
   npvEur: number;
@@ -308,6 +353,10 @@ export interface SizingRecommendation {
 export interface IndustrialResult {
   assumptionsVersion: string;
   totalCapexEur: number;
+  /** One-time grid-capacity capital benefit (same for all scenarios; treatment is deterministic). */
+  gridCapitalBenefitEur: number;
+  /** Active grid-capacity treatment so the UI can display the right explanation. */
+  gridCapacityTreatment: GridCapacityTreatment;
   scenarios: [ScenarioOutput, ScenarioOutput, ScenarioOutput];
   sizingCandidates: SizingCandidate[];
   sizingRecommendation: SizingRecommendation;
@@ -371,18 +420,24 @@ const SCENARIO_ASSUMPTION_TEXT: Record<string, string[]> = {
     "Reserve capacity prices at 65% of entered values (softer market conditions)",
     "Reserve eligible hours at 80% of entered values (less frequent procurement)",
     "Curtailment revenue at 75% of entered value",
-    "Demand reduction, grid upgrade deferral and self-consumption savings unchanged (deterministic)",
+    "Demand reduction and self-consumption savings unchanged (deterministic)",
+    "CAPEX at Conservative rate (EUR/kWh) where scenario rates are active",
+    "Grid capacity benefit unchanged — one-time capital offset, not varied across scenarios",
   ],
   "Base Case": [
     "All revenue assumptions as entered by the user",
     "No market scenario adjustment applied",
+    "CAPEX at Base rate (EUR/kWh) where scenario rates are active",
+    "Grid capacity benefit at full PV calculation using project WACC",
   ],
   Upside: [
     "Arbitrage spread at 120% of entered value (wider price differentials)",
     "Reserve capacity prices at 125% of entered values (stronger market conditions)",
     "Reserve eligible hours at 105% of entered values",
     "Curtailment revenue at 115% of entered value",
-    "Demand reduction, grid upgrade deferral and self-consumption savings unchanged (deterministic)",
+    "Demand reduction and self-consumption savings unchanged (deterministic)",
+    "CAPEX at Upside rate (EUR/kWh) where scenario rates are active",
+    "Grid capacity benefit unchanged — one-time capital offset, not varied across scenarios",
   ],
 };
 
@@ -468,11 +523,10 @@ export function computeAllocation(inputs: IndustrialInputs): CapacityAllocation 
   const usable = computeUsableMWh(battery);
 
   // ── Power budget ──
-  // Grid-upgrade deferral relies on the SAME physical peak-shaving power as
-  // demand-charge reduction: the battery must hold the site peak down. Its
-  // power claim is therefore the reducible peak, whether or not demand-charge
-  // reduction is also monetised, and it shares the power derate.
-  const peakShaveNeeded = revenue.peakReductionEnabled || revenue.gridUpgradeDeferralEnabled;
+  // Grid-capacity treatment is a one-time capital benefit at Year 0, not a
+  // recurring annual revenue that claims battery power. Only demand-charge
+  // peak-reduction contributes to the power budget; grid capacity is excluded.
+  const peakShaveNeeded = revenue.peakReductionEnabled;
   const peakShavingKw = peakShaveNeeded
     ? Math.min(revenue.reduciblePeakKw, ratedKw)
     : 0;
@@ -610,12 +664,12 @@ function computeRevenueY1(
       dDerate
     : 0;
 
-  // 3. Grid upgrade deferral — deterministic, annualised
-  const gridUpgradeDeferralEur =
-    revenue.gridUpgradeDeferralEnabled && revenue.deferralYears > 0
-      // Deferral rides on the battery's peak-shaving power: shares the power derate.
-      ? safeDiv(revenue.deferredUpgradeCostEur, revenue.deferralYears) * factors.gridUpgrade * pDerate
-      : 0;
+  // 3. Grid capacity benefit — one-time capital offset at Year 0.
+  // This is NOT annual revenue; computeGridCapitalBenefit() handles the PV
+  // calculation. We keep the field in RevenueBreakdown for transparency
+  // (the UI shows it in the economics bridge) but set it to zero here so
+  // it never enters the annual revenue stack or the payback numerator.
+  const gridUpgradeDeferralEur = 0;
 
   // 4. Solar/wind self-consumption — deterministic (generation is predictable);
   //    stored energy passes through the battery, so RTE losses apply, and the
@@ -725,6 +779,56 @@ function computeOpex(
   );
 }
 
+/**
+ * Compute the one-time grid-capacity capital benefit that offsets CAPEX.
+ *
+ *   none               → 0
+ *   avoided_permanently → full deferredUpgradeCostEur
+ *   deferred_n_years   → cost × (1 − 1/(1+r)^N)   [PV of future spend at WACC]
+ *   scope_reduced       → max(0, deferredUpgradeCostEur − reducedUpgradeCostEur)
+ *
+ * No power-derate is applied: the benefit is binary (the grid upgrade cost is
+ * either avoided/reduced/deferred or it is not), not proportional to battery
+ * dispatch. This matches financial benchmark practice exactly.
+ */
+export function computeGridCapitalBenefit(
+  revenue: RevenueInputs,
+  discountRatePct: number,
+): number {
+  const cost = Math.max(0, revenue.deferredUpgradeCostEur);
+  const r = discountRatePct / 100;
+  switch (revenue.gridCapacityTreatment) {
+    case "none":
+      return 0;
+    case "avoided_permanently":
+      return cost;
+    case "deferred_n_years": {
+      const N = Math.max(1, revenue.deferralYears);
+      return cost * (1 - 1 / Math.pow(1 + r, N));
+    }
+    case "scope_reduced":
+      return Math.max(0, cost - Math.max(0, revenue.reducedUpgradeCostEur));
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Derive per-scenario CAPEX from scenario rates when present.
+ * Returns [conservativeCapex, baseCapex, upsideCapex].
+ * Falls back to [base, base, base] when no scenario rates are configured.
+ */
+function computeScenarioCapex(inputs: IndustrialInputs): [number, number, number] {
+  const base = computeCapex(inputs.capex);
+  const rates = inputs.capex.capexScenarioRates;
+  if (!rates) return [base, base, base];
+  const mwh = inputs.battery.ratedEnergyMWh;
+  const cons = Math.round(mwh * 1_000 * rates.conservative);
+  const bse  = Math.round(mwh * 1_000 * rates.base);
+  const upsd = Math.round(mwh * 1_000 * rates.upside);
+  return [cons, bse, upsd];
+}
+
 /** Unlevered project IRR via bisection (200 iterations, convergence to €1). */
 function computeIRR(cashFlows: number[]): number | null {
   if (!cashFlows.some(cf => cf < 0) || !cashFlows.some(cf => cf > 0)) return null;
@@ -768,21 +872,25 @@ function buildYearlyData(
   inputs: IndustrialInputs,
   totalCapex: number,
   factors: ScenarioFactors,
+  allocation: CapacityAllocation,
+  gridCapitalBenefitEur: number,
 ): YearlyData[] {
   const horizon = Math.max(1, inputs.financing.projectHorizonYears);
   const wacc = inputs.financing.discountRatePct / 100;
   const data: YearlyData[] = [];
 
   // Year 1 base metrics (for energy-scaling)
-  const revenueY1 = computeRevenueY1(inputs, factors, 1.0);
+  const revenueY1 = computeRevenueY1(inputs, factors, 1.0, allocation);
   const throughputY1 =
     arbitrageThroughput(inputs, 1.0) +
     reserveActivationThroughput(inputs.revenue);
   const opexY1 = computeOpex(inputs, totalCapex, throughputY1);
   const usableY1 = computeUsableMWh(inputs.battery);
 
-  let cumCashFlow = -totalCapex;
-  let cumPV = -totalCapex;
+  // Year-0 starting point includes the one-time grid capital benefit as an
+  // offset to CAPEX (recognised at t=0, same as the capital outlay).
+  let cumCashFlow = -totalCapex + gridCapitalBenefitEur;
+  let cumPV = -totalCapex + gridCapitalBenefitEur;
 
   for (let yr = 1; yr <= horizon; yr++) {
     const capFrac = capacityFraction(inputs.battery, yr);
@@ -858,30 +966,38 @@ function buildScenario(
   inputs: IndustrialInputs,
   totalCapex: number,
   factors: ScenarioFactors,
+  allocation: CapacityAllocation,
+  gridCapitalBenefitEur: number,
 ): ScenarioOutput {
-  const yearlyData = buildYearlyData(inputs, totalCapex, factors);
-  const y1 = yearlyData[0];
+  const yearlyData = buildYearlyData(inputs, totalCapex, factors, allocation, gridCapitalBenefitEur);
 
-  // IRR cash flow series: Year 0 = -capex, Years 1..N = cf
-  const cfSeries = [-totalCapex, ...yearlyData.map(yd => yd.cashFlowEur)];
+  // IRR cash flow series: Year 0 = net of CAPEX and one-time grid capital
+  // benefit (recognised at t=0 as a capital offset, not annual revenue).
+  const cfSeries = [-totalCapex + gridCapitalBenefitEur, ...yearlyData.map(yd => yd.cashFlowEur)];
   const npvEur = computeNPV(cfSeries, inputs.financing.discountRatePct);
   const irrRaw = computeIRR(cfSeries);
   const irrPct = irrRaw !== null ? irrRaw * 100 : null;
 
-  const revenueY1 = computeRevenueY1(inputs, factors, 1.0);
+  const revenueY1 = computeRevenueY1(inputs, factors, 1.0, allocation);
   const throughputY1 =
     arbitrageThroughput(inputs, 1.0) +
     reserveActivationThroughput(inputs.revenue);
   const opexY1 = computeOpex(inputs, totalCapex, throughputY1);
   const netY1 = revenueY1.totalEur - opexY1;
 
+  // Net economic investment = CAPEX minus one-time grid capital benefit.
+  // Simple payback is on net investment (benchmark-standard practice).
+  const netInvestmentEur = Math.max(0, totalCapex - gridCapitalBenefitEur);
+
   return {
     label: factors.label,
     totalCapexEur: totalCapex,
+    gridCapitalBenefitEur,
+    netInvestmentEur,
     revenueY1,
     annualOpexEurY1: opexY1,
     annualNetBenefitEurY1: netY1,
-    simplePaybackYears: computeSimplePayback(totalCapex, netY1),
+    simplePaybackYears: netY1 > 0 ? netInvestmentEur / netY1 : null,
     discountedPaybackYears: computeDiscountedPayback(yearlyData),
     npvEur,
     irrPct,
@@ -904,7 +1020,7 @@ function computeBankabilityScore(
   const streams = [
     inputs.revenue.arbitrageEnabled,
     inputs.revenue.peakReductionEnabled,
-    inputs.revenue.gridUpgradeDeferralEnabled,
+    inputs.revenue.gridCapacityTreatment !== "none",
     inputs.revenue.selfConsumptionEnabled,
     inputs.revenue.curtailmentEnabled,
     inputs.revenue.reserveServices.some(s => s.enabled),
@@ -996,6 +1112,7 @@ function computeBankabilityScore(
 function buildSizingCandidates(
   inputs: IndustrialInputs,
   totalCapex: number,
+  gridCapitalBenefitEur: number,
 ): SizingCandidate[] {
   const durationH =
     inputs.battery.ratedPowerMW > 0
@@ -1019,6 +1136,7 @@ function buildSizingCandidates(
         ...inputs.capex,
         useAllInOverride: true,
         allInCapexEur: scaledCapex,
+        capexScenarioRates: null, // sizing uses linear-scaled capex, not archetype rates
       },
       revenue: {
         ...inputs.revenue,
@@ -1036,7 +1154,10 @@ function buildSizingCandidates(
         })),
       },
     };
-    const scenario = buildScenario(scaledInputs, scaledCapex, SCENARIO_FACTORS[1]);
+    // Grid capital benefit is a fixed grid connection cost — it does NOT scale
+    // linearly with battery size. Pass it unchanged for all sizing candidates.
+    const scaledAllocation = computeAllocation(scaledInputs);
+    const scenario = buildScenario(scaledInputs, scaledCapex, SCENARIO_FACTORS[1], scaledAllocation, gridCapitalBenefitEur);
     const conflict =
       contractedMW > 0 && scaledMW > contractedMW * 1.2;
     return {
@@ -1212,13 +1333,13 @@ function collectWarnings(
     );
   }
 
-  // Payback > life
+  // Payback > life (payback is on net economic investment: CAPEX − grid capital benefit)
   if (
     base.simplePaybackYears !== null &&
     base.simplePaybackYears > battery.projectLifeYears
   ) {
     warns.push(
-      `Simple payback period (${base.simplePaybackYears.toFixed(1)} years) exceeds battery project life (${battery.projectLifeYears} years). The investment is not recovered within the warranty period under base assumptions.`,
+      `Simple payback on net economic investment (${base.simplePaybackYears.toFixed(1)} years) exceeds battery project life (${battery.projectLifeYears} years). The investment is not recovered within the warranty period under base assumptions.`,
     );
   }
 
@@ -1283,16 +1404,30 @@ export function calculateIndustrial(
     measuredDataApplied?: boolean;
   },
 ): IndustrialResult {
-  const totalCapex = computeCapex(inputs.capex);
   const allocation = computeAllocation(inputs);
 
-  const scenarios = SCENARIO_FACTORS.map(f =>
-    buildScenario(inputs, totalCapex, f),
+  // Per-scenario CAPEX: EV hub archetype supplies Conservative/Base/Upside
+  // EUR/kWh rates; all other archetypes use the same all-in figure for all
+  // three scenarios.  [0]=Conservative, [1]=Base, [2]=Upside.
+  const scenarioCapex = computeScenarioCapex(inputs);
+
+  // Grid capital benefit is deterministic (not varied by scenario): it depends
+  // only on the upgrade cost estimate, treatment type, deferral years, and
+  // WACC — none of which are scenario-varied.
+  const gridCapitalBenefitEur = computeGridCapitalBenefit(
+    inputs.revenue,
+    inputs.financing.discountRatePct,
+  );
+
+  const scenarios = SCENARIO_FACTORS.map((f, i) =>
+    buildScenario(inputs, scenarioCapex[i], f, allocation, gridCapitalBenefitEur),
   ) as [ScenarioOutput, ScenarioOutput, ScenarioOutput];
 
   const base = scenarios[1]; // Base Case
+  const baseCapex = scenarioCapex[1];
   const bankability = computeBankabilityScore(inputs, base);
-  const sizingCandidates = buildSizingCandidates(inputs, totalCapex);
+  // Sizing optimizer uses base CAPEX (linear-scaled; not per-archetype rates).
+  const sizingCandidates = buildSizingCandidates(inputs, baseCapex, gridCapitalBenefitEur);
   const sizingRecommendation = buildSizingRecommendation(sizingCandidates);
   const confidence = assessConfidence(
     inputs,
@@ -1300,7 +1435,7 @@ export function calculateIndustrial(
     options?.tariffConfirmed ?? false,
     options?.measuredDataApplied ?? false,
   );
-  const warnings = collectWarnings(inputs, base, totalCapex);
+  const warnings = collectWarnings(inputs, base, baseCapex);
   warnings.push(...allocation.notes);
 
   const totalCommittedReserveMW = inputs.revenue.reserveServices
@@ -1315,7 +1450,9 @@ export function calculateIndustrial(
 
   return {
     assumptionsVersion: ENGINE_ASSUMPTIONS_VERSION,
-    totalCapexEur: totalCapex,
+    totalCapexEur: baseCapex,
+    gridCapitalBenefitEur,
+    gridCapacityTreatment: inputs.revenue.gridCapacityTreatment,
     scenarios,
     sizingCandidates,
     sizingRecommendation,
