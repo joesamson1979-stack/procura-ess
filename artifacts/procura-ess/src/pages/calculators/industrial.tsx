@@ -19,12 +19,19 @@ import {
   BarChart2, Shield, AlertCircle, DollarSign, CheckCircle2,
 } from "lucide-react";
 import {
-  calculateIndustrial, computeCapex,
+  calculateIndustrial, computeCapex, ENGINE_ASSUMPTIONS_VERSION,
   type IndustrialInputs, type SiteInputs, type BatteryInputs,
   type CapexInputs, type OpexInputs, type FinancingInputs,
   type RevenueInputs, type ReserveServiceInputs, type ScenarioOutput,
+  type IntervalDataStatus,
 } from "@/lib/industrial-calculator-engine";
 import { INDUSTRIAL_DEFAULTS, FINGRID_REFERENCE } from "@/lib/industrial-calculator-data";
+import {
+  SITE_ARCHETYPES, getArchetype, applyArchetypeDefaults,
+  ARCHETYPE_ASSUMPTIONS_VERSION, ARCHETYPE_ASSUMPTIONS_NOTE,
+  type ArchetypeId,
+} from "@/lib/industrial-archetypes";
+import { parseIntervalCsv, type IntervalValidationReport } from "@/lib/interval-data";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -43,41 +50,6 @@ function eurFull(n: number): string {
 }
 function pct(n: number, dp = 1): string { return `${n.toFixed(dp)}%`; }
 function num(n: number, dp = 1): string { return n.toLocaleString("fi-FI", { minimumFractionDigits: dp, maximumFractionDigits: dp }); }
-
-// ─── CSV interval data parser ─────────────────────────────────────────────────
-
-interface CsvStats {
-  rowCount: number; intervalMinutes: number; totalMWh: number;
-  peakKw: number; minKw: number; avgKw: number; loadFactor: number;
-  coverageNote: string;
-}
-function parseIntervalCSV(text: string): CsvStats | null {
-  const lines = text.trim().split(/\r?\n/);
-  if (lines.length < 10) return null;
-  const startIdx = isNaN(Number(lines[0].split(",")[lines[0].split(",").length - 1])) ? 1 : 0;
-  const values: number[] = [];
-  for (let i = startIdx; i < lines.length; i++) {
-    const cols = lines[i].split(",");
-    const last = parseFloat(cols[cols.length - 1]);
-    if (!isNaN(last) && last >= 0) values.push(last);
-  }
-  if (values.length < 100) return null;
-  const n = values.length;
-  const intervalMinutes = n >= 30_000 ? 15 : n >= 7_000 ? 60 : null;
-  if (!intervalMinutes) return null;
-  const totalMWh = values.reduce((a, b) => a + b, 0) * (intervalMinutes / 60) / 1_000;
-  const peakKw = Math.max(...values);
-  const minKw = Math.min(...values);
-  const avgKw = values.reduce((a, b) => a + b, 0) / n;
-  const loadFactor = peakKw > 0 ? avgKw / peakKw : 0;
-  const expectedRows15 = 35_040, expectedRows60 = 8_760;
-  const expected = intervalMinutes === 15 ? expectedRows15 : expectedRows60;
-  const coverageNote =
-    n >= expected * 0.99
-      ? "Full year detected"
-      : `Partial year: ${n} of ${expected} expected rows (${((n / expected) * 100).toFixed(0)}%)`;
-  return { rowCount: n, intervalMinutes, totalMWh, peakKw, minKw, avgKw, loadFactor, coverageNote };
-}
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -185,6 +157,9 @@ function RevChart({ rev }: { rev: ScenarioOutput["revenueY1"] }) {
     { name: "Grid Upgrade Def.", value: rev.gridUpgradeDeferralEur, cat: "deterministic" },
     { name: "Self-Consumption", value: rev.selfConsumptionEur, cat: "deterministic" },
     { name: "Curtailment", value: rev.curtailmentEur, cat: "market" },
+    { name: "EV Energy Shifting", value: rev.evShiftEur, cat: "market" },
+    { name: "EV Peak Buffering", value: rev.evBufferEur, cat: "deterministic" },
+    { name: "Resilience (declared)", value: rev.resilienceEur, cat: "deterministic" },
     ...Object.entries(rev.reserveByProduct).map(([k, v]) => ({ name: k, value: v, cat: "reserve" })),
   ].filter(d => d.value > 0).sort((a, b) => b.value - a.value);
   const COLORS: Record<string, string> = { market: "#2563eb", deterministic: "#16a34a", reserve: "#7c3aed" };
@@ -340,17 +315,50 @@ export default function IndustrialCalculatorPage() {
   const [showYearly, setShowYearly] = useState(false);
   const [showRef, setShowRef] = useState(false);
   const [showMethodology, setShowMethodology] = useState(false);
-  const [csvStats, setCsvStats] = useState<CsvStats | null>(null);
+  const [csvReport, setCsvReport] = useState<IntervalValidationReport | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
   const [csvName, setCsvName] = useState<string | null>(null);
+  const [tariffConfirmed, setTariffConfirmed] = useState(false);
+  const [archetypeId, setArchetypeId] = useState<ArchetypeId | "none">("none");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Apply an archetype's preliminary defaults to the current inputs.
+  function applyArchetype(id: ArchetypeId) {
+    setArchetypeId(id);
+    const arch = getArchetype(id);
+    const next = applyArchetypeDefaults(
+      { site, battery, capex, opex, financing, revenue },
+      arch,
+    );
+    setSite(next.site);
+    setBattery(next.battery);
+    setCapex(next.capex);
+    setOpex(next.opex);
+    setRevenue(next.revenue);
+  }
 
   // ── Calculation ────────────────────────────────────────────────────────────
   const inputs: IndustrialInputs = useMemo(
     () => ({ site, battery, capex, opex, financing, revenue }),
     [site, battery, capex, opex, financing, revenue],
   );
-  const result = useMemo(() => calculateIndustrial(inputs), [inputs]);
+  const intervalStatus: IntervalDataStatus | null = useMemo(
+    () => csvReport
+      ? {
+          ok: csvReport.ok,
+          resolution: csvReport.resolution,
+          coverageMonths: csvReport.coverageMonths,
+          completenessPct: csvReport.completenessPct,
+          errorCount: csvReport.issues.filter(i => i.severity === "error").length,
+          warningCount: csvReport.issues.filter(i => i.severity === "warning").length,
+        }
+      : null,
+    [csvReport],
+  );
+  const result = useMemo(
+    () => calculateIndustrial(inputs, { intervalStatus, tariffConfirmed }),
+    [inputs, intervalStatus, tariffConfirmed],
+  );
   const base = result.scenarios[1];
   const totalCapex = result.totalCapexEur;
   const durationH = battery.ratedPowerMW > 0 ? battery.ratedEnergyMWh / battery.ratedPowerMW : 0;
@@ -367,22 +375,35 @@ export default function IndustrialCalculatorPage() {
     [revenue.reserveServices],
   );
 
-  // CSV upload handler
+  // CSV upload handler — parses and validates the interval export
   function handleCsv(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setCsvName(file.name);
-    setCsvStats(null);
+    setCsvReport(null);
     setCsvError(null);
     const reader = new FileReader();
     reader.onload = ev => {
       try {
-        const stats = parseIntervalCSV(ev.target?.result as string);
-        if (!stats) setCsvError("Could not parse file. Expected a CSV with a numeric consumption column (kW). Supported: 15-minute (35,040 rows) or hourly (8,760 rows) data.");
-        else setCsvStats(stats);
+        const parsed = parseIntervalCsv(ev.target?.result as string);
+        if (parsed.points.length === 0) {
+          setCsvError("Could not parse any timestamped rows. Expected a CSV with a timestamp column (ISO 8601, dd.mm.yyyy hh:mm, or epoch) and a numeric kW consumption column.");
+        } else {
+          setCsvReport(parsed.report);
+        }
       } catch { setCsvError("File read error. Please check the format."); }
     };
     reader.readAsText(file);
+  }
+
+  // Apply measured statistics from validated interval data to the model inputs
+  function applyMeasuredStats() {
+    if (!csvReport) return;
+    us({
+      annualConsumptionMWh: Math.round(csvReport.totalMWh * (365 / Math.max(1, csvReport.coverageDays))),
+      peakDemandKw: Math.round(csvReport.peakKw),
+      loadFactorPct: Math.round(csvReport.loadFactorPct),
+    });
   }
 
   // ── Reserve product short descriptions ────────────────────────────────────
@@ -424,6 +445,45 @@ export default function IndustrialCalculatorPage() {
       </section>
 
       <div className="container mx-auto max-w-7xl px-4 md:px-8 py-8 space-y-8">
+
+        {/* ── Archetype Selector (screening defaults only) ──────────────── */}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h2 className="font-bold text-lg flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" />Site Archetype (Preliminary Defaults)</h2>
+            <Badge variant="outline" className="text-xs text-amber-700 border-amber-200">Screening only — replaced by your actual data</Badge>
+          </div>
+          <p className="text-xs text-muted-foreground mb-4">
+            {ARCHETYPE_ASSUMPTIONS_NOTE} Assumption set <span className="font-mono">{ARCHETYPE_ASSUMPTIONS_VERSION}</span>.
+            Selecting an archetype pre-fills typical load, tariff and revenue-stream defaults for an Indicative Opportunity screen —
+            it never substitutes for actual interval data, which is required for an investment-grade result.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {SITE_ARCHETYPES.map(a => (
+              <button
+                key={a.id}
+                onClick={() => applyArchetype(a.id)}
+                className={`text-left border rounded-xl p-3 transition-colors ${archetypeId === a.id ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "border-border hover:border-primary/40 hover:bg-primary/5"}`}
+              >
+                <p className="font-semibold text-sm leading-tight">{a.label}</p>
+                <p className="text-xs text-muted-foreground mt-1 leading-snug">{a.description}</p>
+              </button>
+            ))}
+          </div>
+          {archetypeId !== "none" && (
+            <div className="mt-4 bg-muted/40 border border-border rounded-xl p-4 text-xs space-y-2">
+              <p className="font-semibold text-foreground">{getArchetype(archetypeId).label} — screening notes</p>
+              <ul className="space-y-1 text-muted-foreground">
+                {getArchetype(archetypeId).screeningNotes.map((n, i) => (
+                  <li key={i} className="flex gap-1.5"><span className="flex-shrink-0">•</span><span>{n}</span></li>
+                ))}
+              </ul>
+              <p className="text-amber-700">
+                These defaults describe a typical site of this kind, not yours. Edit every value below to match your facility,
+                and upload ~12 months of actual interval data before treating any result as decision-grade.
+              </p>
+            </div>
+          )}
+        </div>
 
         {/* ── Input Panel ───────────────────────────────────────────────── */}
         <Tabs defaultValue="site">
@@ -664,6 +724,46 @@ export default function IndustrialCalculatorPage() {
                   </div>
                 )}
               </div>
+
+              {/* EV charging optimisation */}
+              <div className="border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <Switch checked={revenue.evChargingEnabled} onCheckedChange={v => ur({ evChargingEnabled: v })} />
+                  <span className="font-medium text-sm">EV Charging Optimisation</span>
+                  <Badge variant="outline" className="text-xs text-amber-700 border-amber-200">Market-facing (shift) + Deterministic (buffer)</Badge>
+                </div>
+                {revenue.evChargingEnabled && (
+                  <>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                      <Num label="Charger capacity" value={revenue.evChargerCapacityKw} onChange={v => ur({ evChargerCapacityKw: v })} unit="kW" min={0} tip="Total installed EV charger capacity on site (sum of charger nameplate kW)." />
+                      <Num label="Annual charging energy" value={revenue.evAnnualChargingMWh} onChange={v => ur({ evAnnualChargingMWh: v })} unit="MWh/yr" min={0} tip="Total annual energy delivered to EVs. From charger management system data or estimate." />
+                      <Num label="Shiftable share" value={revenue.evShiftableSharePct} onChange={v => ur({ evShiftableSharePct: v })} unit="%" min={0} max={100} tip="Share of charging energy that can be time-shifted to cheap hours via the battery (depot/overnight charging is highly shiftable; public fast charging is not)." />
+                      <Num label="Peak buffer" value={revenue.evPeakBufferKw} onChange={v => ur({ evPeakBufferKw: v })} unit="kW" min={0} max={revenue.evChargerCapacityKw} tip="Charger peak kW the battery buffers away from the grid connection, valued at your demand charge. Shares the battery's power budget with peak shaving and reserves — the engine derates automatically if oversubscribed." hint={`Battery power: ${(battery.ratedPowerMW * 1000).toFixed(0)} kW`} />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Shifted energy is valued at the arbitrage spread net of round-trip losses and shares the annual cycle budget;
+                      buffered kW is valued at the demand charge and shares the power budget. No double counting with peak shaving or arbitrage.
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {/* Resilience (customer-declared) */}
+              <div className="border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <Switch checked={revenue.resilienceEnabled} onCheckedChange={v => ur({ resilienceEnabled: v })} />
+                  <span className="font-medium text-sm">Resilience / Backup Value (optional)</span>
+                  <Badge variant="outline" className="text-xs text-blue-700 border-blue-200">Customer-declared</Badge>
+                </div>
+                {revenue.resilienceEnabled && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <Num label="Declared annual value" value={revenue.resilienceValueEur_year} onChange={v => ur({ resilienceValueEur_year: v })} unit="€/yr" step={1000} min={0} tip="YOUR estimate of the annual value of outage protection (avoided downtime cost × expected outage hours). The engine never invents this figure — it is passed through exactly as you declare it and is excluded from market-scenario variation." />
+                    <p className="text-xs text-muted-foreground self-end pb-1">
+                      Only enter a value you can defend from your own downtime cost data. Left at zero, resilience contributes nothing to the business case.
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Reserve markets */}
@@ -767,6 +867,30 @@ export default function IndustrialCalculatorPage() {
           </TabsContent>
         </Tabs>
 
+        {/* ── Confidence Level ─────────────────────────────────────────────── */}
+        <div className={`border rounded-2xl p-5 ${result.confidence.level === "investment_grade" ? "bg-green-50 border-green-200" : result.confidence.level === "detailed" ? "bg-blue-50 border-blue-200" : "bg-amber-50 border-amber-200"}`}>
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <Shield className={`w-5 h-5 ${result.confidence.level === "investment_grade" ? "text-green-700" : result.confidence.level === "detailed" ? "text-blue-700" : "text-amber-700"}`} />
+            <h2 className="font-bold text-lg">Result Confidence: {result.confidence.label}</h2>
+            <Badge variant="outline" className="text-xs font-mono">{result.assumptionsVersion}</Badge>
+          </div>
+          {result.confidence.notes.map((n, i) => (
+            <p key={i} className="text-sm text-foreground/80 mb-1">{n}</p>
+          ))}
+          {result.confidence.missingForNextLevel.length > 0 && (
+            <div className="mt-2">
+              <p className="text-xs font-semibold text-foreground/70 mb-1">
+                To reach {result.confidence.level === "indicative" ? "Detailed Feasibility / Investment-Grade Analysis" : "Investment-Grade Analysis"}, provide:
+              </p>
+              <ul className="space-y-1">
+                {result.confidence.missingForNextLevel.map((m, i) => (
+                  <li key={i} className="text-xs text-foreground/70 flex gap-1.5"><span className="flex-shrink-0">→</span><span>{m}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
         {/* ── Key Metrics Bar ──────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
           <MetricCard label="Total CAPEX" value={eur(totalCapex)} sub={`€${(totalCapex / (battery.ratedEnergyMWh * 1000)).toFixed(0)}/kWh`} color="text-foreground" />
@@ -809,6 +933,9 @@ export default function IndustrialCalculatorPage() {
                   ["Grid Upgrade Deferral", base.revenueY1.gridUpgradeDeferralEur, "Deterministic"],
                   ["Self-Consumption", base.revenueY1.selfConsumptionEur, "Deterministic"],
                   ["Curtailment Reduction", base.revenueY1.curtailmentEur, "Market"],
+                  ["EV Charging — Energy Shifting", base.revenueY1.evShiftEur, "Market"],
+                  ["EV Charging — Peak Buffering", base.revenueY1.evBufferEur, "Deterministic"],
+                  ["Resilience (customer-declared)", base.revenueY1.resilienceEur, "Deterministic"],
                   ...Object.entries(base.revenueY1.reserveByProduct).map(([k, v]) => [k, v, "Reserve"]),
                 ].filter(([, v]) => (v as number) > 0).map(([label, value, type]) => (
                   <tr key={label as string} className="border-b last:border-0">
@@ -923,10 +1050,30 @@ export default function IndustrialCalculatorPage() {
         <div className="bg-card border border-border rounded-2xl p-6">
           <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><Calculator className="w-5 h-5 text-primary" />Optimal Sizing Comparison</h2>
           <p className="text-xs text-muted-foreground mb-4">
-            Economic screening across five candidate sizes (±50% of entered MW, constant {durationH.toFixed(2)}h duration ratio). CAPEX scaled linearly.
+            Economic screening across candidate sizes (0.5×–2× of entered MW, constant {durationH.toFixed(2)}h duration ratio). CAPEX scaled linearly.
+            {" "}{result.sizingRecommendation.criterion}
             <strong> This is economic screening only — not electrical, grid or network engineering validation.</strong>
-            Obtain grid connection confirmation for final sizing.
+            {" "}Obtain grid connection confirmation for final sizing.
           </p>
+          {result.sizingRecommendation.notRecommended ? (
+            <div className="mb-4 bg-red-50 border border-red-200 rounded-xl p-4">
+              <p className="text-sm font-bold text-red-700 flex items-center gap-2"><AlertTriangle className="w-4 h-4" />BESS not currently recommended</p>
+              <p className="text-xs text-red-700/90 mt-1">{result.sizingRecommendation.reason}</p>
+            </div>
+          ) : result.sizingRecommendation.recommended && (
+            <div className="mb-4 bg-green-50 border border-green-200 rounded-xl p-4">
+              <p className="text-sm font-bold text-green-800 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4" />
+                Recommended size: {(result.sizingRecommendation.recommended.powerMW * 1000).toFixed(0)} kW / {(result.sizingRecommendation.recommended.energyMWh * 1000).toFixed(0)} kWh
+              </p>
+              <p className="text-xs text-green-800/90 mt-1">{result.sizingRecommendation.reason}</p>
+              <p className="text-xs text-green-800/70 mt-1">
+                CAPEX {eurFull(result.sizingRecommendation.recommended.capexEur)} · Y1 net benefit {eurFull(result.sizingRecommendation.recommended.annualNetBenefitEurY1)} ·
+                NPV {eurFull(result.sizingRecommendation.recommended.npvEur)} · IRR {result.sizingRecommendation.recommended.irrPct !== null ? pct(result.sizingRecommendation.recommended.irrPct) : "—"} ·
+                Payback {result.sizingRecommendation.recommended.simplePaybackYears !== null ? `${result.sizingRecommendation.recommended.simplePaybackYears.toFixed(1)} yr` : ">horizon"}
+              </p>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="text-xs text-muted-foreground border-b">{["Size","MW / MWh","Duration","CAPEX","Y1 Net Benefit","NPV","IRR","Payback","Notes"].map(h=><th key={h} className="text-right first:text-left pb-1.5 px-2 font-medium">{h}</th>)}</tr></thead>
@@ -934,7 +1081,7 @@ export default function IndustrialCalculatorPage() {
                 {result.sizingCandidates.map((c, i) => (
                   <tr key={i} className={`border-b last:border-0 ${c.isBaseCase ? "bg-primary/5 font-semibold" : ""}`}>
                     <td className="py-2 px-2">
-                      {c.isBaseCase ? <Badge className="text-xs">Base</Badge> : <span className="text-muted-foreground text-xs">{i < 2 ? "−" : "+"}{i === 0 ? "50%" : i === 1 ? "25%" : i === 3 ? "25%" : "50%"}</span>}
+                      {c.isBaseCase ? <Badge className="text-xs">Base</Badge> : <span className="text-muted-foreground text-xs">{[`−50%`, `−25%`, "Base", "+25%", "+50%", "+100%"][i]}</span>}
                     </td>
                     <td className="py-2 px-2 text-right">{c.powerMW.toFixed(1)} / {c.energyMWh.toFixed(1)}</td>
                     <td className="py-2 px-2 text-right">{c.durationH.toFixed(2)}h</td>
@@ -955,6 +1102,46 @@ export default function IndustrialCalculatorPage() {
             </p>
           )}
         </div>
+
+        {/* ── Capacity & Cycle Allocation ──────────────────────────────────── */}
+        {(result.allocation.powerClaimedKw > 0 || result.allocation.cyclesClaimed > 0) && (
+          <div className="bg-card border border-border rounded-2xl p-6">
+            <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><Zap className="w-5 h-5 text-primary" />Capacity & Cycle Allocation (No Double Counting)</h2>
+            <p className="text-xs text-muted-foreground mb-4">
+              The same MW and the same stored MWh can only be sold once. Power-based streams share the inverter rating;
+              energy-based streams share the annual cycle budget. If claims exceed a budget, all claimants are derated proportionally.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className={`border rounded-xl p-4 ${result.allocation.powerOversubscribed ? "border-amber-300 bg-amber-50" : "border-border"}`}>
+                <p className="text-sm font-semibold mb-2">Power budget — {(result.allocation.ratedPowerMW * 1000).toFixed(0)} kW rated</p>
+                <ul className="text-xs space-y-1">
+                  <li className="flex justify-between"><span>Peak shaving</span><span className="font-medium">{result.allocation.peakShavingKw.toFixed(0)} kW</span></li>
+                  <li className="flex justify-between"><span>EV peak buffering</span><span className="font-medium">{result.allocation.evBufferKw.toFixed(0)} kW</span></li>
+                  <li className="flex justify-between"><span>Reserve commitments</span><span className="font-medium">{result.allocation.reserveCommittedKw.toFixed(0)} kW</span></li>
+                  <li className={`flex justify-between border-t pt-1 font-semibold ${result.allocation.powerOversubscribed ? "text-amber-700" : ""}`}>
+                    <span>Total claimed</span><span>{result.allocation.powerClaimedKw.toFixed(0)} kW {result.allocation.powerOversubscribed && `(derated ×${result.allocation.powerDerateFactor.toFixed(2)})`}</span>
+                  </li>
+                  <li className={`flex justify-between pt-1 ${result.allocation.demandChargeOversubscribed ? "text-amber-700 font-semibold" : "text-muted-foreground"}`}>
+                    <span>Demand-charge kW claimed (peak shaving + EV buffer)</span>
+                    <span>{result.allocation.demandChargeClaimedKw.toFixed(0)} / {result.allocation.demandChargeCapKw.toFixed(0)} kW {result.allocation.demandChargeOversubscribed && `(derated ×${result.allocation.demandChargeDerateFactor.toFixed(2)})`}</span>
+                  </li>
+                </ul>
+              </div>
+              <div className={`border rounded-xl p-4 ${result.allocation.cyclesOversubscribed ? "border-amber-300 bg-amber-50" : "border-border"}`}>
+                <p className="text-sm font-semibold mb-2">Cycle budget — {result.allocation.cycleBudgetPerYear} cycles/yr</p>
+                <ul className="text-xs space-y-1">
+                  <li className="flex justify-between"><span>Spot arbitrage</span><span className="font-medium">{result.allocation.arbitrageCyclesClaimed.toFixed(0)} cycles</span></li>
+                  <li className="flex justify-between"><span>Self-consumption shifting</span><span className="font-medium">{result.allocation.selfConsumptionCyclesClaimed.toFixed(1)} cycles</span></li>
+                  <li className="flex justify-between"><span>EV energy shifting</span><span className="font-medium">{result.allocation.evShiftCyclesClaimed.toFixed(1)} cycles</span></li>
+                  <li className="flex justify-between"><span>Reserve activation energy</span><span className="font-medium">{result.allocation.reserveActivationCyclesClaimed.toFixed(1)} cycles</span></li>
+                  <li className={`flex justify-between border-t pt-1 font-semibold ${result.allocation.cyclesOversubscribed ? "text-amber-700" : ""}`}>
+                    <span>Total claimed</span><span>{result.allocation.cyclesClaimed.toFixed(0)} cycles {result.allocation.cyclesOversubscribed && `(derated ×${result.allocation.energyDerateFactor.toFixed(2)})`}</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── Bankability Score ────────────────────────────────────────────── */}
         <div className="bg-card border border-border rounded-2xl p-6">
@@ -1033,14 +1220,14 @@ export default function IndustrialCalculatorPage() {
           </div>
         )}
 
-        {/* ── Interval Data Upload ──────────────────────────────────────────── */}
+        {/* ── Interval Data Upload & Validation ─────────────────────────────── */}
         <div className="bg-card border border-border rounded-2xl p-6">
-          <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><Upload className="w-5 h-5 text-primary" />15-Minute Interval Data (Optional)</h2>
+          <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><Upload className="w-5 h-5 text-primary" />Actual Interval Data — Required for Investment-Grade Results</h2>
           <p className="text-xs text-muted-foreground mb-4">
-            Upload site consumption data for baseline statistics. Expected format: CSV with a numeric consumption column in kW.
-            Supported: 15-minute (35,040 rows/year) or hourly (8,760 rows/year).
-            <strong> Aggregate-input calculations above do not require interval data</strong> and are not modified by this upload.
-            Interval-based dispatch simulation is a future capability.
+            Upload ~12 months of actual metered consumption (CSV: timestamp + kW). 15-minute resolution preferred;
+            hourly accepted as a lower-resolution preliminary input. The file is validated for coverage, completeness,
+            duplicates, gaps, DST handling and implausible values. Without validated interval data, results above remain
+            an <strong>Indicative Opportunity</strong> screen based on archetype/manual estimates.
           </p>
           <div
             className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary/40 hover:bg-primary/5 transition-colors"
@@ -1048,28 +1235,62 @@ export default function IndustrialCalculatorPage() {
           >
             <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
             <p className="text-sm font-medium">{csvName ?? "Click to upload CSV"}</p>
-            <p className="text-xs text-muted-foreground mt-1">CSV · timestamp + kW consumption · 15-min or hourly</p>
+            <p className="text-xs text-muted-foreground mt-1">CSV · timestamp + kW consumption · 15-min or hourly · ISO 8601 / dd.mm.yyyy / epoch timestamps</p>
             <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleCsv} />
           </div>
           {csvError && <p className="text-sm text-red-600 mt-2 flex items-center gap-1"><AlertCircle className="w-4 h-4" />{csvError}</p>}
-          {csvStats && (
-            <div className="mt-4 bg-green-50 border border-green-200 rounded-xl p-4">
-              <p className="text-sm font-semibold text-green-800 mb-2 flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />{csvStats.coverageNote} — {csvStats.intervalMinutes}-minute intervals</p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+          {csvReport && (
+            <div className={`mt-4 border rounded-xl p-4 ${csvReport.ok ? "bg-green-50 border-green-200" : "bg-amber-50 border-amber-200"}`}>
+              <p className={`text-sm font-semibold mb-2 flex items-center gap-1 ${csvReport.ok ? "text-green-800" : "text-amber-800"}`}>
+                {csvReport.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                {csvReport.ok
+                  ? `Validation passed — ${csvReport.resolution === "15min" ? "15-minute" : "hourly"} data, investment-grade eligible`
+                  : "Validation issues found — data usable for Detailed Feasibility only"}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
                 {[
-                  ["Rows", csvStats.rowCount.toLocaleString()],
-                  ["Total", `${csvStats.totalMWh.toFixed(1)} MWh/yr`],
-                  ["Peak", `${csvStats.peakKw.toFixed(0)} kW`],
-                  ["Minimum", `${csvStats.minKw.toFixed(0)} kW`],
-                  ["Average", `${csvStats.avgKw.toFixed(0)} kW`],
-                  ["Load Factor", pct(csvStats.loadFactor * 100)],
+                  ["Points", csvReport.points.toLocaleString()],
+                  ["Coverage", `${csvReport.coverageDays} days`],
+                  ["Complete", `${csvReport.completenessPct.toFixed(1)}%`],
+                  ["Resolution", csvReport.resolution === "15min" ? "15 min" : csvReport.resolution],
+                  ["Peak", `${csvReport.peakKw.toFixed(0)} kW`],
+                  ["Average", `${csvReport.averageKw.toFixed(0)} kW`],
+                  ["Energy", `${csvReport.totalMWh.toFixed(1)} MWh`],
+                  ["Load factor", pct(csvReport.loadFactorPct)],
                 ].map(([l, v]) => (
-                  <div key={l} className="text-center"><p className="text-muted-foreground">{l}</p><p className="font-semibold text-green-900">{v}</p></div>
+                  <div key={l as string} className="text-center"><p className="text-muted-foreground">{l}</p><p className="font-semibold">{v}</p></div>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground mt-2">These statistics are for baseline reference only. They do not affect the financial model above. Interval-based dispatch optimisation is not yet implemented.</p>
+              {csvReport.issues.length > 0 && (
+                <ul className="mt-3 space-y-1.5 border-t border-current/10 pt-3">
+                  {csvReport.issues.map((iss, i) => (
+                    <li key={i} className={`text-xs flex gap-1.5 ${iss.severity === "error" ? "text-red-700" : iss.severity === "warning" ? "text-amber-700" : "text-muted-foreground"}`}>
+                      {iss.severity === "error" ? <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" /> : <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />}
+                      <span>{iss.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <Button size="sm" variant="outline" onClick={applyMeasuredStats}>
+                  Apply measured consumption, peak & load factor to inputs
+                </Button>
+                <p className="text-xs text-muted-foreground">Measured data replaces archetype/manual estimates in the Site &amp; Load tab.</p>
+              </div>
             </div>
           )}
+          {/* Tariff confirmation gate for investment grade */}
+          <div className="mt-4 flex items-start gap-3 border-t pt-4">
+            <Switch checked={tariffConfirmed} onCheckedChange={setTariffConfirmed} />
+            <div>
+              <p className="text-sm font-medium">Tariff & project assumptions confirmed</p>
+              <p className="text-xs text-muted-foreground">
+                Confirm that the energy tariff, demand charge, CAPEX and OPEX entered above are taken from actual bills,
+                contracts or supplier quotes — not estimates. Required (together with validated interval data) for an
+                Investment-Grade Analysis label.
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* ── Accuracy & Methodology ───────────────────────────────────────── */}

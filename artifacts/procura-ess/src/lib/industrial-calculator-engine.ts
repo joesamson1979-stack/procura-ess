@@ -12,6 +12,13 @@
  *   Time    → hours or years as noted
  */
 
+/**
+ * Versioned assumption set. Bump whenever scenario factors, allocation rules
+ * or stream formulas change, so stored results are traceable. Values are
+ * planning assumptions until actual supplier/RFQ data replaces them.
+ */
+export const ENGINE_ASSUMPTIONS_VERSION = "2026.08-i2";
+
 // ─── Input Types ──────────────────────────────────────────────────────────────
 
 export interface SiteInputs {
@@ -116,6 +123,15 @@ export interface RevenueInputs {
   curtailmentEnabled: boolean;
   curtailmentMWhPerYear: number;
   curtailmentValueEur_MWh: number;
+  /** EV charging optimisation — buffering charger peaks + shifting charging energy to cheap hours. */
+  evChargingEnabled: boolean;
+  evChargerCapacityKw: number;         // installed charger capacity at the site
+  evAnnualChargingMWh: number;         // annual EV charging energy
+  evShiftableSharePct: number;         // % of charging energy that can be time-shifted
+  evPeakBufferKw: number;              // charger peak the battery buffers (kW)
+  /** Resilience — OPTIONAL, customer-declared value only. Never estimated by the engine. */
+  resilienceEnabled: boolean;
+  resilienceValueEur_year: number;     // customer-declared avoided-outage value €/yr
   reserveServices: ReserveServiceInputs[];
 }
 
@@ -136,9 +152,53 @@ export interface RevenueBreakdown {
   gridUpgradeDeferralEur: number;
   selfConsumptionEur: number;
   curtailmentEur: number;
+  /** EV energy shifting (cycle-budget, scales with usable capacity). */
+  evShiftEur: number;
+  /** EV peak buffering (power-budget, demand-charge based, flat). */
+  evBufferEur: number;
+  /** Sum of evShiftEur + evBufferEur, kept for display totals. */
+  evChargingEur: number;
+  resilienceEur: number;
   reserveByProduct: Record<string, number>;
   reserveTotalEur: number;
   totalEur: number;
+}
+
+/**
+ * Shared-resource allocation: one battery has one power rating and one daily
+ * cycle budget. Competing streams are derated so the same MW / MWh is never
+ * sold twice. The allocation is reported transparently.
+ */
+export interface CapacityAllocation {
+  ratedPowerMW: number;
+  /** kW-budget claims (power-based streams). */
+  peakShavingKw: number;
+  evBufferKw: number;
+  reserveCommittedKw: number;
+  powerClaimedKw: number;
+  powerOversubscribed: boolean;
+  /** Derate applied to all power-based streams when oversubscribed (claims scaled to fit). */
+  powerDerateFactor: number;
+  /**
+   * Demand-charge budget: peak shaving and EV buffering both monetise a
+   * reduction of the SAME site-meter peak. Their combined monetisable kW is
+   * capped at the site peak demand; both streams share this derate.
+   */
+  demandChargeClaimedKw: number;
+  demandChargeCapKw: number;
+  demandChargeOversubscribed: boolean;
+  demandChargeDerateFactor: number;
+  /** Cycle-budget claims (energy-based streams), equivalent full cycles/yr. */
+  cycleBudgetPerYear: number;
+  arbitrageCyclesClaimed: number;
+  selfConsumptionCyclesClaimed: number;
+  evShiftCyclesClaimed: number;
+  reserveActivationCyclesClaimed: number;
+  cyclesClaimed: number;
+  cyclesOversubscribed: boolean;
+  /** Derate applied to all energy-based streams when cycle budget exceeded. */
+  energyDerateFactor: number;
+  notes: string[];
 }
 
 export interface YearlyData {
@@ -203,10 +263,46 @@ export interface SizingCandidate {
   conflictNote: string;
 }
 
+// ─── Confidence / Result Levels ──────────────────────────────────────────────
+
+export type ConfidenceLevel = "indicative" | "detailed" | "investment_grade";
+
+/** Minimal shape of an interval-data validation report the engine needs (see interval-data.ts). */
+export interface IntervalDataStatus {
+  ok: boolean;                 // passed validation (investment-grade eligible)
+  resolution: "15min" | "hourly" | "unknown";
+  coverageMonths: number;
+  completenessPct: number;
+  errorCount: number;
+  warningCount: number;
+}
+
+export interface ConfidenceAssessment {
+  level: ConfidenceLevel;
+  label: string;
+  /** What is still missing to reach the next level (empty at investment grade). */
+  missingForNextLevel: string[];
+  notes: string[];
+}
+
+export interface SizingRecommendation {
+  /** null when no candidate clears the investment threshold. */
+  recommended: SizingCandidate | null;
+  /** true → "BESS not currently recommended" outcome. */
+  notRecommended: boolean;
+  reason: string;
+  /** Ranking criterion, stated explicitly. */
+  criterion: string;
+}
+
 export interface IndustrialResult {
+  assumptionsVersion: string;
   totalCapexEur: number;
   scenarios: [ScenarioOutput, ScenarioOutput, ScenarioOutput];
   sizingCandidates: SizingCandidate[];
+  sizingRecommendation: SizingRecommendation;
+  allocation: CapacityAllocation;
+  confidence: ConfidenceAssessment;
   bankability: BankabilityScore;
   warnings: string[];
   totalCommittedReserveMW: number;
@@ -315,15 +411,29 @@ function capacityFraction(battery: BatteryInputs, year: number): number {
   return Math.max(floor, Math.pow(1 - deg, year));
 }
 
-/** Annual throughput in MWh from arbitrage only (used for variable O&M and cycling). */
-function arbitrageThroughput(battery: BatteryInputs, revenue: RevenueInputs, capFraction: number): number {
-  if (!revenue.arbitrageEnabled) return 0;
+/**
+ * Annual throughput in MWh from battery-cycling energy streams: arbitrage,
+ * self-consumption shifting, and EV energy shifting. Reserve activation
+ * energy is added separately via reserveActivationThroughput at every call
+ * site — it is NOT included here, to avoid double counting.
+ * Kept consistent with the cycle-budget claims in computeAllocation.
+ */
+function arbitrageThroughput(inputs: IndustrialInputs, capFraction: number): number {
+  const { battery, revenue, site } = inputs;
   const usable = computeUsableMWh(battery) * capFraction;
   const rte = battery.roundTripEfficiencyPct / 100;
   const avail = battery.availabilityPct / 100;
+  const arbCycles = revenue.arbitrageEnabled ? revenue.arbitrageCyclesPerYear : 0;
+  const evShiftMWh = revenue.evChargingEnabled
+    ? revenue.evAnnualChargingMWh * (revenue.evShiftableSharePct / 100)
+    : 0;
+  const scShiftMWh = revenue.selfConsumptionEnabled
+    ? (site.solarAnnualMWh + site.windAnnualMWh) * (revenue.selfConsumptionImprovementPct / 100)
+    : 0;
+  const extraCycles = usable > 0 ? (evShiftMWh + scShiftMWh) / usable : 0;
   // Each cycle: charge usable/rte MWh in + discharge usable MWh out
   // throughput = (usable/rte + usable) × cycles × avail  [conservative total throughput]
-  return usable * (1 + 1 / (rte > 0 ? rte : 1)) * revenue.arbitrageCyclesPerYear * avail;
+  return usable * (1 + 1 / (rte > 0 ? rte : 1)) * (arbCycles + extraCycles) * avail;
 }
 
 function reserveActivationThroughput(revenue: RevenueInputs): number {
@@ -332,28 +442,121 @@ function reserveActivationThroughput(revenue: RevenueInputs): number {
     .reduce((sum, s) => sum + s.activationEnergyMWhPerYear, 0);
 }
 
+/**
+ * Compute the shared-resource allocation for the entered configuration.
+ * Power-based streams (peak shaving, EV buffering, reserve commitments) share
+ * the rated MW; energy-based streams (arbitrage, self-consumption shifting,
+ * EV energy shifting) share the annual cycle budget. When claims exceed the
+ * budget, ALL claimants in that budget are scaled down proportionally and the
+ * derate factor is reported — the same MW/MWh is never monetised twice.
+ */
+export function computeAllocation(inputs: IndustrialInputs): CapacityAllocation {
+  const { battery, revenue, site } = inputs;
+  const notes: string[] = [];
+  const ratedKw = battery.ratedPowerMW * 1_000;
+  const usable = computeUsableMWh(battery);
+
+  // ── Power budget ──
+  const peakShavingKw = revenue.peakReductionEnabled
+    ? Math.min(revenue.reduciblePeakKw, ratedKw)
+    : 0;
+  const evBufferKw = revenue.evChargingEnabled
+    ? Math.min(revenue.evPeakBufferKw, ratedKw)
+    : 0;
+  const reserveCommittedKw =
+    revenue.reserveServices.filter(s => s.enabled).reduce((s, x) => s + x.committedMW, 0) * 1_000;
+  const powerClaimedKw = peakShavingKw + evBufferKw + reserveCommittedKw;
+  const powerOversubscribed = powerClaimedKw > ratedKw;
+  const powerDerateFactor = powerOversubscribed ? ratedKw / powerClaimedKw : 1.0;
+  if (powerOversubscribed) {
+    notes.push(
+      `Power-based streams claim ${Math.round(powerClaimedKw)} kW against a ${Math.round(ratedKw)} kW rating — all power-based revenues derated ×${powerDerateFactor.toFixed(2)} to prevent double-counting the same inverter capacity.`,
+    );
+  }
+
+  // ── Demand-charge budget ──
+  // Peak shaving and EV buffering both monetise a reduction of the SAME
+  // site-meter peak at the same demand charge. Combined monetisable kW cannot
+  // exceed the site peak demand itself.
+  const demandChargeCapKw = site.peakDemandKw;
+  const demandChargeClaimedKw = peakShavingKw + evBufferKw;
+  const demandChargeOversubscribed = demandChargeClaimedKw > demandChargeCapKw;
+  const demandChargeDerateFactor = demandChargeOversubscribed
+    ? demandChargeCapKw / Math.max(1e-9, demandChargeClaimedKw)
+    : 1.0;
+  if (demandChargeOversubscribed) {
+    notes.push(
+      `Peak shaving (${Math.round(peakShavingKw)} kW) and EV buffering (${Math.round(evBufferKw)} kW) together claim more demand-charge reduction than the site's ${Math.round(demandChargeCapKw)} kW metered peak — both derated ×${demandChargeDerateFactor.toFixed(2)}; the same avoided kW is never paid twice.`,
+    );
+  }
+
+  // ── Cycle budget ──
+  const cycleBudgetPerYear = battery.maxCyclesPerYear;
+  const arbitrageCyclesClaimed = revenue.arbitrageEnabled ? revenue.arbitrageCyclesPerYear : 0;
+  const totalRenewableMWh = site.solarAnnualMWh + site.windAnnualMWh;
+  const scShiftMWh = revenue.selfConsumptionEnabled
+    ? totalRenewableMWh * (revenue.selfConsumptionImprovementPct / 100)
+    : 0;
+  const selfConsumptionCyclesClaimed = usable > 0 ? scShiftMWh / usable : 0;
+  const evShiftMWh = revenue.evChargingEnabled
+    ? revenue.evAnnualChargingMWh * (revenue.evShiftableSharePct / 100)
+    : 0;
+  const evShiftCyclesClaimed = usable > 0 ? evShiftMWh / usable : 0;
+  const reserveActivationMWh = revenue.reserveServices
+    .filter(s => s.enabled && s.activationEnergyEnabled)
+    .reduce((s, x) => s + x.activationEnergyMWhPerYear, 0);
+  const reserveActivationCyclesClaimed = usable > 0 ? reserveActivationMWh / usable : 0;
+  const cyclesClaimed =
+    arbitrageCyclesClaimed + selfConsumptionCyclesClaimed + evShiftCyclesClaimed + reserveActivationCyclesClaimed;
+  const cyclesOversubscribed = cyclesClaimed > cycleBudgetPerYear;
+  const energyDerateFactor = cyclesOversubscribed ? cycleBudgetPerYear / cyclesClaimed : 1.0;
+  if (cyclesOversubscribed) {
+    notes.push(
+      `Energy-based streams claim ${Math.round(cyclesClaimed)} equivalent cycles/yr against a ${cycleBudgetPerYear}-cycle budget — all energy-based revenues derated ×${energyDerateFactor.toFixed(2)}; the same stored MWh is never sold to two streams.`,
+    );
+  }
+
+  return {
+    ratedPowerMW: battery.ratedPowerMW,
+    peakShavingKw, evBufferKw, reserveCommittedKw,
+    powerClaimedKw, powerOversubscribed, powerDerateFactor,
+    demandChargeClaimedKw, demandChargeCapKw, demandChargeOversubscribed, demandChargeDerateFactor,
+    cycleBudgetPerYear, arbitrageCyclesClaimed, selfConsumptionCyclesClaimed,
+    evShiftCyclesClaimed, reserveActivationCyclesClaimed,
+    cyclesClaimed, cyclesOversubscribed, energyDerateFactor,
+    notes,
+  };
+}
+
 /** Revenue breakdown for Year 1 at a given set of scenario factors. */
 function computeRevenueY1(
   inputs: IndustrialInputs,
   factors: ScenarioFactors,
   capFraction = 1.0,
+  allocation?: CapacityAllocation,
 ): RevenueBreakdown {
   const { battery, revenue, site } = inputs;
+  const alloc = allocation ?? computeAllocation(inputs);
+  const pDerate = alloc.powerDerateFactor;
+  const eDerate = alloc.energyDerateFactor;
+  const dDerate = alloc.demandChargeDerateFactor;
   const usable = computeUsableMWh(battery) * capFraction;
   const rte = battery.roundTripEfficiencyPct / 100;
   const avail = battery.availabilityPct / 100;
 
-  // 1. Arbitrage — market-facing, scales with usable energy
+  // 1. Arbitrage — market-facing, scales with usable energy; shares the cycle budget
   const arbitrageEur = revenue.arbitrageEnabled
-    ? usable * rte * revenue.arbitrageCyclesPerYear * revenue.arbitrageDiffEur_kWh * 1_000 * avail * factors.arbitrage
+    ? usable * rte * revenue.arbitrageCyclesPerYear * revenue.arbitrageDiffEur_kWh * 1_000 * avail * factors.arbitrage * eDerate
     : 0;
 
-  // 2. Peak demand reduction — deterministic, power-based (kW × EUR/kW/month × 12)
+  // 2. Peak demand reduction — deterministic, power-based (kW × EUR/kW/month × 12); shares the power budget
   const peakReductionEur = revenue.peakReductionEnabled
     ? Math.min(revenue.reduciblePeakKw, battery.ratedPowerMW * 1_000) *
       revenue.demandChargeEur_kW_month *
       12 *
-      factors.demandReduction
+      factors.demandReduction *
+      pDerate *
+      dDerate
     : 0;
 
   // 3. Grid upgrade deferral — deterministic, annualised
@@ -362,21 +565,50 @@ function computeRevenueY1(
       ? safeDiv(revenue.deferredUpgradeCostEur, revenue.deferralYears) * factors.gridUpgrade
       : 0;
 
-  // 4. Solar/wind self-consumption — deterministic (generation is predictable)
+  // 4. Solar/wind self-consumption — deterministic (generation is predictable);
+  //    stored energy passes through the battery, so RTE losses apply, and the
+  //    stream shares the cycle budget with arbitrage / EV shifting.
   const totalRenewableMWh = site.solarAnnualMWh + site.windAnnualMWh;
   const selfConsumptionEur =
     revenue.selfConsumptionEnabled && totalRenewableMWh > 0
       ? totalRenewableMWh *
         (revenue.selfConsumptionImprovementPct / 100) *
+        rte * // round-trip loss on stored energy
         1_000 * // MWh → kWh
         Math.max(0, revenue.gridPurchasePriceEur_kWh - revenue.exportRateEur_kWh) *
         avail *
-        factors.selfConsumption
+        factors.selfConsumption *
+        eDerate
       : 0;
 
   // 5. Curtailment reduction — market/site dependent
   const curtailmentEur = revenue.curtailmentEnabled
     ? revenue.curtailmentMWhPerYear * revenue.curtailmentValueEur_MWh * avail * factors.curtailment
+    : 0;
+
+  // 5b. EV charging optimisation — two components, each tied to a shared budget:
+  //     (a) energy shifting: shiftable charging MWh moved to cheap hours at the
+  //         arbitrage spread, net of RTE (cycle budget, market-facing);
+  //     (b) peak buffering: buffered charger kW valued at the demand charge
+  //         (power budget, deterministic) — only when peak shaving is NOT
+  //         already claiming the same kW reduction value stream.
+  const evShiftMWh = revenue.evChargingEnabled
+    ? revenue.evAnnualChargingMWh * (revenue.evShiftableSharePct / 100)
+    : 0;
+  const evShiftEur = revenue.evChargingEnabled
+    ? evShiftMWh * rte * revenue.arbitrageDiffEur_kWh * 1_000 * avail * factors.arbitrage * eDerate
+    : 0;
+  const evBufferEur = revenue.evChargingEnabled
+    ? Math.min(revenue.evPeakBufferKw, battery.ratedPowerMW * 1_000) *
+      revenue.demandChargeEur_kW_month * 12 * pDerate * dDerate
+    : 0;
+  const evChargingEur = evShiftEur + evBufferEur;
+
+  // 5c. Resilience — OPTIONAL customer-declared value, passed through verbatim.
+  //     The engine never invents an outage value; it is excluded from
+  //     market-scenario scaling (it is not a market revenue).
+  const resilienceEur = revenue.resilienceEnabled
+    ? Math.max(0, revenue.resilienceValueEur_year)
     : 0;
 
   // 6. Reserve services — capacity price-based (EUR/MW,h × eligible hours)
@@ -388,10 +620,12 @@ function computeRevenueY1(
     const adjPrice = svc.capacityPriceEur_MW_h * factors.reservePrice;
     const adjHours = svc.eligibleHoursPerYear * factors.reserveHours;
     const netShare = 1 - svc.aggregatorSharePct / 100;
-    const capacityRev = eligMW * adjPrice * adjHours * netShare;
+    // Reserve commitments share the power budget with peak shaving / EV buffering.
+    const capacityRev = eligMW * adjPrice * adjHours * netShare * pDerate;
     const activationRev =
       svc.activationEnergyEnabled
-        ? svc.activationEnergyMWhPerYear * svc.activationEnergyRevenueEur_MWh * netShare
+        // Activation energy cycles the battery, so it shares the cycle budget.
+        ? svc.activationEnergyMWhPerYear * svc.activationEnergyRevenueEur_MWh * netShare * eDerate
         : 0;
     const total = capacityRev + activationRev;
     reserveByProduct[svc.product] = total;
@@ -404,6 +638,8 @@ function computeRevenueY1(
     gridUpgradeDeferralEur +
     selfConsumptionEur +
     curtailmentEur +
+    evChargingEur +
+    resilienceEur +
     reserveTotalEur;
 
   return {
@@ -412,6 +648,10 @@ function computeRevenueY1(
     gridUpgradeDeferralEur,
     selfConsumptionEur,
     curtailmentEur,
+    evShiftEur,
+    evBufferEur,
+    evChargingEur,
+    resilienceEur,
     reserveByProduct,
     reserveTotalEur,
     totalEur,
@@ -483,7 +723,7 @@ function buildYearlyData(
   // Year 1 base metrics (for energy-scaling)
   const revenueY1 = computeRevenueY1(inputs, factors, 1.0);
   const throughputY1 =
-    arbitrageThroughput(inputs.battery, inputs.revenue, 1.0) +
+    arbitrageThroughput(inputs, 1.0) +
     reserveActivationThroughput(inputs.revenue);
   const opexY1 = computeOpex(inputs, totalCapex, throughputY1);
   const usableY1 = computeUsableMWh(inputs.battery);
@@ -503,6 +743,10 @@ function buildYearlyData(
       gridUpgradeDeferralEur: revenueY1.gridUpgradeDeferralEur, // amortised fixed
       selfConsumptionEur: revenueY1.selfConsumptionEur * capFrac,
       curtailmentEur: revenueY1.curtailmentEur,           // site-level, not battery-energy-limited
+      evShiftEur: revenueY1.evShiftEur * capFrac,         // energy-based, scales with usable capacity
+      evBufferEur: revenueY1.evBufferEur,                 // power/demand-charge-based, flat
+      evChargingEur: revenueY1.evShiftEur * capFrac + revenueY1.evBufferEur,
+      resilienceEur: revenueY1.resilienceEur,             // customer-declared, fixed
       reserveByProduct: Object.fromEntries(
         Object.entries(revenueY1.reserveByProduct).map(([k, v]) => [k, v]), // power-based
       ),
@@ -515,10 +759,12 @@ function buildYearlyData(
       scaledRev.gridUpgradeDeferralEur +
       scaledRev.selfConsumptionEur +
       scaledRev.curtailmentEur +
+      scaledRev.evChargingEur +
+      scaledRev.resilienceEur +
       scaledRev.reserveTotalEur;
 
     const throughput =
-      arbitrageThroughput(inputs.battery, inputs.revenue, capFrac) +
+      arbitrageThroughput(inputs, capFrac) +
       reserveActivationThroughput(inputs.revenue);
     const opex = computeOpex(inputs, totalCapex, throughput);
     const net = scaledRev.totalEur - opex;
@@ -571,7 +817,7 @@ function buildScenario(
 
   const revenueY1 = computeRevenueY1(inputs, factors, 1.0);
   const throughputY1 =
-    arbitrageThroughput(inputs.battery, inputs.revenue, 1.0) +
+    arbitrageThroughput(inputs, 1.0) +
     reserveActivationThroughput(inputs.revenue);
   const opexY1 = computeOpex(inputs, totalCapex, throughputY1);
   const netY1 = revenueY1.totalEur - opexY1;
@@ -632,7 +878,7 @@ function computeBankabilityScore(
   // 4. Utilization & Cycling (max 15)
   const usable = computeUsableMWh(inputs.battery);
   const throughputY1 =
-    arbitrageThroughput(inputs.battery, inputs.revenue, 1.0) +
+    arbitrageThroughput(inputs, 1.0) +
     reserveActivationThroughput(inputs.revenue);
   const equivCyclesY1 = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
   const cyclesOk = equivCyclesY1 <= inputs.battery.maxCyclesPerYear;
@@ -705,7 +951,7 @@ function buildSizingCandidates(
   const baseMW = inputs.battery.ratedPowerMW;
   const contractedMW = inputs.site.contractedCapacityKw / 1_000;
 
-  return [0.5, 0.75, 1.0, 1.25, 1.5].map(f => {
+  return [0.5, 0.75, 1.0, 1.25, 1.5, 2.0].map(f => {
     const scaledMW = Math.max(0.1, baseMW * f);
     const scaledMWh = scaledMW * durationH;
     const scaledCapex = totalCapex * f; // linear scaling assumption
@@ -726,6 +972,10 @@ function buildSizingCandidates(
         reduciblePeakKw: Math.min(
           inputs.revenue.reduciblePeakKw * f,
           inputs.site.peakDemandKw,
+        ),
+        evPeakBufferKw: Math.min(
+          inputs.revenue.evPeakBufferKw * f,
+          inputs.revenue.evChargerCapacityKw,
         ),
         reserveServices: inputs.revenue.reserveServices.map(s => ({
           ...s,
@@ -754,6 +1004,93 @@ function buildSizingCandidates(
   });
 }
 
+/**
+ * Pick the recommended size PRIMARILY on NPV (not shortest payback).
+ * A candidate must have positive NPV and not conflict with the grid
+ * connection. When nothing qualifies, the explicit outcome is
+ * "BESS not currently recommended".
+ */
+function buildSizingRecommendation(candidates: SizingCandidate[]): SizingRecommendation {
+  const criterion =
+    "Ranked by 10-year NPV at the entered discount rate (primary), IRR as tie-breaker. Payback is reported but not used for ranking.";
+  const eligible = candidates.filter(c => c.npvEur > 0 && !c.conflictsWithGrid);
+  if (eligible.length === 0) {
+    const bestAnyway = [...candidates].sort((a, b) => b.npvEur - a.npvEur)[0];
+    return {
+      recommended: null,
+      notRecommended: true,
+      reason:
+        bestAnyway && bestAnyway.npvEur <= 0
+          ? `No evaluated size achieves a positive NPV at the entered discount rate (best: ${(bestAnyway.npvEur / 1_000).toFixed(0)} k€ at ${bestAnyway.powerMW.toFixed(2)} MW / ${bestAnyway.energyMWh.toFixed(2)} MWh). A BESS is not currently recommended under these assumptions — revisit if tariffs, reserve prices or capex change.`
+          : "All positive-NPV sizes conflict with the site's contracted grid capacity. A BESS is not currently recommended without grid reinforcement.",
+      criterion,
+    };
+  }
+  const best = [...eligible].sort(
+    (a, b) => b.npvEur - a.npvEur || (b.irrPct ?? -1) - (a.irrPct ?? -1),
+  )[0];
+  return {
+    recommended: best,
+    notRecommended: false,
+    reason: `Highest NPV among evaluated sizes (${(best.npvEur / 1_000).toFixed(0)} k€ at ${best.powerMW.toFixed(2)} MW / ${best.energyMWh.toFixed(2)} MWh, ${best.durationH.toFixed(1)}h duration).`,
+    criterion,
+  };
+}
+
+// ─── Confidence / Result Level ───────────────────────────────────────────────
+
+/**
+ * Determine which result level the current data supports.
+ *  - Indicative Opportunity: basic inputs only (archetype defaults or manual estimates).
+ *  - Detailed Feasibility: useful but incomplete interval/tariff data.
+ *  - Investment-Grade Analysis: ~12 months of validated actual interval data
+ *    (15-min preferred, hourly = lower-resolution preliminary) + tariff and
+ *    project assumptions confirmed.
+ */
+export function assessConfidence(
+  inputs: IndustrialInputs,
+  interval: IntervalDataStatus | null,
+  tariffConfirmed: boolean,
+): ConfidenceAssessment {
+  const missing: string[] = [];
+  const notes: string[] = [];
+
+  const tariffProvided =
+    inputs.site.energyTariffEur_kWh > 0 && inputs.site.networkDemandChargeEur_kW_month > 0;
+
+  if (!interval || interval.coverageMonths <= 0) {
+    missing.push("Actual interval consumption data (≥12 months; 15-minute resolution preferred, hourly accepted as preliminary)");
+    if (!tariffProvided) missing.push("Site tariff data (energy tariff and network demand charge)");
+    notes.push("Result is an Indicative Opportunity screen based on defaults/estimates — suitable for deciding whether to gather data, not for investment decisions.");
+    return { level: "indicative", label: "Indicative Opportunity", missingForNextLevel: missing, notes };
+  }
+
+  // Interval data exists — investment grade only if validation passed AND
+  // tariff data is present AND tariffs/assumptions are confirmed.
+  const gradeBlockers: string[] = [];
+  if (!interval.ok) {
+    gradeBlockers.push(
+      `Interval data must pass validation (${interval.errorCount} blocking issue(s): coverage ≥12 months, ≤3% missing, no long meter gaps, no implausible values)`,
+    );
+  }
+  if (!tariffProvided) {
+    gradeBlockers.push("Site tariff data must be entered (energy tariff and network demand charge are zero/missing)");
+  }
+  if (!tariffConfirmed) {
+    gradeBlockers.push("Tariff and project assumptions must be confirmed against actual bills/quotes (mark them confirmed once checked)");
+  }
+  if (interval.resolution === "hourly") {
+    notes.push("Hourly interval data accepted as a lower-resolution preliminary input — 15-minute data is preferred; sub-hourly peaks may be underestimated.");
+  }
+
+  if (gradeBlockers.length === 0) {
+    notes.push("Investment-grade: based on ~12 months of validated actual interval data plus confirmed tariff/project assumptions. Market revenues remain estimates, not guarantees.");
+    return { level: "investment_grade", label: "Investment-Grade Analysis", missingForNextLevel: [], notes };
+  }
+  notes.push("Detailed Feasibility: real but incomplete data — a useful basis for scoping, not yet for an investment decision.");
+  return { level: "detailed", label: "Detailed Feasibility", missingForNextLevel: gradeBlockers, notes };
+}
+
 // ─── Warnings ─────────────────────────────────────────────────────────────────
 
 function collectWarnings(
@@ -771,6 +1108,20 @@ function collectWarnings(
   if (totalReserveMW > battery.ratedPowerMW) {
     warns.push(
       `Reserve commitment (${totalReserveMW.toFixed(1)} MW total across all products) exceeds battery rated power (${battery.ratedPowerMW} MW). Reduce committed MW or increase battery power rating.`,
+    );
+  }
+
+  // Aggregation requirement for small reserve assets
+  const enabledReserve = revenue.reserveServices.filter(s => s.enabled);
+  const smallReserve = enabledReserve.filter(s => s.committedMW < 1);
+  if (smallReserve.length > 0) {
+    warns.push(
+      `Reserve commitment(s) below 1 MW (${smallReserve.map(s => `${s.product}: ${(s.committedMW * 1000).toFixed(0)} kW`).join(", ")}). Fingrid's minimum bid size is 1 MW for most products — assets this size participate only through an aggregator pool. Aggregator acceptance, prequalification and pool allocation are NOT guaranteed; treat this revenue as conditional.`,
+    );
+  }
+  if (enabledReserve.length > 0) {
+    warns.push(
+      "Reserve-market revenue is never guaranteed: prices are set in competitive auctions, procurement volumes change yearly, and prequalification is required per asset. Model reserve income as conditional upside unless an aggregator contract is in place.",
     );
   }
 
@@ -811,7 +1162,7 @@ function collectWarnings(
   // Cycling
   const usable = computeUsableMWh(battery);
   const throughputY1 =
-    arbitrageThroughput(battery, revenue, 1.0) +
+    arbitrageThroughput(inputs, 1.0) +
     reserveActivationThroughput(revenue);
   const equivCycles = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
   if (equivCycles > battery.maxCyclesPerYear) {
@@ -860,8 +1211,15 @@ function collectWarnings(
 
 // ─── Main Export ──────────────────────────────────────────────────────────────
 
-export function calculateIndustrial(inputs: IndustrialInputs): IndustrialResult {
+export function calculateIndustrial(
+  inputs: IndustrialInputs,
+  options?: {
+    intervalStatus?: IntervalDataStatus | null;
+    tariffConfirmed?: boolean;
+  },
+): IndustrialResult {
   const totalCapex = computeCapex(inputs.capex);
+  const allocation = computeAllocation(inputs);
 
   const scenarios = SCENARIO_FACTORS.map(f =>
     buildScenario(inputs, totalCapex, f),
@@ -870,7 +1228,14 @@ export function calculateIndustrial(inputs: IndustrialInputs): IndustrialResult 
   const base = scenarios[1]; // Base Case
   const bankability = computeBankabilityScore(inputs, base);
   const sizingCandidates = buildSizingCandidates(inputs, totalCapex);
+  const sizingRecommendation = buildSizingRecommendation(sizingCandidates);
+  const confidence = assessConfidence(
+    inputs,
+    options?.intervalStatus ?? null,
+    options?.tariffConfirmed ?? false,
+  );
   const warnings = collectWarnings(inputs, base, totalCapex);
+  warnings.push(...allocation.notes);
 
   const totalCommittedReserveMW = inputs.revenue.reserveServices
     .filter(s => s.enabled)
@@ -878,14 +1243,18 @@ export function calculateIndustrial(inputs: IndustrialInputs): IndustrialResult 
 
   const usable = computeUsableMWh(inputs.battery);
   const throughputY1 =
-    arbitrageThroughput(inputs.battery, inputs.revenue, 1.0) +
+    arbitrageThroughput(inputs, 1.0) +
     reserveActivationThroughput(inputs.revenue);
   const annualEquivCyclesY1 = usable > 0 ? safeDiv(throughputY1 / 2, usable) : 0;
 
   return {
+    assumptionsVersion: ENGINE_ASSUMPTIONS_VERSION,
     totalCapexEur: totalCapex,
     scenarios,
     sizingCandidates,
+    sizingRecommendation,
+    allocation,
+    confidence,
     bankability,
     warnings,
     totalCommittedReserveMW,

@@ -181,6 +181,13 @@ export const INDUSTRIAL_DEFAULTS = {
     curtailmentEnabled: false,
     curtailmentMWhPerYear: 500,
     curtailmentValueEur_MWh: 50,
+    evChargingEnabled: false,
+    evChargerCapacityKw: 0,
+    evAnnualChargingMWh: 0,
+    evShiftableSharePct: 50,
+    evPeakBufferKw: 0,
+    resilienceEnabled: false,
+    resilienceValueEur_year: 0,
     reserveServices: [
       {
         product: "FCR-N" as const,
