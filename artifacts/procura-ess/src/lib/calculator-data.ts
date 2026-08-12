@@ -26,10 +26,32 @@ export const MARKET_DATA = {
     fcrD_2024_EUR_MW_year: 8200,   // provisional; prices normalising as storage grows
     fcrN_2024_EUR_MW_year: 1600,
     afrr_2024_EUR_MW_year: 4500,   // automatic FRR estimate
+
+    // ── 2025 Yearly-Market Official Results (Fingrid, avoin.fingrid.fi, CC-BY 4.0) ──
+    // Status: OFFICIAL PUBLISHED DATA — volume-weighted average prices for the annual
+    // procurement tender (not daily/hourly market). These are the confirmed 2025
+    // yearly-reserve-market results. Source: Fingrid Open Data API.
+    // NOTE: These prices are per MW of capacity per hour (€/MW,h).
+    //       FCR revenue accrues to battery power capacity (kW), NOT energy (kWh).
+    //       Correct kW-based formula is blocked pending Sprint H (OQ-1 through OQ-4).
+    //       The perKwh_base figure in vpp section remains unchanged this pass.
+    fcrN_2025_yearly_EUR_MW_h: 25.30,     // FCR-N 2025 yearly-market: €25.30/MW,h
+    fcrD_up_2025_yearly_EUR_MW_h: 4.00,   // FCR-D Up 2025 yearly-market: €4.00/MW,h
+    fcrD_down_2025_yearly_EUR_MW_h: 8.66, // FCR-D Down 2025 yearly-market: €8.66/MW,h
+    fcrN_2025_procured_MW: 52.5,          // FCR-N yearly-market volume procured (MW)
+    fcrD_up_2025_procured_MW: 292.4,      // FCR-D Up yearly-market volume procured (MW)
+    fcrD_down_2025_procured_MW: 202.6,    // FCR-D Down yearly-market volume procured (MW)
+    // ASSUMPTIONS — not yet incorporated into the revenue formula (Sprint H):
+    //   aggregator revenue share %, eligibility derating factor, stackability with
+    //   arbitrage, and whether yearly-market prices cover all 8,760 h or a subset.
+    //   None of these assumptions are used in the current calculator formula.
+
     disclaimer:
       "Reserve market revenues are market prices and fluctuate daily. " +
       "Residential participation is typically via aggregator programmes. " +
-      "Aggregators retain a share (typically 20–40%) of the revenue.",
+      "Aggregators retain a share (typically 20–40%) of the revenue. " +
+      "2025 yearly-market FCR prices are official Fingrid data (CC-BY 4.0) but " +
+      "are not yet incorporated into the calculator formula pending Sprint H review.",
   },
 
   // ── Residential VPP Revenue Estimates ────────────────────────────────────

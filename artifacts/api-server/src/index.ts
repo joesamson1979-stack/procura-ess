@@ -172,6 +172,9 @@ async function applyStartupMigration(): Promise<void> {
   // ── rfqs ─ add clerk_user_id for customer account linkage ─────────────────
   await db.execute(sql`ALTER TABLE rfqs ADD COLUMN IF NOT EXISTS clerk_user_id TEXT`);
 
+  // ── rfqs ─ add calculator_snapshot for Pass 2 snap handoff ────────────────
+  await db.execute(sql`ALTER TABLE rfqs ADD COLUMN IF NOT EXISTS calculator_snapshot JSONB`);
+
   // ── rfq_drafts — customer RFQ draft storage ───────────────────────────────
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS rfq_drafts (

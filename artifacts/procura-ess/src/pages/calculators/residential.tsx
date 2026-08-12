@@ -328,14 +328,40 @@ export default function ResidentialCalculatorPage() {
             </div>
 
             {/* CTAs */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Button asChild size="lg" className="font-semibold">
-                <Link href="/quote-request">Get Installation Quotes</Link>
-              </Button>
-              <Button asChild variant="outline" size="lg" className="font-semibold">
-                <Link href="/calculators/commercial">Commercial Calculator</Link>
-              </Button>
-            </div>
+            {(() => {
+              // Encode the current calculator state as a snap for the RFQ form pre-fill.
+              // The form decodes this at mount and pre-fills matching fields.
+              let quoteHref = "/quote-request";
+              try {
+                const snap = JSON.stringify({
+                  batteryKwh,
+                  batteryKw,
+                  annualConsumption,
+                  solarKwp,
+                  vpp,
+                  tariff,
+                  location,
+                  scenarios: result.scenarios.map(s => ({
+                    label: s.label,
+                    annualBenefit: s.annualBenefit.totalAnnualBenefitEur,
+                    paybackYears: s.paybackYears,
+                    tenYearReturn: s.tenYearReturnEur,
+                    roi10Pct: s.roi10Pct,
+                  })),
+                });
+                quoteHref = `/quote-request?from=calculator&snap=${encodeURIComponent(btoa(snap))}`;
+              } catch {}
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Button asChild size="lg" className="font-semibold">
+                    <a href={quoteHref}>Get Installation Quotes</a>
+                  </Button>
+                  <Button asChild variant="outline" size="lg" className="font-semibold">
+                    <Link href="/calculators/commercial">Commercial Calculator</Link>
+                  </Button>
+                </div>
+              );
+            })()}
           </div>
         </div>
 

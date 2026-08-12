@@ -26,27 +26,27 @@ const STATUS_BADGE: Record<string, { color: string; label: string; description: 
   New: {
     color: "bg-slate-100 text-slate-700",
     label: "New",
-    description: "Submitted, awaiting review",
+    description: "Submitted — our team will review your specification shortly. No action needed from you.",
   },
   InReview: {
     color: "bg-blue-100 text-blue-700",
     label: "In Review",
-    description: "Our team is reviewing your submission",
+    description: "Your specification is being reviewed. We may reach out if we have questions before inviting installers.",
   },
   Active: {
     color: "bg-amber-100 text-amber-700",
     label: "Active",
-    description: "Project is active and in progress",
+    description: "Vetted installers have been invited to quote. You'll be notified by email when quotes are ready to view.",
   },
   Completed: {
     color: "bg-emerald-100 text-emerald-700",
     label: "Completed",
-    description: "Project completed",
+    description: "Your project is complete. Thank you for using Procura ESS™.",
   },
   Rejected: {
     color: "bg-red-100 text-red-700",
-    label: "Rejected",
-    description: "Not progressed at this time",
+    label: "Not Progressed",
+    description: "We're unable to progress this request at this time. Contact hello@procuraess.fi if you have questions.",
   },
 };
 

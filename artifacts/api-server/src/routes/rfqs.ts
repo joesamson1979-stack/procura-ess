@@ -96,6 +96,12 @@ router.post("/rfqs", async (req, res): Promise<void> => {
     req.body.attachments != null
       ? JSON.stringify(req.body.attachments)
       : undefined;
+  // calculatorSnapshot — optional JSONB field; stored verbatim alongside surveyData.
+  // Bypasses Zod schema (same pattern as surveyData/attachments).
+  const calculatorSnapshot =
+    req.body.calculatorSnapshot != null
+      ? req.body.calculatorSnapshot
+      : undefined;
 
   // Link the authenticated customer if a Clerk session is present
   const auth = getAuth(req);
@@ -103,7 +109,7 @@ router.post("/rfqs", async (req, res): Promise<void> => {
 
   const [rfq] = await db
     .insert(rfqsTable)
-    .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments, clerkUserId })
+    .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments, clerkUserId, ...(calculatorSnapshot !== undefined && { calculatorSnapshot: JSON.stringify(calculatorSnapshot) }) } as any)
     .returning();
 
   // Send RFQ confirmation email — fire-and-forget; never blocks the response
