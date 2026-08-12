@@ -280,6 +280,15 @@ export function getArchetype(id: ArchetypeId): SiteArchetype {
 const ARCHETYPE_BENCHMARK_CAPEX_EUR_KWH = 850;
 /** Annual fixed O&M as a share of CAPEX (screening benchmark). */
 const ARCHETYPE_FIXED_OM_PCT_OF_CAPEX = 1.5;
+/**
+ * EMS / SCADA / remote-monitoring software as a share of CAPEX (screening benchmark).
+ * Derived from INDUSTRIAL_DEFAULTS: €25,000 / €15,000,000 CAPEX ≈ 0.167 %/yr.
+ * Scales the emsSoftwareEur_year default proportionally to system size so that
+ * small archetypes (e.g. 400 kW / €360k EV hub → ~€600/yr) are not saddled with
+ * the large-system default (€25,000/yr) that was calibrated for 5 MW / €15 M projects.
+ * Users retain a manual override in the OPEX panel.
+ */
+const ARCHETYPE_EMS_SOFTWARE_PCT_OF_CAPEX = 0.167;
 
 /**
  * Merge archetype defaults into a full input object.
@@ -317,6 +326,9 @@ export function applyArchetypeDefaults(
     opex: {
       ...inputs.opex,
       fixedOMEur_year: Math.round(benchmarkCapex * ARCHETYPE_FIXED_OM_PCT_OF_CAPEX / 100),
+      // Scale EMS/software proportionally to system CAPEX rather than inheriting the
+      // generic €25,000/yr industrial default (calibrated for 5 MW / €15 M systems).
+      emsSoftwareEur_year: Math.round(benchmarkCapex * ARCHETYPE_EMS_SOFTWARE_PCT_OF_CAPEX / 100),
     },
     revenue: { ...inputs.revenue, ...archetype.defaults.revenue },
   };
