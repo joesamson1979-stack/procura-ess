@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,10 @@ import { Slider } from "@/components/ui/slider";
 import { Calculator, AlertTriangle, ExternalLink, ChevronDown, ChevronUp, Info } from "lucide-react";
 import { calculateCommercial, CommercialInputs, ScenarioResult } from "@/lib/calculator-engine";
 import { MARKET_DATA } from "@/lib/calculator-data";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+interface MarketMeta { source: string; period: string; lastVerified: string | null; verifiedBy: string | null; managed: boolean; }
 
 const D = MARKET_DATA;
 
@@ -85,7 +90,7 @@ export default function CommercialCalculatorPage() {
   const [solarKwp, setSolarKwp] = useState(0);
   const [vpp, setVpp] = useState(true);
   const [location, setLocation] = useState<"south" | "central" | "north">("south");
-  const [peakDemand, setPeakDemand] = useState(200);
+
   const [operatingHours, setOperatingHours] = useState(2200);
   const [demandCharges, setDemandCharges] = useState(true);
   const [gridCapacity, setGridCapacity] = useState(150);
@@ -96,7 +101,7 @@ export default function CommercialCalculatorPage() {
     annualConsumptionKwh: annualConsumption,
     tariffType: tariff,
     solarKwp, vppParticipation: vpp, location,
-    peakDemandKw: peakDemand,
+    peakDemandKw: requiredPeak,
     operatingHoursPerYear: operatingHours,
     hasDemandCharges: demandCharges,
     gridConnectionCapacityKw: gridCapacity,
@@ -105,6 +110,16 @@ export default function CommercialCalculatorPage() {
   };
   const result = calculateCommercial(inputs);
   const base = result.scenarios[1];
+
+  const { data: marketMeta } = useQuery<MarketMeta>({
+    queryKey: ["market-data-meta"],
+    queryFn: async () => {
+      const res = await fetch(`${BASE}/api/market-data/meta`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 
   useEffect(() => {
     document.title = "Commercial ESS Payback Calculator — Procura ESS™";
@@ -133,8 +148,12 @@ export default function CommercialCalculatorPage() {
 
       <div className="container mx-auto max-w-5xl px-4 md:px-8 py-10">
         <div className="bg-muted/40 border border-border rounded-xl px-4 py-3 mb-8 flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-muted-foreground">Data: <span className="font-medium text-foreground">Fingrid Open Data, {D.meta.coveragePeriod}</span></span>
-          <span className="text-muted-foreground">Updated: <span className="font-medium">{D.meta.lastUpdated}</span></span>
+          <span className="text-muted-foreground">Data: <span className="font-medium text-foreground">Fingrid Open Data, {marketMeta?.period ?? D.meta.coveragePeriod}</span></span>
+          {marketMeta?.lastVerified ? (
+            <span className="text-muted-foreground">Verified: <span className="font-medium">{new Date(marketMeta.lastVerified).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span></span>
+          ) : (
+            <span className="text-muted-foreground">Updated: <span className="font-medium">{D.meta.lastUpdated}</span></span>
+          )}
           <a href="https://avoin.fingrid.fi/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1">Fingrid Open Data <ExternalLink className="w-3 h-3" /></a>
         </div>
 

@@ -13,7 +13,7 @@ export const MARKET_DATA = {
     avg2024_EUR_MWh: 44.5,         // 2024 calendar year average (provisional)
     peakHours_EUR_MWh: 82,         // typical weekday peak (07–09, 17–21 h) average
     offpeakHours_EUR_MWh: 24,      // typical night/weekend off-peak average
-    arbitrageDiff_EUR_kWh: 0.058,  // usable peak-to-off-peak differential after round-trip losses
+    arbitrageDiff_EUR_kWh: 0.058,  // raw wholesale spot peak-to-off-peak price differential (pre-RTE); roundTripEfficiency is applied separately in the engine
     highVolatilityDays: 45,        // days/year where differential exceeds €0.10/kWh
     dataYear: "2024",
   },

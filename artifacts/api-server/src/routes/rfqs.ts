@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { sendEmail, rfqConfirmationEmail } from "../lib/email";
 import { eq, sql, desc } from "drizzle-orm";
 import { db, rfqsTable, projectsTable } from "@workspace/db";
 import {
@@ -104,6 +105,20 @@ router.post("/rfqs", async (req, res): Promise<void> => {
     .insert(rfqsTable)
     .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments, clerkUserId })
     .returning();
+
+  // Send RFQ confirmation email — fire-and-forget; never blocks the response
+  if (rfq && parsed.data.email && parsed.data.contactName) {
+    const portalUrl = `${process.env["FRONTEND_URL"] ?? "https://procuraess.fi"}/portal`;
+    const emailPayload = rfqConfirmationEmail({
+      customerName: parsed.data.contactName,
+      rfqNumber,
+      projectType: parsed.data.customerType ?? undefined,
+      municipality: (parsed.data as any).municipality ?? undefined,
+      portalUrl,
+    });
+    emailPayload.to = parsed.data.email;
+    void sendEmail(emailPayload);
+  }
 
   res.status(201).json(rfq);
 });

@@ -1,0 +1,197 @@
+/**
+ * Procura ESS — Transactional Email Utility
+ *
+ * Fire-and-forget wrapper around an email provider REST API.
+ * A missing or invalid RESEND_API_KEY causes emails to be skipped with a
+ * warning log — database writes are NEVER rolled back due to an email failure.
+ *
+ * Provider: Resend (resend.com) — replace this file's fetch call with any
+ * provider that accepts a similar JSON payload (SendGrid, Postmark, etc.).
+ *
+ * Required environment variable: RESEND_API_KEY
+ * Optional environment variable: EMAIL_FROM  (default: noreply@procuraess.fi)
+ */
+
+import { logger } from "./logger";
+
+const API_KEY = process.env["RESEND_API_KEY"] ?? "";
+const FROM = process.env["EMAIL_FROM"] ?? "Procura ESS™ <noreply@procuraess.fi>";
+const BASE_URL = "https://api.resend.com";
+
+export interface EmailPayload {
+  to: string | string[];
+  subject: string;
+  html: string;
+  replyTo?: string;
+}
+
+/**
+ * Send a transactional email.
+ * Returns true if the send was accepted by the provider, false otherwise.
+ * NEVER throws — callers must not let email failures affect HTTP responses.
+ */
+export async function sendEmail(payload: EmailPayload): Promise<boolean> {
+  if (!API_KEY) {
+    logger.warn(
+      { to: payload.to, subject: payload.subject },
+      "[email] RESEND_API_KEY not set — email skipped"
+    );
+    return false;
+  }
+
+  try {
+    const body = {
+      from: FROM,
+      to: Array.isArray(payload.to) ? payload.to : [payload.to],
+      subject: payload.subject,
+      html: payload.html,
+      ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
+    };
+
+    const res = await fetch(`${BASE_URL}/emails`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(no body)");
+      logger.warn(
+        { to: payload.to, subject: payload.subject, status: res.status, body: text },
+        "[email] provider returned non-2xx response — email may not have been sent"
+      );
+      return false;
+    }
+
+    logger.info({ to: payload.to, subject: payload.subject }, "[email] sent successfully");
+    return true;
+  } catch (err) {
+    logger.warn({ err, to: payload.to, subject: payload.subject }, "[email] send failed — ignoring");
+    return false;
+  }
+}
+
+// ─── Email templates ──────────────────────────────────────────────────────────
+
+function baseTemplate(title: string, bodyHtml: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${title}</title>
+  <style>
+    body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; color: #1a2035; }
+    .wrapper { max-width: 600px; margin: 40px auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .header { background: #002366; padding: 28px 32px; }
+    .header-title { color: #ffffff; font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -0.3px; }
+    .body { padding: 32px; }
+    h2 { font-size: 18px; font-weight: 600; margin: 0 0 16px; color: #1a2035; }
+    p { font-size: 15px; line-height: 1.6; color: #4a5568; margin: 0 0 14px; }
+    .detail-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 20px 0; }
+    .detail-row { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; }
+    .detail-label { color: #6b7280; }
+    .detail-value { font-weight: 500; color: #1a2035; }
+    .cta { display: inline-block; background: #002366; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-size: 15px; font-weight: 600; margin: 20px 0; }
+    .footer { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 32px; font-size: 12px; color: #9ca3af; line-height: 1.5; }
+    .divider { border: none; border-top: 1px solid #e2e8f0; margin: 20px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <p class="header-title">Procura ESS™</p>
+    </div>
+    <div class="body">
+      ${bodyHtml}
+    </div>
+    <div class="footer">
+      <p>Procura ESS™ · Business ID 3469684-3 · Finland's independent battery storage marketplace</p>
+      <p>This email was sent automatically. Please do not reply directly to this message.</p>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+/** RFQ submission confirmation — sent to the customer immediately after submission. */
+export function rfqConfirmationEmail(opts: {
+  customerName: string;
+  rfqNumber: string;
+  projectType?: string;
+  municipality?: string;
+  portalUrl: string;
+}): EmailPayload {
+  const subject = `Quote request received — ${opts.rfqNumber}`;
+  const body = baseTemplate("Quote Request Received", `
+    <h2>Your quote request has been received</h2>
+    <p>Hi ${escHtml(opts.customerName)},</p>
+    <p>Thank you for submitting your battery storage installation enquiry. We have received your request and our team will review it within <strong>1 business day</strong>.</p>
+    <div class="detail-box">
+      <div class="detail-row">
+        <span class="detail-label">Reference</span>
+        <span class="detail-value">${escHtml(opts.rfqNumber)}</span>
+      </div>
+      ${opts.projectType ? `<div class="detail-row"><span class="detail-label">Project type</span><span class="detail-value">${escHtml(opts.projectType)}</span></div>` : ""}
+      ${opts.municipality ? `<div class="detail-row"><span class="detail-label">Location</span><span class="detail-value">${escHtml(opts.municipality)}</span></div>` : ""}
+    </div>
+    <h2 style="margin-top:24px;">What happens next</h2>
+    <p style="margin:0 0 6px;"><strong>Step 1 — Review</strong> (1 business day)</p>
+    <p style="color:#6b7280; font-size:14px; margin:0 0 14px;">Our team reviews your submission and packages it for installers.</p>
+    <p style="margin:0 0 6px;"><strong>Step 2 — Installer invitations</strong> (2–3 days after review)</p>
+    <p style="color:#6b7280; font-size:14px; margin:0 0 14px;">We invite 2–3 verified installers to submit sealed quotations.</p>
+    <p style="margin:0 0 6px;"><strong>Step 3 — Receive quotes</strong> (7–14 days after invitations)</p>
+    <p style="color:#6b7280; font-size:14px; margin:0 0 14px;">You compare standardised proposals and choose your preferred installer.</p>
+    <hr class="divider" />
+    <p>You can check the status of your enquiry at any time by signing in to your customer portal:</p>
+    <a href="${opts.portalUrl}" class="cta">View My Quotes →</a>
+    <p style="font-size:13px; color:#9ca3af; margin-top:16px;">Keep your reference number handy: <strong>${escHtml(opts.rfqNumber)}</strong></p>
+  `);
+  return { to: "", subject, html: body }; // caller sets `to`
+}
+
+/** Tender invitation — sent to the installer when invited to a project. */
+export function tenderInvitationEmail(opts: {
+  installerCompanyName: string;
+  installerEmail: string;
+  projectNumber: string;
+  projectType?: string;
+  municipality?: string;
+  deadline?: string;
+  portalUrl: string;
+}): EmailPayload {
+  const subject = `Tender invitation — ${opts.projectNumber}`;
+  const deadlineStr = opts.deadline
+    ? new Date(opts.deadline).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+    : "To be confirmed";
+  const body = baseTemplate("Tender Invitation", `
+    <h2>You have been invited to tender</h2>
+    <p>Hi ${escHtml(opts.installerCompanyName)},</p>
+    <p>You have been invited to submit a sealed quotation for the following project through the Procura ESS™ platform.</p>
+    <div class="detail-box">
+      <div class="detail-row">
+        <span class="detail-label">Project</span>
+        <span class="detail-value">${escHtml(opts.projectNumber)}</span>
+      </div>
+      ${opts.projectType ? `<div class="detail-row"><span class="detail-label">Type</span><span class="detail-value">${escHtml(opts.projectType)}</span></div>` : ""}
+      ${opts.municipality ? `<div class="detail-row"><span class="detail-label">Location</span><span class="detail-value">${escHtml(opts.municipality)}</span></div>` : ""}
+      <div class="detail-row">
+        <span class="detail-label">Tender deadline</span>
+        <span class="detail-value">${escHtml(deadlineStr)}</span>
+      </div>
+    </div>
+    <p>Please log in to your installer portal to review the full project specification and submit your quotation before the deadline.</p>
+    <p style="font-size:14px; color:#6b7280;">This is a <strong>sealed tender</strong>. Your quotation is confidential and will not be shared with other invited installers.</p>
+    <a href="${opts.portalUrl}" class="cta">Open Installer Portal →</a>
+    <hr class="divider" />
+    <p style="font-size:13px; color:#9ca3af;">If you do not wish to tender for this project, you can decline through the portal. No action required if you intend to submit.</p>
+  `);
+  return { to: opts.installerEmail, subject, html: body };
+}
+
+function escHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}

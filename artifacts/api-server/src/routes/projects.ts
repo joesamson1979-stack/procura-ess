@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, sql, desc, ne, inArray } from "drizzle-orm";
+import { sendEmail, tenderInvitationEmail } from "../lib/email";
 import {
   db,
   projectsTable,
@@ -206,6 +207,24 @@ router.post("/projects/:id/invitations", requireAdminAuth, async (req, res): Pro
       status: "Invited",
     })
     .returning();
+
+  // Send tender invitation email — fire-and-forget; never blocks the response
+  if (invite && app.email) {
+    const [proj] = await db
+      .select({ projectNumber: projectsTable.projectNumber, projectType: projectsTable.projectType, municipality: projectsTable.municipality })
+      .from(projectsTable)
+      .where(eq(projectsTable.id, projectId));
+    const portalUrl = `${process.env["FRONTEND_URL"] ?? "https://procuraess.fi"}/installer/portal`;
+    void sendEmail(tenderInvitationEmail({
+      installerCompanyName: app.companyName,
+      installerEmail: app.email,
+      projectNumber: proj?.projectNumber ?? `PRJ-${projectId}`,
+      projectType: proj?.projectType ?? undefined,
+      municipality: proj?.municipality ?? undefined,
+      deadline: tenderDeadline ?? undefined,
+      portalUrl,
+    }));
+  }
 
   res.status(201).json(invite);
 });

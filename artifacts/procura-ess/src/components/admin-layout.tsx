@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
 import {
   Battery, LogOut, LayoutDashboard, FileText, Factory, Box,
-  Users, FolderKanban, ClipboardList, Building2, Truck,
+  Users, FolderKanban, ClipboardList, Building2, Truck, DatabaseZap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -24,6 +24,10 @@ const CATALOGUE_ITEMS = [
 const SUPPLY_CHAIN_ITEMS = [
   { href: "/admin/installers", label: "Installers (Legacy)", icon: Building2 },
   { href: "/admin/suppliers", label: "Suppliers", icon: Truck },
+];
+
+const SETTINGS_ITEMS = [
+  { href: "/admin/market-data", label: "Market Data", icon: DatabaseZap },
 ];
 
 function NavSection({ title, items }: { title: string; items: { href: string; label: string; icon: React.ElementType }[] }) {
@@ -76,6 +80,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           <NavSection title="Catalogue" items={CATALOGUE_ITEMS} />
           <Separator className="my-2 opacity-30" />
           <NavSection title="Supply Chain" items={SUPPLY_CHAIN_ITEMS} />
+          <Separator className="my-2 opacity-30" />
+          <NavSection title="Settings" items={SETTINGS_ITEMS} />
         </div>
 
         {/* User footer */}

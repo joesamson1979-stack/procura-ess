@@ -1,42 +1,159 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { Link } from "wouter";
-import { Battery } from "lucide-react";
+import { useUser } from "@clerk/react";
+import { Battery, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+  SheetClose,
+} from "@/components/ui/sheet";
+
+const NAV_LINKS = [
+  { href: "/#journeys", label: "Solutions" },
+  { href: "/#process", label: "How It Works" },
+  { href: "/knowledge", label: "Learn" },
+  { href: "/calculators/residential", label: "Calculate" },
+  { href: "/#network", label: "For Installers" },
+];
 
 export function PublicLayout({ children }: { children: ReactNode }) {
+  const { isSignedIn } = useUser();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   return (
     <div className="min-h-screen flex flex-col bg-background font-sans">
+      {/* ── Header ─────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto h-16 max-w-6xl px-4 md:px-8 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 group outline-none">
+
+          {/* Logo */}
+          <Link href="/" className="flex items-center gap-2 group outline-none flex-shrink-0">
             <div className="bg-primary text-primary-foreground p-1.5 rounded-md">
               <Battery className="w-5 h-5" />
             </div>
             <span className="font-bold text-lg tracking-tight">Procura ESS™</span>
           </Link>
 
+          {/* Desktop nav */}
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
-            <Link href="/#journeys" className="hover:text-foreground transition-colors">Solutions</Link>
-            <Link href="/#process" className="hover:text-foreground transition-colors">How It Works</Link>
-            <Link href="/knowledge" className="hover:text-foreground transition-colors">Learn</Link>
-            <Link href="/calculators/residential" className="hover:text-foreground transition-colors">Calculate</Link>
-            <Link href="/#network" className="hover:text-foreground transition-colors">For Installers</Link>
+            {NAV_LINKS.map(({ href, label }) => (
+              <Link key={href} href={href} className="hover:text-foreground transition-colors">
+                {label}
+              </Link>
+            ))}
           </nav>
 
-          <div className="flex items-center gap-3">
-            <Link href="/installer/portal"
-              className="text-sm font-medium text-muted-foreground hover:text-foreground hidden sm:block transition-colors">
+          {/* Desktop right actions */}
+          <div className="hidden md:flex items-center gap-3">
+            {isSignedIn && (
+              <Link
+                href="/portal"
+                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                My Quotes
+              </Link>
+            )}
+            <Link
+              href="/installer/portal"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
               Installer Login
             </Link>
             <Button asChild size="sm" className="font-semibold">
               <Link href="/quote-request">Get a Quote</Link>
             </Button>
           </div>
+
+          {/* Mobile: CTA + hamburger */}
+          <div className="flex md:hidden items-center gap-2">
+            <Button asChild size="sm" className="font-semibold text-xs">
+              <Link href="/quote-request">Get a Quote</Link>
+            </Button>
+
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger asChild>
+                <button
+                  aria-label="Open navigation menu"
+                  className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+              </SheetTrigger>
+
+              <SheetContent side="right" className="w-72 p-0">
+                <div className="flex flex-col h-full">
+                  {/* Sheet header */}
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                    <Link
+                      href="/"
+                      className="flex items-center gap-2"
+                      onClick={() => setMobileOpen(false)}
+                    >
+                      <div className="bg-primary text-primary-foreground p-1.5 rounded-md">
+                        <Battery className="w-4 h-4" />
+                      </div>
+                      <span className="font-bold tracking-tight">Procura ESS™</span>
+                    </Link>
+                    <SheetClose asChild>
+                      <button aria-label="Close menu" className="p-1 text-muted-foreground hover:text-foreground">
+                        <X className="w-5 h-5" />
+                      </button>
+                    </SheetClose>
+                  </div>
+
+                  {/* Nav links */}
+                  <nav className="flex flex-col p-4 gap-1 flex-1">
+                    {NAV_LINKS.map(({ href, label }) => (
+                      <Link
+                        key={href}
+                        href={href}
+                        onClick={() => setMobileOpen(false)}
+                        className="px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                      >
+                        {label}
+                      </Link>
+                    ))}
+
+                    <div className="my-2 border-t border-border" />
+
+                    {isSignedIn && (
+                      <Link
+                        href="/portal"
+                        onClick={() => setMobileOpen(false)}
+                        className="px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                      >
+                        My Quotes
+                      </Link>
+                    )}
+                    <Link
+                      href="/installer/portal"
+                      onClick={() => setMobileOpen(false)}
+                      className="px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                    >
+                      Installer Login
+                    </Link>
+                  </nav>
+
+                  {/* Mobile CTA */}
+                  <div className="p-4 border-t border-border">
+                    <Button asChild className="w-full font-semibold">
+                      <Link href="/quote-request" onClick={() => setMobileOpen(false)}>
+                        Get a Quote
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
       </header>
 
       <main className="flex-1">{children}</main>
 
+      {/* ── Footer ─────────────────────────────────────────────────── */}
       <footer className="border-t bg-muted/40 py-12 md:py-16">
         <div className="container mx-auto max-w-6xl px-4 md:px-8">
           <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
@@ -52,6 +169,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 qualified installation quotes — for homeowners, businesses, and commercial sites.
               </p>
             </div>
+
             <div>
               <h4 className="font-semibold mb-4 text-foreground">Get Quotes</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
@@ -60,6 +178,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 <li><Link href="/#process" className="hover:text-foreground transition-colors">How It Works</Link></li>
               </ul>
             </div>
+
             <div>
               <h4 className="font-semibold mb-4 text-foreground">Learn &amp; Calculate</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
@@ -69,20 +188,22 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 <li><Link href="/knowledge/ess-glossary" className="hover:text-foreground transition-colors">ESS Glossary</Link></li>
               </ul>
             </div>
+
             <div>
               <h4 className="font-semibold mb-4 text-foreground">Installers</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li><Link href="/installer/register" className="hover:text-foreground transition-colors">Register as an Installer</Link></li>
                 <li><Link href="/installer/portal" className="hover:text-foreground transition-colors">Installer Portal Login</Link></li>
-                <li><Link href="/sign-in" className="hover:text-foreground transition-colors">Admin Login</Link></li>
               </ul>
             </div>
           </div>
+
           <div className="mt-12 pt-8 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
             <p>© {new Date().getFullYear()} Procura ESS™ · Business ID 3469684-3. All rights reserved.</p>
             <div className="flex gap-4">
-              <a href="#" className="hover:text-foreground transition-colors">Privacy Policy</a>
-              <a href="#" className="hover:text-foreground transition-colors">Terms of Service</a>
+              <Link href="/privacy-policy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
+              <Link href="/terms-of-service" className="hover:text-foreground transition-colors">Terms of Service</Link>
+              <Link href="/cookie-policy" className="hover:text-foreground transition-colors">Cookie Policy</Link>
             </div>
           </div>
         </div>

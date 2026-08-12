@@ -32,6 +32,10 @@ import KnowledgeCentrePage from './pages/knowledge/index';
 import KnowledgeArticlePage from './pages/knowledge/article';
 import ResidentialCalculatorPage from './pages/calculators/residential';
 import CommercialCalculatorPage from './pages/calculators/commercial';
+import PrivacyPolicyPage from './pages/legal/privacy-policy';
+import TermsOfServicePage from './pages/legal/terms-of-service';
+import CookiePolicyPage from './pages/legal/cookie-policy';
+import MarketDataPage from './pages/admin/market-data';
 import NotFound from './pages/not-found';
 
 const queryClient = new QueryClient();
@@ -180,6 +184,11 @@ function AppRouter() {
             <Route path="/calculators/residential" component={ResidentialCalculatorPage} />
             <Route path="/calculators/commercial" component={CommercialCalculatorPage} />
 
+            {/* Legal */}
+            <Route path="/privacy-policy" component={PrivacyPolicyPage} />
+            <Route path="/terms-of-service" component={TermsOfServicePage} />
+            <Route path="/cookie-policy" component={CookiePolicyPage} />
+
             <Route path='/sign-in/*?' component={SignInPage} />
             <Route path='/sign-up/*?' component={SignUpPage} />
 
@@ -221,6 +230,9 @@ function AppRouter() {
             </Route>
             <Route path="/admin/installer-applications/:id">
               <AdminGuard><InstallerApplicationDetailPage /></AdminGuard>
+            </Route>
+            <Route path="/admin/market-data">
+              <AdminGuard><MarketDataPage /></AdminGuard>
             </Route>
 
             <Route component={NotFound} />

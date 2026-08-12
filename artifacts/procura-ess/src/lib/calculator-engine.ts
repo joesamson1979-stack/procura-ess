@@ -135,13 +135,12 @@ function buildScenario(
     annual.demandChargeEur +
     annual.gridUpgradeAvoidedEur;
   const payback = annual.totalAnnualBenefitEur > 0 ? cost / annual.totalAnnualBenefitEur : 99;
-  // 10-year cumulative (simple, no discounting — user can apply their own discount rate)
+  // 10-year cumulative with compound capacity degradation (2.5 %/yr, floored at 70 %)
+  // Using compound model (0.975^yr) to match the degradedCapacityAtY10Kwh calculation below.
   let cum = 0;
-  let capacity = 1.0;
   for (let yr = 1; yr <= 10; yr++) {
+    const capacity = Math.max(0.7, Math.pow(1 - D.battery.annualCapacityDegradation, yr));
     cum += annual.totalAnnualBenefitEur * capacity;
-    capacity -= D.battery.annualCapacityDegradation;
-    if (capacity < 0.7) capacity = 0.7; // floor at 70% capacity
   }
   const roi = ((cum - cost) / cost) * 100;
   return { label, multiplier, annualBenefit: annual, paybackYears: Math.round(payback * 10) / 10, tenYearReturnEur: Math.round(cum - cost), roi10Pct: Math.round(roi) };
@@ -165,12 +164,18 @@ export function calculateResidential(inputs: ResidentialInputs): CalculatorResul
     buildScenario("Higher return", 1.6, baseBreakdown, inputs.installedCostEur),
   ];
   const degraded = inputs.batteryKwh * Math.pow(1 - D.battery.annualCapacityDegradation, 10);
-  const costOfDoingNothing =
-    inputs.annualConsumptionKwh *
-    (inputs.tariffType === "spot"
-      ? D.tariff.spotContractTotal_EUR_kWh_avg
-      : (inputs.fixedTariffEur ?? D.tariff.fixedContract_EUR_kWh)) *
-    0.03 * 10; // 3% average annual electricity price increase × 10 years
+  // Cost of doing nothing: cumulative extra electricity cost from 3 %/yr compounding
+  // price inflation over 10 years vs. paying today's tariff throughout.
+  // Correct formula: annualBill × Σ(k=1..10)((1.03^k) − 1)
+  const tariffRate = inputs.tariffType === "spot"
+    ? D.tariff.spotContractTotal_EUR_kWh_avg
+    : (inputs.fixedTariffEur ?? D.tariff.fixedContract_EUR_kWh);
+  const annualBill = inputs.annualConsumptionKwh * tariffRate;
+  const priceGrowthRate = 0.03;
+  const costOfDoingNothing = Array.from(
+    { length: 10 },
+    (_, k) => annualBill * (Math.pow(1 + priceGrowthRate, k + 1) - 1)
+  ).reduce((a, b) => a + b, 0);
   return {
     scenarios,
     costOfDoingNothingEur10yr: Math.round(costOfDoingNothing),
@@ -201,8 +206,12 @@ export function calculateCommercial(inputs: CommercialInputs): CalculatorResult 
     buildScenario("Higher return", 1.6, baseBreakdown, inputs.installedCostEur),
   ];
   const degraded = inputs.batteryKwh * Math.pow(1 - D.battery.annualCapacityDegradation, 10);
-  const costOfDoingNothing =
-    inputs.annualConsumptionKwh * D.tariff.spotContractTotal_EUR_kWh_avg * 0.03 * 10;
+  // Commercial cost of doing nothing — same compound formula as residential
+  const annualBillComm = inputs.annualConsumptionKwh * D.tariff.spotContractTotal_EUR_kWh_avg;
+  const costOfDoingNothing = Array.from(
+    { length: 10 },
+    (_, k) => annualBillComm * (Math.pow(1.03, k + 1) - 1)
+  ).reduce((a, b) => a + b, 0);
   return {
     scenarios,
     costOfDoingNothingEur10yr: Math.round(costOfDoingNothing),

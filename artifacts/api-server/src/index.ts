@@ -199,6 +199,19 @@ async function applyStartupMigration(): Promise<void> {
     )
   `);
 
+  // ── market_data_meta — admin-managed provenance for Fingrid/market data ──
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS market_data_meta (
+      id            SERIAL PRIMARY KEY,
+      source        TEXT NOT NULL DEFAULT 'Fingrid Open Data (avoin.fingrid.fi) — CC-BY 4.0',
+      period        TEXT NOT NULL DEFAULT '2024 calendar year (Jan–Dec 2024, provisional figures)',
+      last_verified DATE NOT NULL DEFAULT CURRENT_DATE,
+      verified_by   TEXT NOT NULL DEFAULT 'Procura ESS team',
+      notes         TEXT,
+      updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
   // ── Constraints & indexes ─────────────────────────────────────────────────
 
   // One project per RFQ (nulls permitted — manual projects have no RFQ)

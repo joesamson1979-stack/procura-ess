@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,8 @@ import { Slider } from "@/components/ui/slider";
 import { Calculator, Info, TrendingUp, AlertTriangle, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
 import { calculateResidential, ResidentialInputs, ScenarioResult } from "@/lib/calculator-engine";
 import { MARKET_DATA } from "@/lib/calculator-data";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const D = MARKET_DATA;
 
@@ -95,6 +98,16 @@ export default function ResidentialCalculatorPage() {
   const result = calculateResidential(inputs);
   const base = result.scenarios[1];
 
+  const { data: marketMeta } = useQuery<{ source: string; period: string; lastVerified: string | null; verifiedBy: string | null; managed: boolean }>({
+    queryKey: ["market-data-meta"],
+    queryFn: async () => {
+      const res = await fetch(`${BASE}/api/market-data/meta`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
   useEffect(() => {
     document.title = "Residential ESS Payback Calculator — Procura ESS™";
     const meta = document.querySelector('meta[name="description"]');
@@ -120,8 +133,12 @@ export default function ResidentialCalculatorPage() {
       <div className="container mx-auto max-w-5xl px-4 md:px-8 py-10">
         {/* Data notice */}
         <div className="bg-muted/40 border border-border rounded-xl px-4 py-3 mb-8 flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-muted-foreground">Market data: <span className="font-medium text-foreground">Fingrid Open Data, {D.meta.coveragePeriod}</span></span>
-          <span className="text-muted-foreground">Last updated: <span className="font-medium">{D.meta.lastUpdated}</span></span>
+          <span className="text-muted-foreground">Market data: <span className="font-medium text-foreground">Fingrid Open Data, {marketMeta?.period ?? D.meta.coveragePeriod}</span></span>
+          {marketMeta?.lastVerified ? (
+            <span className="text-muted-foreground">Verified: <span className="font-medium">{new Date(marketMeta.lastVerified).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span></span>
+          ) : (
+            <span className="text-muted-foreground">Last updated: <span className="font-medium">{D.meta.lastUpdated}</span></span>
+          )}
           <a href="https://avoin.fingrid.fi/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1">
             Source <ExternalLink className="w-3 h-3" />
           </a>
