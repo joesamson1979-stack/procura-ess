@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import { useUser, SignIn, SignUp } from "@clerk/react";
 
 // ─── Options ──────────────────────────────────────────────────────────────────
@@ -29,7 +30,7 @@ const SCOPE_OPTIONS = [
   { id: "other", label: "Other", desc: "" },
 ];
 
-const ESS_POWER_BANDS = ["50–100 kW", "101–250 kW", "251–500 kW", "501–750 kW", "751–1,000 kW", "Not sure — advise me"];
+const ESS_POWER_BANDS = ["50–100 kW", "101–250 kW", "251–500 kW", "501–750 kW", "751–1,000 kW", ">1,000 kW (large-scale — custom project)", "Not sure — advise me"];
 const ESS_ENERGY_BANDS = ["100–250 kWh", "251–500 kWh", "501 kWh–1 MWh", "1–2 MWh", "2–4 MWh", "Over 4 MWh", "Not sure — advise me"];
 const SOLAR_KWP = ["Up to 100 kWp", "100–250 kWp", "250–500 kWp", "500+ kWp", "Not sure — size for us"];
 const OPERATING_HOURS = ["24 / 7 continuous", "Mon–Fri daytime (8–18 h)", "Shift operations", "Seasonal / variable", "Other"];
@@ -446,28 +447,19 @@ export default function CommercialRfqForm() {
             {/* Header */}
             <div className="p-8 md:p-10 border-b border-border bg-muted/10">
               <div className="inline-flex items-center gap-2 text-xs font-medium text-primary bg-primary/10 px-3 py-1 rounded-full mb-3">
-                Commercial · 50–1,000 kW
+                Commercial · 50 kW – 1 MW+
               </div>
               <h1 className="text-3xl font-bold tracking-tight text-foreground mb-2">Commercial Energy Storage — Request a Quote</h1>
               <p className="text-muted-foreground leading-relaxed mb-5">
                 Provide project details so verified commercial installers can prepare accurate, comparable proposals. All invited installers receive the same specification.
               </p>
               {/* Progress */}
-              <div className="flex items-center gap-1 flex-wrap gap-y-2">
-                {activeIndices.map((si, idx) => (
-                  <div key={si} className="flex items-center gap-1">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0
-                      ${idx < stepIndex ? "bg-primary text-primary-foreground" :
-                        idx === stepIndex ? "bg-primary/20 text-primary border-2 border-primary" :
-                        "bg-muted text-muted-foreground"}`}>
-                      {idx < stepIndex ? "✓" : idx + 1}
-                    </div>
-                    <span className={`text-xs hidden sm:block ${idx === stepIndex ? "text-foreground font-medium" : "text-muted-foreground"}`}>
-                      {ALL_STEPS[si]}
-                    </span>
-                    {idx < totalVisible - 1 && <div className="w-4 h-px bg-border mx-1" />}
-                  </div>
-                ))}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-foreground">{ALL_STEPS[activeIndices[stepIndex]]}</span>
+                  <span className="text-muted-foreground text-xs">Step {stepIndex + 1} of {totalVisible}</span>
+                </div>
+                <Progress value={Math.round(((stepIndex + 1) / totalVisible) * 100)} className="h-2" />
               </div>
             </div>
 

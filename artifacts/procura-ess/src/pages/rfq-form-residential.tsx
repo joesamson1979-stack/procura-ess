@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2, Info } from "lucide-react";
 
 // ─── Options ──────────────────────────────────────────────────────────────────
 
@@ -355,21 +356,12 @@ export default function ResidentialRfqForm() {
                 Tell us about your property and energy goals. Verified installers will use this to prepare accurate quotes — no site visit needed for an initial price.
               </p>
               {/* Progress */}
-              <div className="flex items-center gap-1 flex-wrap gap-y-2">
-                {activeIndices.map((si, idx) => (
-                  <div key={si} className="flex items-center gap-1">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0
-                      ${idx < stepIndex ? "bg-primary text-primary-foreground" :
-                        idx === stepIndex ? "bg-primary/20 text-primary border-2 border-primary" :
-                        "bg-muted text-muted-foreground"}`}>
-                      {idx < stepIndex ? "✓" : idx + 1}
-                    </div>
-                    <span className={`text-xs hidden sm:block ${idx === stepIndex ? "text-foreground font-medium" : "text-muted-foreground"}`}>
-                      {ALL_STEPS[si]}
-                    </span>
-                    {idx < totalVisible - 1 && <div className="w-4 h-px bg-border mx-1" />}
-                  </div>
-                ))}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-foreground">{ALL_STEPS[activeIndices[stepIndex]]}</span>
+                  <span className="text-muted-foreground text-xs">Step {stepIndex + 1} of {totalVisible}</span>
+                </div>
+                <Progress value={Math.round(((stepIndex + 1) / totalVisible) * 100)} className="h-2" />
               </div>
             </div>
 
@@ -426,12 +418,27 @@ export default function ResidentialRfqForm() {
                   </section>
 
                   <section className="space-y-3">
-                    <h2 className="text-lg font-semibold">Electricity Bill <span className="text-sm font-normal text-muted-foreground">(optional)</span></h2>
-                    <p className="text-sm text-muted-foreground">Upload a recent bill so installers can see your tariff and usage profile.</p>
-                    <UploadSlot slotId="bill" label="Electricity bill" hint="PDF, JPG or PNG"
-                      attached={attachments.find(a => a.slotId === "bill")}
-                      uploading={uploading["bill"]} error={uploadErrors["bill"]}
-                      onFile={f => uploadFile("bill", "Electricity bill", f)} />
+                    <h2 className="text-lg font-semibold">Electricity Bills <span className="text-sm font-normal text-muted-foreground">(optional — up to 12)</span></h2>
+                    <p className="text-sm text-muted-foreground">Upload recent bills so installers can see your tariff, usage history and consumption profile. Upload each month individually, or combine them first.</p>
+                    <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-3 text-sm text-blue-800 dark:text-blue-200">
+                      <span className="font-medium">💡 Tip:</span> Have multiple PDF bills?{" "}
+                      <a href="https://www.ilovepdf.com/merge_pdf" target="_blank" rel="noopener noreferrer" className="underline font-medium hover:opacity-80">
+                        Use iLovePDF → Merge PDF
+                      </a>
+                      {" "}to combine them into one file. Or simply upload each bill individually below (up to 12 files).
+                    </div>
+                    <div className="space-y-2">
+                      {Array.from({ length: 12 }, (_, i) => {
+                        const slotId = `bill_${i + 1}`;
+                        const label = i === 0 ? "Electricity bill 1 (most recent)" : `Electricity bill ${i + 1}`;
+                        return (
+                          <UploadSlot key={slotId} slotId={slotId} label={label} hint="PDF, JPG or PNG"
+                            attached={attachments.find(a => a.slotId === slotId)}
+                            uploading={uploading[slotId]} error={uploadErrors[slotId]}
+                            onFile={f => uploadFile(slotId, label, f)} />
+                        );
+                      })}
+                    </div>
                   </section>
                 </div>
               )}
@@ -504,10 +511,20 @@ export default function ResidentialRfqForm() {
                     <RadioGrid name="essLoc" value={survey.essLocation} onChange={v => set("essLocation", v)} options={ESS_LOCATIONS} cols={2} />
                   </section>
 
-                  <UploadSlot slotId="ess_location_photo" label="Photo of proposed ESS location" hint="Helps installers assess space, ventilation and cable routes (optional)"
-                    attached={attachments.find(a => a.slotId === "ess_location_photo")}
-                    uploading={uploading["ess_location_photo"]} error={uploadErrors["ess_location_photo"]}
-                    onFile={f => uploadFile("ess_location_photo", "Proposed ESS location", f)} />
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Photos of proposed ESS location <span className="text-muted-foreground font-normal">(optional — up to 6)</span></p>
+                    <p className="text-xs text-muted-foreground">Include different angles and any space or ventilation constraints. JPG, PNG, HEIC or PDF. Max 20 MB per file.</p>
+                    {Array.from({ length: 6 }, (_, i) => {
+                      const slotId = `ess_location_${i + 1}`;
+                      const label = i === 0 ? "ESS location — main view" : `ESS location photo ${i + 1}`;
+                      return (
+                        <UploadSlot key={slotId} slotId={slotId} label={label} hint="JPG, PNG, HEIC or PDF"
+                          attached={attachments.find(a => a.slotId === slotId)}
+                          uploading={uploading[slotId]} error={uploadErrors[slotId]}
+                          onFile={f => uploadFile(slotId, label, f)} />
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -665,7 +682,14 @@ export default function ResidentialRfqForm() {
                   </section>
 
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Earn from Your Battery</h2>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg font-semibold">Earn from Your Battery</h2>
+                      <a href="/knowledge/vpp-demand-response" target="_blank" rel="noopener noreferrer"
+                        title="Learn about VPP, demand response and Finnish grid services"
+                        className="text-muted-foreground hover:text-primary transition-colors flex-shrink-0">
+                        <Info className="w-4 h-4" />
+                      </a>
+                    </div>
                     <p className="text-sm text-muted-foreground">Your battery can participate in Virtual Power Plant (VPP) programmes, selling stored energy to the grid during peak demand — earning you revenue.</p>
                     <RadioGrid name="vpp" value={survey.vppInterest} onChange={v => set("vppInterest", v)} options={VPP_OPTIONS} cols={1} />
                   </section>

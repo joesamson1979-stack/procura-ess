@@ -28,6 +28,10 @@ import InstallerRegisterPage from './pages/installer/register';
 import InstallerPortalPage from './pages/installer/portal';
 import CustomerPortalPage from './pages/portal';
 import CommercialPortalPage from './pages/portal-commercial';
+import KnowledgeCentrePage from './pages/knowledge/index';
+import KnowledgeArticlePage from './pages/knowledge/article';
+import ResidentialCalculatorPage from './pages/calculators/residential';
+import CommercialCalculatorPage from './pages/calculators/commercial';
 import NotFound from './pages/not-found';
 
 const queryClient = new QueryClient();
@@ -167,6 +171,14 @@ function AppRouter() {
             {/* Customer portals */}
             <Route path="/portal" component={CustomerPortalPage} />
             <Route path="/portal/commercial" component={CommercialPortalPage} />
+
+            {/* Knowledge centre */}
+            <Route path="/knowledge" component={KnowledgeCentrePage} />
+            <Route path="/knowledge/:slug" component={KnowledgeArticlePage} />
+
+            {/* Calculators */}
+            <Route path="/calculators/residential" component={ResidentialCalculatorPage} />
+            <Route path="/calculators/commercial" component={CommercialCalculatorPage} />
 
             <Route path='/sign-in/*?' component={SignInPage} />
             <Route path='/sign-up/*?' component={SignUpPage} />

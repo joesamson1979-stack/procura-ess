@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2, Lock } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -18,6 +19,7 @@ const CAPABILITIES = [
   { id: "residential_ess", label: "Residential Energy Storage Systems (ESS)" },
   { id: "commercial_ess_small", label: "Commercial ESS 50–250 kW" },
   { id: "commercial_ess_large", label: "Commercial ESS 251–1,000 kW" },
+  { id: "commercial_ess_enterprise", label: "Commercial ESS >1,000 kW (large-scale / utility-scale)" },
   { id: "residential_solar", label: "Residential Solar PV" },
   { id: "commercial_solar", label: "Commercial Solar PV" },
   { id: "ev_charging", label: "EV charging installation" },
@@ -58,6 +60,29 @@ const SURVEY_POLICIES = ["Free of charge", "Fee charged — credited against ins
 const CRANE_POLICIES = ["Not required for typical work", "Arranged by us (variable cost)", "Client to arrange", "Case by case"];
 const WARRANTY_MONTHS = ["12 months", "24 months", "36 months", "Other (specify in notes)"];
 const PRICING_VALIDITY = ["30 days", "60 days", "90 days", "180 days"];
+
+const FINLAND_REGIONS: { region: string; municipalities: string[] }[] = [
+  { region: "Uusimaa", municipalities: ["Helsinki","Espoo","Vantaa","Kauniainen","Hyvinkää","Järvenpää","Kerava","Kirkkonummi","Lohja","Nurmijärvi","Porvoo","Sipoo","Tuusula","Vihti","Mäntsälä","Raasepori","Loviisa","Inkoo","Karkkila","Hanko","Siuntio","Pornainen","Askola","Myrskylä","Pukkila","Lapinjärvi"] },
+  { region: "Varsinais-Suomi", municipalities: ["Turku","Kaarina","Raisio","Naantali","Salo","Loimaa","Uusikaupunki","Paimio","Somero","Parainen","Aura","Lieto","Mynämäki","Nousiainen","Pöytyä","Rusko","Kustavi","Taivassalo","Kemiönsaari","Masku","Marttila","Oripää","Pyhäranta","Laitila","Vehmaa","Tarvasjoki"] },
+  { region: "Satakunta", municipalities: ["Pori","Rauma","Harjavalta","Kankaanpää","Huittinen","Eura","Ulvila","Kokemäki","Nakkila","Säkylä","Eurajoki","Pomarkku","Merikarvia","Siikainen","Jämijärvi"] },
+  { region: "Kanta-Häme", municipalities: ["Hämeenlinna","Riihimäki","Forssa","Hattula","Hämeenkoski","Janakkala","Jokioinen","Loppi","Renko","Tammela","Ypäjä"] },
+  { region: "Pirkanmaa", municipalities: ["Tampere","Nokia","Ylöjärvi","Kangasala","Lempäälä","Pirkkala","Valkeakoski","Mänttä-Vilppula","Ikaalinen","Virrat","Parkano","Hämeenkyrö","Ruovesi","Orivesi","Urjala","Vesilahti","Punkalaidun","Akaa","Pälkäne","Kihniö","Juupajoki","Sastamala"] },
+  { region: "Päijät-Häme", municipalities: ["Lahti","Heinola","Hollola","Orimattila","Asikkala","Kärkölä","Padasjoki","Sysmä","Hartola"] },
+  { region: "Kymenlaakso", municipalities: ["Kotka","Kouvola","Hamina","Pyhtää","Virolahti","Miehikkälä","Iitti"] },
+  { region: "Etelä-Karjala", municipalities: ["Lappeenranta","Imatra","Lemi","Luumäki","Parikkala","Rautjärvi","Ruokolahti","Savitaipale","Taipalsaari"] },
+  { region: "Etelä-Savo", municipalities: ["Mikkeli","Savonlinna","Pieksämäki","Hirvensalmi","Joroinen","Juva","Kangasniemi","Mäntyharju","Pertunmaa","Puumala","Rantasalmi","Enonkoski","Heinävesi","Sulkava"] },
+  { region: "Pohjois-Savo", municipalities: ["Kuopio","Iisalmi","Varkaus","Suonenjoki","Keitele","Kiuruvesi","Lapinlahti","Leppävirta","Maaninka","Pielavesi","Rautalampi","Rautavaara","Siilinjärvi","Sonkajärvi","Tervo","Tuusniemi","Vesanto","Kaavi"] },
+  { region: "Pohjois-Karjala", municipalities: ["Joensuu","Kitee","Lieksa","Nurmes","Outokumpu","Ilomantsi","Juuka","Kontiolahti","Liperi","Polvijärvi","Rääkkylä","Tohmajärvi","Valtimo"] },
+  { region: "Keski-Suomi", municipalities: ["Jyväskylä","Jämsä","Keuruu","Saarijärvi","Viitasaari","Äänekoski","Hankasalmi","Joutsa","Kannonkoski","Karstula","Kinnula","Kivijärvi","Konnevesi","Kyyjärvi","Laukaa","Luhanka","Multia","Muurame","Petäjävesi","Pihtipudas","Toivakka","Uurainen"] },
+  { region: "Etelä-Pohjanmaa", municipalities: ["Seinäjoki","Alajärvi","Alavus","Evijärvi","Ilmajoki","Isojoki","Isokyrö","Karijoki","Kauhajoki","Kauhava","Kuortane","Kurikka","Lappajärvi","Lapua","Soini","Teuva","Vimpeli","Ähtäri"] },
+  { region: "Pohjanmaa", municipalities: ["Vaasa","Kaskinen","Kristiinankaupunki","Laihia","Maalahti","Mustasaari","Närpiö","Pedersöre","Pietarsaari","Uusikaarlepyy","Vöyri","Korsnäs","Luoto","Kruunupyy"] },
+  { region: "Keski-Pohjanmaa", municipalities: ["Kokkola","Halsua","Kannus","Kaustinen","Lestijärvi","Perho","Toholampi","Veteli"] },
+  { region: "Pohjois-Pohjanmaa", municipalities: ["Oulu","Raahe","Ylivieska","Kalajoki","Nivala","Haapajärvi","Haapavesi","Ii","Kempele","Kuusamo","Liminka","Muhos","Oulainen","Pudasjärvi","Pyhäjoki","Pyhäjärvi","Siikajoki","Taivalkoski","Tyrnävä","Utajärvi","Alavieska","Kärsämäki","Merijärvi","Pyhäntä","Sievi","Siikalatva"] },
+  { region: "Kainuu", municipalities: ["Kajaani","Hyrynsalmi","Kuhmo","Paltamo","Puolanka","Ristijärvi","Sotkamo","Suomussalmi"] },
+  { region: "Lappi", municipalities: ["Rovaniemi","Kemi","Tornio","Kemijärvi","Sodankylä","Inari","Enontekiö","Kolari","Muonio","Pelkosenniemi","Pello","Posio","Ranua","Salla","Savukoski","Simo","Tervola","Utsjoki","Ylitornio","Kittilä","Keminmaa"] },
+  { region: "Ahvenanmaa / Åland", municipalities: ["Maarianhamina","Brändö","Eckerö","Finström","Föglö","Geta","Hammarland","Jomala","Kumlinge","Kökar","Lemland","Lumparland","Saltvik","Sottunga","Sund","Vårdö"] },
+];
+const ALL_MUNICIPALITIES = FINLAND_REGIONS.flatMap(r => r.municipalities);
 const COMMERCIAL_BANDS = [
   "50–100 kW",
   "101–250 kW",
@@ -519,32 +544,19 @@ export default function InstallerRegisterPage() {
               </p>
               <p className="text-sm text-muted-foreground mb-4">Applications reviewed within 5 business days.</p>
               {/* Progress */}
-              <div className="flex items-center gap-1 flex-wrap gap-y-2">
-                {STEPS.map((s, i) => (
-                  <div key={s} className="flex items-center gap-1">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0
-                      ${i < step ? "bg-primary text-primary-foreground" :
-                        i === step ? "bg-primary/20 text-primary border-2 border-primary" :
-                        "bg-muted text-muted-foreground"}`}>
-                      {i < step ? "✓" : i + 1}
-                    </div>
-                    <span className={`text-xs hidden sm:block ${i === step ? "text-foreground font-medium" : "text-muted-foreground"}`}>{s}</span>
-                    {i < STEPS.length - 1 && <div className="w-4 h-px bg-border mx-1" />}
-                    {i === 5 && i < STEPS.length - 1 && (
-                      <div className="flex items-center gap-1">
-                        <div className="w-8 h-px border-t-2 border-dashed border-primary/40 mx-1" />
-                        <Lock className="w-3 h-3 text-primary/40" />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-              {step >= 6 && (
-                <div className="mt-3 flex items-center gap-2 text-xs text-primary bg-primary/10 rounded-lg px-3 py-2">
-                  <Lock className="w-3 h-3" />
-                  Stage 2 — Confidential Pricing Profile. This information is strictly internal and never shared with customers.
+              <div className="space-y-2 mt-1">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-foreground">{STEPS[step]}</span>
+                  <span className="text-muted-foreground text-xs">Step {step + 1} of {STEPS.length}</span>
                 </div>
-              )}
+                <Progress value={Math.round(((step + 1) / STEPS.length) * 100)} className="h-2" />
+                {step >= 6 && (
+                  <div className="flex items-center gap-2 text-xs text-primary bg-primary/10 rounded-lg px-3 py-2 mt-2">
+                    <Lock className="w-3 h-3" />
+                    Stage 2 — Confidential Pricing Profile. This information is strictly internal and never shared with customers.
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="p-8 md:p-10 space-y-6">
@@ -586,17 +598,84 @@ export default function InstallerRegisterPage() {
               {step === 1 && (
                 <div className="space-y-6">
                   <h2 className="text-lg font-semibold">Service Area</h2>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Primary Municipality *">
-                      <Input value={form.municipality} onChange={e => set("municipality", e.target.value)} placeholder="e.g. Helsinki" />
-                    </Field>
-                    <Field label="All Regions / Municipalities Served">
-                      <Input value={form.regionsServed} onChange={e => set("regionsServed", e.target.value)} placeholder="e.g. Uusimaa, Pirkanmaa, Varsinais-Suomi" />
-                    </Field>
+                  <Field label="Primary Municipality *">
+                    <Input value={form.municipality} onChange={e => set("municipality", e.target.value)} placeholder="e.g. Helsinki" />
+                  </Field>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-medium leading-none">All Regions &amp; Municipalities Served</label>
+                      <span className="text-xs text-muted-foreground">
+                        {(() => {
+                          const sel = form.regionsServed ? form.regionsServed.split(",").filter(Boolean) : [];
+                          if (sel.length === 0) return "None selected";
+                          if (sel.length >= ALL_MUNICIPALITIES.length) return "🇫🇮 Nationwide";
+                          return `${sel.length} municipalities`;
+                        })()}
+                      </span>
+                    </div>
+                    <label className="flex items-center gap-3 p-3 border-2 border-primary/30 bg-primary/5 rounded-lg cursor-pointer hover:bg-primary/10 transition-colors">
+                      <Checkbox
+                        checked={form.regionsServed.split(",").filter(Boolean).length >= ALL_MUNICIPALITIES.length}
+                        onCheckedChange={(checked) => {
+                          if (checked) set("regionsServed", ALL_MUNICIPALITIES.join(","));
+                          else set("regionsServed", "");
+                        }}
+                      />
+                      <div>
+                        <p className="text-sm font-semibold text-primary">🇫🇮 Nationwide — all Finnish municipalities</p>
+                        <p className="text-xs text-muted-foreground">We serve or are willing to travel to all regions in Finland</p>
+                      </div>
+                    </label>
+                    <p className="text-xs text-muted-foreground px-1">Or select individual regions and municipalities below:</p>
+                    <div className="space-y-4 max-h-80 overflow-y-auto border border-border rounded-lg p-3">
+                      {FINLAND_REGIONS.map(({ region, municipalities }) => {
+                        const selected = form.regionsServed.split(",").filter(Boolean);
+                        const allInRegion = municipalities.every(m => selected.includes(m));
+                        const someInRegion = !allInRegion && municipalities.some(m => selected.includes(m));
+                        return (
+                          <div key={region} className="space-y-1.5">
+                            <label className="flex items-center gap-2 cursor-pointer group">
+                              <Checkbox
+                                checked={allInRegion}
+                                className={someInRegion ? "opacity-60" : ""}
+                                onCheckedChange={(checked) => {
+                                  const cur = new Set(selected);
+                                  if (checked) municipalities.forEach(m => cur.add(m));
+                                  else municipalities.forEach(m => cur.delete(m));
+                                  set("regionsServed", Array.from(cur).join(","));
+                                }}
+                              />
+                              <span className="text-sm font-semibold group-hover:text-primary transition-colors">{region}</span>
+                              <span className="text-xs text-muted-foreground ml-auto">
+                                {municipalities.filter(m => selected.includes(m)).length}/{municipalities.length}
+                              </span>
+                            </label>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 pl-6">
+                              {municipalities.map(m => (
+                                <label key={m} className="flex items-center gap-1.5 text-xs py-0.5 cursor-pointer hover:text-primary transition-colors">
+                                  <Checkbox
+                                    checked={selected.includes(m)}
+                                    onCheckedChange={(checked) => {
+                                      const cur = new Set(selected);
+                                      if (checked) cur.add(m);
+                                      else cur.delete(m);
+                                      set("regionsServed", Array.from(cur).join(","));
+                                    }}
+                                  />
+                                  {m}
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <Field label="Operating Area Description">
+
+                  <Field label="Operating Area Notes">
                     <Textarea value={form.operatingAreaDescription} onChange={e => set("operatingAreaDescription", e.target.value)}
-                      placeholder="Describe your typical operating radius, whether you travel for larger commercial projects, etc."
+                      placeholder="Describe your typical operating radius, whether you travel for larger commercial projects, any travel surcharges, etc."
                       className="min-h-24 resize-y" />
                   </Field>
 
