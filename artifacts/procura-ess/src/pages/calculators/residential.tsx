@@ -31,45 +31,63 @@ function ScenarioCard({ s, installedCost }: { s: ScenarioResult; installedCost: 
     "Higher return": "text-green-700 dark:text-green-400",
   };
   return (
-    <div className={`border rounded-2xl p-5 ${colorMap[s.label]}`}>
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <span className={`text-xs font-semibold uppercase tracking-wide ${textMap[s.label]}`}>{s.label}</span>
-          <div className={`text-3xl font-bold mt-1 ${textMap[s.label]}`}>{currency(s.annualBenefit.totalAnnualBenefitEur)}/yr</div>
+    <div className={`border rounded-2xl p-5 flex flex-col overflow-hidden ${colorMap[s.label]}`}>
+
+      {/* ── Scenario label ── */}
+      <span className={`block text-xs font-semibold uppercase tracking-widest mb-1 ${textMap[s.label]}`}>
+        {s.label}
+      </span>
+
+      {/* ── Annual benefit — hero, full card width, no horizontal competition ── */}
+      <div className={`text-2xl font-bold leading-tight ${textMap[s.label]}`}>
+        {currency(s.annualBenefit.totalAnnualBenefitEur)}
+        <span className="text-sm font-semibold ml-0.5 opacity-80">/yr</span>
+      </div>
+
+      {/* ── Payback — secondary row, same baseline across all three cards ── */}
+      <div className="flex items-center gap-1.5 mt-1 mb-4">
+        <span className="text-xs text-muted-foreground">Payback</span>
+        <span className="text-sm font-bold text-foreground">{s.paybackYears} yrs</span>
+      </div>
+
+      {/* ── Metrics — equal-height boxes for 10yr return and ROI ── */}
+      <div className="grid grid-cols-2 gap-2 mb-4">
+        <div className="bg-background/60 rounded-lg px-2 py-2.5 flex flex-col items-center justify-center min-h-[3.5rem] text-center">
+          <div className="text-sm font-semibold leading-tight whitespace-nowrap">{currency(s.tenYearReturnEur)}</div>
+          <div className="text-xs text-muted-foreground mt-0.5">10yr net return</div>
         </div>
-        <div className="text-right">
-          <div className="text-sm text-muted-foreground">Payback</div>
-          <div className="text-xl font-bold text-foreground">{s.paybackYears} yrs</div>
+        <div className="bg-background/60 rounded-lg px-2 py-2.5 flex flex-col items-center justify-center min-h-[3.5rem] text-center">
+          <div className="text-sm font-semibold leading-tight whitespace-nowrap">{s.roi10Pct}%</div>
+          <div className="text-xs text-muted-foreground mt-0.5">10yr ROI</div>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 mb-3 text-sm">
-        <div className="bg-background/60 rounded-lg p-2 text-center">
-          <div className="font-semibold">{currency(s.tenYearReturnEur)}</div>
-          <div className="text-xs text-muted-foreground">10yr net return</div>
-        </div>
-        <div className="bg-background/60 rounded-lg p-2 text-center">
-          <div className="font-semibold">{s.roi10Pct}%</div>
-          <div className="text-xs text-muted-foreground">10yr ROI</div>
-        </div>
+
+      {/* ── Breakdown toggle — pinned to bottom via mt-auto ── */}
+      <div className="mt-auto border-t border-current/10 pt-3">
+        <button
+          onClick={() => setOpen(!open)}
+          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        >
+          {open
+            ? <ChevronUp className="w-3 h-3 flex-shrink-0" />
+            : <ChevronDown className="w-3 h-3 flex-shrink-0" />}
+          {open ? "Hide" : "Show"} benefit breakdown
+        </button>
+        {open && (
+          <div className="mt-3 space-y-1.5">
+            {[
+              ["Spot price arbitrage", s.annualBenefit.spotArbitrageEur],
+              ["Solar self-consumption", s.annualBenefit.solarSelfConsumptionEur],
+              ["VPP / reserve market", s.annualBenefit.vppRevenueEur],
+            ].filter(([, v]) => (v as number) > 0).map(([label, value]) => (
+              <div key={label as string} className="flex items-baseline justify-between gap-2">
+                <span className="text-xs text-muted-foreground min-w-0">{label as string}</span>
+                <span className="text-xs font-medium flex-shrink-0">{currency(value as number)}/yr</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors">
-        {open ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-        {open ? "Hide" : "Show"} benefit breakdown
-      </button>
-      {open && (
-        <div className="mt-3 space-y-1.5 text-sm">
-          {[
-            ["Spot price arbitrage", s.annualBenefit.spotArbitrageEur],
-            ["Solar self-consumption", s.annualBenefit.solarSelfConsumptionEur],
-            ["VPP / reserve market", s.annualBenefit.vppRevenueEur],
-          ].filter(([, v]) => (v as number) > 0).map(([label, value]) => (
-            <div key={label as string} className="flex justify-between">
-              <span className="text-muted-foreground">{label as string}</span>
-              <span className="font-medium">{currency(value as number)}/yr</span>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -267,32 +285,36 @@ export default function ResidentialCalculatorPage() {
                   ["Solar self-consumption improvement", base.annualBenefit.solarSelfConsumptionEur],
                   ["VPP / reserve market revenue", base.annualBenefit.vppRevenueEur],
                 ].map(([label, value]) => (
-                  <div key={label as string} className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">{label as string}</span>
-                    <span className={`font-medium ${(value as number) === 0 ? "text-muted-foreground" : "text-foreground"}`}>
+                  <div key={label as string} className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="text-muted-foreground min-w-0">{label as string}</span>
+                    <span className={`font-medium flex-shrink-0 ${(value as number) === 0 ? "text-muted-foreground" : "text-foreground"}`}>
                       {(value as number) === 0 ? "—" : `${currency(value as number)}/yr`}
                     </span>
                   </div>
                 ))}
-                <div className="border-t pt-2 flex items-center justify-between font-semibold">
-                  <span>Total annual benefit</span>
-                  <span className="text-primary">{currency(base.annualBenefit.totalAnnualBenefitEur)}/yr</span>
+                <div className="border-t pt-2 flex items-baseline justify-between gap-3 font-semibold">
+                  <span className="min-w-0">Total annual benefit</span>
+                  <span className="text-primary flex-shrink-0">{currency(base.annualBenefit.totalAnnualBenefitEur)}/yr</span>
                 </div>
               </div>
             </div>
 
-            {/* Additional stats */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-muted/40 border border-border rounded-xl p-4 text-center">
+            {/* Additional stats — equal-height cards via items-stretch (grid default) */}
+            <div className="grid grid-cols-2 gap-4 items-stretch">
+              <div className="bg-muted/40 border border-border rounded-xl p-4 flex flex-col items-center justify-center text-center min-h-[5.5rem]">
                 <div className="text-sm text-muted-foreground mb-1">Capacity at year 10</div>
                 <div className="text-xl font-bold">{result.degradedCapacityAtY10Kwh} kWh</div>
-                <div className="text-xs text-muted-foreground">~{Math.round((result.degradedCapacityAtY10Kwh / batteryKwh) * 100)}% of original</div>
+                <div className="text-xs text-muted-foreground mt-0.5">~{Math.round((result.degradedCapacityAtY10Kwh / batteryKwh) * 100)}% of original</div>
               </div>
-              {result.costOfDoingNothingEur10yr > 0 && (
-                <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-center">
+              {result.costOfDoingNothingEur10yr > 0 ? (
+                <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 flex flex-col items-center justify-center text-center min-h-[5.5rem]">
                   <div className="text-sm text-muted-foreground mb-1">Extra cost without battery</div>
                   <div className="text-xl font-bold text-amber-700 dark:text-amber-400">{currency(result.costOfDoingNothingEur10yr)}</div>
-                  <div className="text-xs text-muted-foreground">estimated 10yr electricity cost increase</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">est. 10yr electricity cost increase</div>
+                </div>
+              ) : (
+                <div className="bg-muted/20 border border-border rounded-xl p-4 flex flex-col items-center justify-center text-center min-h-[5.5rem]">
+                  <div className="text-xs text-muted-foreground">Enter annual consumption<br />to see opportunity cost</div>
                 </div>
               )}
             </div>
