@@ -15,7 +15,7 @@
 import type { IndustrialInputs, DataCentreInputs } from "./industrial-calculator-engine";
 import type { GridCapacityTreatment } from "./industrial-calculator-engine";
 
-export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a3";
+export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a4";
 export const ARCHETYPE_ASSUMPTIONS_NOTE =
   "Archetype defaults are preliminary screening assumptions (version " +
   ARCHETYPE_ASSUMPTIONS_VERSION +
@@ -45,16 +45,30 @@ export interface ArchetypeDefaults {
       IndustrialInputs["revenue"],
       | "arbitrageEnabled"
       | "arbitrageCyclesPerYear"
+      | "arbitrageDiffEur_kWh"
       | "peakReductionEnabled"
       | "reduciblePeakKw"
+      | "demandChargeEur_kW_month"
       | "selfConsumptionEnabled"
+      | "selfConsumptionImprovementPct"
+      | "gridPurchasePriceEur_kWh"
+      | "exportRateEur_kWh"
       | "evChargingEnabled"
       | "evChargerCapacityKw"
       | "evAnnualChargingMWh"
       | "gridCapacityTreatment"
       | "resilienceEnabled"
+      | "reserveServices"
     >
   >;
+  /**
+   * Terminal OPEX overrides an archetype can impose.
+   * Only decommissioningEur and residualValueEur are archetype-settable —
+   * all running OPEX rates (fixedOM, insurance, EMS, varOM) are applied
+   * engine-side via SCENARIO_FACTORS and must not be seeded here.
+   * When absent the caller's current values are preserved.
+   */
+  opex?: Partial<Pick<IndustrialInputs["opex"], "decommissioningEur" | "residualValueEur">>;
   /**
    * When present, CAPEX is derived per scenario as
    * ratedEnergyMWh × 1000 × rate (EUR/kWh).
@@ -186,35 +200,66 @@ export const SITE_ARCHETYPES: SiteArchetype[] = [
       "Refrigeration-dominated, flat-ish base load with daytime peaks; often rooftop solar; resilience matters for cold chain.",
     streamGuidance: [
       { stream: "Peak shaving", relevance: "primary", note: "Refrigeration + HVAC coincidence peaks are shaveable without customer impact." },
-      { stream: "Solar self-consumption", relevance: "primary", note: "Rooftop PV midday surplus vs evening refrigeration load is a natural storage fit." },
-      { stream: "Spot arbitrage", relevance: "secondary", note: "Steady 24/7 load gives daily cycling headroom on spot tariffs." },
+      { stream: "Solar self-consumption", relevance: "primary", note: "Rooftop PV midday surplus vs evening refrigeration load is a natural storage fit. Note: daytime refrigeration + store load absorbs most PV natively — self-consumption improvement from BESS is typically 10–15%, not 20%+." },
+      { stream: "Spot arbitrage", relevance: "secondary", note: "Steady 24/7 load gives daily cycling headroom on spot tariffs. Base spread assumption: €35/MWh (×0.70 Conservative / ×1.00 Base / ×1.20 Upside)." },
       { stream: "Resilience (cold chain)", relevance: "situational", note: "Avoided spoilage during outages can be material but must be valued explicitly by the customer, never assumed." },
-      { stream: "Reserve / VPP", relevance: "situational", note: "Typically < 1 MW — requires aggregation; revenue not guaranteed." },
+      { stream: "Reserve / VPP", relevance: "situational", note: "Typically < 1 MW — requires aggregation; revenue not guaranteed. Disabled by default: 250 kW is below practical standalone FCR/aFRR thresholds." },
     ],
     screeningNotes: [
       "High load factor (45–65%) — energy volume supports arbitrage plus solar shifting.",
       "Resilience value is optional and customer-declared (e.g. insured spoilage exposure per outage).",
+      "Benchmark assumptions (v2026.08-a4): 250 kW / 500 kWh LFP · 2 h duration · CAPEX €850/kWh flat = €425,000 (all scenarios) · demand charge €7.00/kW/month (aligned with network tariff) · solar SC improvement 10% (high daytime fridge/store load absorbs most PV natively) · grid purchase €95/MWh · export €30/MWh · arbitrage spread €35/MWh base · 200 cycles/yr · all Reserve/VPP services disabled · decommissioning and residual value = €0 (benchmark-scale terminal values) · 15-yr horizon · 8% WACC.",
     ],
     defaults: {
       site: {
-        annualConsumptionMWh: 1_800,
-        peakDemandKw: 450,
-        contractedCapacityKw: 500,
-        facilityType: "supermarket",
-        operatingHoursPerYear: 8_760,
-        loadFactorPct: 55,
-        solarCapacityKwp: 250,
-        solarAnnualMWh: 220,
-        energyTariffEur_kWh: 0.10,
+        annualConsumptionMWh:           1_800,
+        peakDemandKw:                   450,
+        contractedCapacityKw:           500,
+        facilityType:                   "supermarket",
+        operatingHoursPerYear:          8_760,
+        loadFactorPct:                  55,
+        solarCapacityKwp:               250,
+        solarAnnualMWh:                 220,
+        energyTariffEur_kWh:            0.10,
         networkDemandChargeEur_kW_month: 7.0,
       },
       battery: { ratedPowerMW: 0.25, ratedEnergyMWh: 0.5 },
+      // Terminal OPEX: large-system defaults (€300k decommissioning, €500k residual)
+      // are calibrated for a 20 MWh fleet and are incompatible with a 500 kWh BESS.
+      // Set to zero so they do not distort the benchmark NPV.
+      opex: {
+        decommissioningEur: 0,
+        residualValueEur:   0,
+      },
       revenue: {
-        peakReductionEnabled: true,
-        reduciblePeakKw: 120,
-        selfConsumptionEnabled: true,
-        arbitrageEnabled: true,
-        arbitrageCyclesPerYear: 200,
+        // Peak shaving — deterministic, scenario-invariant
+        peakReductionEnabled:         true,
+        reduciblePeakKw:              120,
+        demandChargeEur_kW_month:     7.0,   // aligned with site.networkDemandChargeEur_kW_month
+
+        // Solar self-consumption — deterministic, scenario-invariant
+        selfConsumptionEnabled:           true,
+        selfConsumptionImprovementPct:    10,    // conservative: daytime fridge/store load absorbs most PV natively
+        gridPurchasePriceEur_kWh:         0.095, // Finnish C&I all-in supply tariff (ex-VAT)
+        exportRateEur_kWh:                0.030, // excess PV export; editable per customer contract
+
+        // Spot arbitrage — market-facing, scaled by scenario multiplier (×0.70 / ×1.00 / ×1.20)
+        arbitrageEnabled:             true,
+        arbitrageCyclesPerYear:       200,
+        arbitrageDiffEur_kWh:         0.035, // €35/MWh Nord Pool FI base spread assumption
+
+        // Reserve / VPP — disabled by default for sub-1 MW standalone systems
+        // (250 kW is below practical FCR/aFRR standalone participation thresholds;
+        // aggregation arrangements must be confirmed by the customer before enabling)
+        reserveServices: [
+          { product: "FCR-N",      enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h: 25.30, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  5, activationEnergyMWhPerYear:  50 },
+          { product: "FCR-D-Up",   enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  4.00, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "FCR-D-Down", enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  8.66, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "aFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 80, activationEnergyMWhPerYear: 200 },
+          { product: "aFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 150 },
+          { product: "mFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 100 },
+          { product: "mFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 40, activationEnergyMWhPerYear:  80 },
+        ],
       },
     },
   },
@@ -406,8 +451,10 @@ export function applyArchetypeDefaults(
     },
     // OPEX rates (fixedOM, insurance, EMS, varOM) are now applied engine-side via
     // SCENARIO_FACTORS — each Conservative/Base/Upside scenario uses its own research-backed
-    // rates × CAPEX. Only terminal values (decommissioning, residualValue) live in opex inputs.
-    opex: { ...inputs.opex },
+    // rates × CAPEX. Only terminal values (decommissioning, residualValue) live in opex inputs
+    // and can be overridden per-archetype (e.g. supermarket sets both to zero — the 20 MWh
+    // large-system defaults are incompatible with a 500 kWh benchmark-scale BESS).
+    opex: { ...inputs.opex, ...archetype.defaults.opex },
     revenue: { ...inputs.revenue, ...archetype.defaults.revenue },
     dataCentre,
   };
