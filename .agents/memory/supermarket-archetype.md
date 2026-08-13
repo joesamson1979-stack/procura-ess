@@ -45,6 +45,27 @@ opex: { ...inputs.opex, ...archetype.defaults.opex },
 | Project horizon | 15 yr (inherited) | |
 | WACC | 8% (inherited) | |
 
+## Benchmark #3 V1 Reference Case (FROZEN — 81/81 PASS, 0 FAIL)
+
+**CSV:** 35,040 rows · 2,029.59 MWh · 348.471 kW peak · 231.688 kW avg · 66.487% LF · 100% complete · 0 parse errors
+**Confidence:** Investment-Grade Analysis (35,040-row validated dataset, all gates pass)
+**Sizing recommendation:** NOT RECOMMENDED (all 6 candidates negative NPV at 8% WACC)
+
+| | Conservative | Base | Upside |
+|---|---|---|---|
+| Gross CAPEX | €425,000 | €425,000 | €425,000 |
+| Net investment | €425,000 | €425,000 | €425,000 |
+| Revenue Y1 | €13,183 | €13,989 | €14,527 |
+| — Peak shaving | €10,080 | €10,080 | €10,080 |
+| — Self-consumption | €1,221 | €1,221 | €1,221 |
+| — Arbitrage | €1,882 | €2,689 | €3,227 |
+| OPEX Y1 | €8,848 | €5,630 | €3,941 |
+| Net benefit Y1 | €4,335 | €8,360 | €10,586 |
+| 15-yr NPV @8% | −€391,485 | −€358,176 | −€339,922 |
+| IRR | −18.86% | −13.32% | −11.20% |
+| Simple payback | 98.0 yr | 50.8 yr | 40.1 yr |
+| Discounted payback | >horizon | >horizon | >horizon |
+
 ## Economic spot-check (Y1, before eDerate, no reserve services)
 
 | Stream | Value |
