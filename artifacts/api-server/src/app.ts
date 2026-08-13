@@ -13,6 +13,14 @@ import { logger } from "./lib/logger";
 
 const app: Express = express();
 
+// Trust the first hop in X-Forwarded-For so that req.ip reflects the real
+// client address when running behind Replit's reverse proxy.  Required for
+// express-rate-limit to key on the actual client IP rather than the shared
+// proxy IP, which would otherwise cause all clients to share one rate-limit
+// bucket.  "1" means: trust exactly one hop (the Replit proxy); do not trust
+// the entire X-Forwarded-For chain (which clients could spoof).
+app.set("trust proxy", 1);
+
 app.use(
   pinoHttp({
     logger,

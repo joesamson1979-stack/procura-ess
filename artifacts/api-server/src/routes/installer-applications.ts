@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { installerAppSubmitLimiter, installerAppUploadUrlLimiter } from "../lib/rate-limit";
 import { eq, sql, desc } from "drizzle-orm";
 import { db, installerApplicationsTable, installerAppDraftsTable } from "@workspace/db";
 import { requireAdminAuth, requireAuth } from "../lib/auth";
@@ -82,7 +83,7 @@ router.delete("/installer-applications/draft", requireAuth, async (req, res): Pr
 });
 
 // POST /installer-applications/upload-url — no auth (registration form is public)
-router.post("/installer-applications/upload-url", async (req, res): Promise<void> => {
+router.post("/installer-applications/upload-url", installerAppUploadUrlLimiter, async (req, res): Promise<void> => {
   const { contentType, fileSize } = req.body;
   const allowed = ["application/pdf", "image/jpeg", "image/png"];
 
@@ -106,7 +107,7 @@ router.post("/installer-applications/upload-url", async (req, res): Promise<void
 });
 
 // POST /installer-applications — public (no auth required, but clerkUserId linked from session if present)
-router.post("/installer-applications", async (req, res): Promise<void> => {
+router.post("/installer-applications", installerAppSubmitLimiter, async (req, res): Promise<void> => {
   const {
     companyName, businessId, website, yearsInBusiness,
     contactName, email, phone,

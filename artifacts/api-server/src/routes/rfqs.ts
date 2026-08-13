@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { rfqSubmitLimiter, rfqUploadUrlLimiter } from "../lib/rate-limit";
 import { sendEmail, rfqConfirmationEmail } from "../lib/email";
 import { eq, sql, desc } from "drizzle-orm";
 import { db, rfqsTable, projectsTable } from "@workspace/db";
@@ -45,7 +46,7 @@ const RFQ_UPLOAD_ALLOWED = [
   "text/csv",
 ];
 
-router.post("/rfqs/upload-url", async (req, res): Promise<void> => {
+router.post("/rfqs/upload-url", rfqUploadUrlLimiter, async (req, res): Promise<void> => {
   const { contentType, fileSize } = req.body ?? {};
 
   // File-size guard (client reports size; real guard is GCS upload limit)
@@ -75,7 +76,7 @@ router.post("/rfqs/upload-url", async (req, res): Promise<void> => {
 // surveyData and attachments are stored as JSON strings and bypass Zod validation.
 // If the request carries a valid Clerk session, clerkUserId is stored so the
 // customer portal can retrieve this RFQ later.
-router.post("/rfqs", async (req, res): Promise<void> => {
+router.post("/rfqs", rfqSubmitLimiter, async (req, res): Promise<void> => {
   const parsed = CreateRfqBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
