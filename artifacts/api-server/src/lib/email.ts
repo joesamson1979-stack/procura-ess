@@ -206,6 +206,134 @@ export function tenderInvitationEmail(opts: {
   return { to: opts.installerEmail, subject, html: body };
 }
 
+/**
+ * Award notification — winning installer.
+ *
+ * Contains NO competitor identities, competing prices, admin notes, supplier
+ * costs, margins, or any other sealed-tender information.
+ */
+export function awardWinnerEmail(opts: {
+  installerCompanyName: string;
+  installerEmail: string;
+  projectNumber: string;
+  projectType?: string;
+  municipality?: string;
+  portalUrl: string;
+}): EmailPayload {
+  const subject = `Project awarded — ${opts.projectNumber}`;
+  const body = baseTemplate("Project Awarded", `
+    <h2>Congratulations — you have been selected</h2>
+    <p>Hi ${escHtml(opts.installerCompanyName)},</p>
+    <p>We are pleased to inform you that your quotation for the following project has been successful. You have been awarded this project through the Procura ESS™ platform.</p>
+    <div class="detail-box">
+      <div class="detail-row">
+        <span class="detail-label">Project</span>
+        <span class="detail-value">${escHtml(opts.projectNumber)}</span>
+      </div>
+      ${opts.projectType ? `<div class="detail-row"><span class="detail-label">Type</span><span class="detail-value">${escHtml(opts.projectType)}</span></div>` : ""}
+      ${opts.municipality ? `<div class="detail-row"><span class="detail-label">Location</span><span class="detail-value">${escHtml(opts.municipality)}</span></div>` : ""}
+      <div class="detail-row">
+        <span class="detail-label">Status</span>
+        <span class="detail-value">Awarded</span>
+      </div>
+    </div>
+    <h2 style="margin-top:24px;">Next steps</h2>
+    <p style="margin:0 0 6px;"><strong>Step 1 — Review project details</strong></p>
+    <p style="color:#6b7280; font-size:14px; margin:0 0 14px;">Log in to your installer portal to access the full project specification and customer contact information.</p>
+    <p style="margin:0 0 6px;"><strong>Step 2 — Contact the customer</strong></p>
+    <p style="color:#6b7280; font-size:14px; margin:0 0 14px;">Reach out to the customer directly to confirm the project timeline and arrange a site visit.</p>
+    <p style="margin:0 0 6px;"><strong>Step 3 — Update project status</strong></p>
+    <p style="color:#6b7280; font-size:14px; margin:0 0 14px;">Keep your portal updated as the project progresses so the customer stays informed.</p>
+    <a href="${opts.portalUrl}" class="cta">Open Installer Portal →</a>
+    <hr class="divider" />
+    <p style="font-size:13px; color:#9ca3af;">If you have any questions about this award, please contact us at <a href="mailto:hello@procuraess.fi" style="color:#002366;">hello@procuraess.fi</a>.</p>
+  `);
+  return { to: opts.installerEmail, subject, html: body };
+}
+
+/**
+ * Award notification — unsuccessful tendering installer.
+ *
+ * Sent only to installers who submitted a tender (isDraft=false).
+ * Contains NO winner identity, competing prices, admin notes, comparison
+ * notes, supplier costs, margins, or any other sealed-tender information.
+ */
+export function awardUnsuccessfulEmail(opts: {
+  installerCompanyName: string;
+  installerEmail: string;
+  projectNumber: string;
+  projectType?: string;
+  municipality?: string;
+  portalUrl: string;
+}): EmailPayload {
+  const subject = `Tender outcome — ${opts.projectNumber}`;
+  const body = baseTemplate("Tender Outcome", `
+    <h2>Thank you for your quotation</h2>
+    <p>Hi ${escHtml(opts.installerCompanyName)},</p>
+    <p>Thank you for submitting a quotation for the following project through the Procura ESS™ platform.</p>
+    <div class="detail-box">
+      <div class="detail-row">
+        <span class="detail-label">Project</span>
+        <span class="detail-value">${escHtml(opts.projectNumber)}</span>
+      </div>
+      ${opts.projectType ? `<div class="detail-row"><span class="detail-label">Type</span><span class="detail-value">${escHtml(opts.projectType)}</span></div>` : ""}
+      ${opts.municipality ? `<div class="detail-row"><span class="detail-label">Location</span><span class="detail-value">${escHtml(opts.municipality)}</span></div>` : ""}
+      <div class="detail-row">
+        <span class="detail-label">Outcome</span>
+        <span class="detail-value">Not selected</span>
+      </div>
+    </div>
+    <p>On this occasion, the project has been awarded to another installer. We appreciate the time and effort you put into your submission.</p>
+    <p style="font-size:14px; color:#6b7280;">In line with our sealed-tender process, all quotation details remain strictly confidential. No pricing information or submission details will be shared with other parties.</p>
+    <hr class="divider" />
+    <p>New project opportunities will appear in your portal as they become available. We hope to work with you again on a future project.</p>
+    <a href="${opts.portalUrl}" class="cta">View Installer Portal →</a>
+    <hr class="divider" />
+    <p style="font-size:13px; color:#9ca3af;">If you have any questions, please contact us at <a href="mailto:hello@procuraess.fi" style="color:#002366;">hello@procuraess.fi</a>.</p>
+  `);
+  return { to: opts.installerEmail, subject, html: body };
+}
+
+/**
+ * Award notification — customer project confirmation.
+ *
+ * Confirms that a verified installer has been selected. Contains NO installer
+ * identity details, tender amounts, competing prices, admin notes, or any
+ * sealed-tender information. The customer can view full details in their portal.
+ */
+export function awardCustomerEmail(opts: {
+  customerName: string;
+  customerEmail: string;
+  projectNumber: string;
+  projectType?: string;
+  municipality?: string;
+  portalUrl: string;
+}): EmailPayload {
+  const subject = `Your project has been awarded — ${opts.projectNumber}`;
+  const body = baseTemplate("Project Awarded", `
+    <h2>A verified installer has been selected</h2>
+    <p>Hi ${escHtml(opts.customerName)},</p>
+    <p>Great news — a verified installer has been selected for your battery storage project.</p>
+    <div class="detail-box">
+      <div class="detail-row">
+        <span class="detail-label">Project</span>
+        <span class="detail-value">${escHtml(opts.projectNumber)}</span>
+      </div>
+      ${opts.projectType ? `<div class="detail-row"><span class="detail-label">Type</span><span class="detail-value">${escHtml(opts.projectType)}</span></div>` : ""}
+      ${opts.municipality ? `<div class="detail-row"><span class="detail-label">Location</span><span class="detail-value">${escHtml(opts.municipality)}</span></div>` : ""}
+      <div class="detail-row">
+        <span class="detail-label">Status</span>
+        <span class="detail-value">Installer selected</span>
+      </div>
+    </div>
+    <p>The selected installer will be in contact with you directly to confirm the project timeline and arrange next steps. You can also log in to your portal at any time to view the project details.</p>
+    <a href="${opts.portalUrl}" class="cta">View My Project →</a>
+    <hr class="divider" />
+    <p style="font-size:13px; color:#9ca3af;">If you have any questions about your project, please contact us at <a href="mailto:hello@procuraess.fi" style="color:#002366;">hello@procuraess.fi</a>. Keep your project reference handy: <strong>${escHtml(opts.projectNumber)}</strong></p>
+  `);
+  return { to: opts.customerEmail, subject, html: body };
+}
+
 function escHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }

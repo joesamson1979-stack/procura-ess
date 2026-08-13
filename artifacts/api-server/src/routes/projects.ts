@@ -1,6 +1,13 @@
 import { Router, type IRouter } from "express";
-import { eq, sql, desc, ne, inArray } from "drizzle-orm";
-import { sendEmail, tenderInvitationEmail } from "../lib/email";
+import { eq, sql, desc, ne, inArray, and } from "drizzle-orm";
+import {
+  sendEmail,
+  tenderInvitationEmail,
+  awardWinnerEmail,
+  awardUnsuccessfulEmail,
+  awardCustomerEmail,
+} from "../lib/email";
+import { logger } from "../lib/logger";
 import {
   db,
   projectsTable,
@@ -265,6 +272,145 @@ router.patch("/projects/:id/tenders/:tenderId", requireAdminAuth, async (req, re
   res.json(updated);
 });
 
+// ─── Award notifications (fire-and-forget, post-commit) ──────────────────────
+//
+// Called after the DB transaction commits and the HTTP response is sent.
+// NEVER throws to the caller — all errors are caught and logged internally.
+// NEVER exposes: competing prices, winner identity to unsuccessful installers,
+// admin notes, comparison notes, supplier costs, margins, or any other
+// sealed-tender data.
+// ONLY emails installers who submitted a completed tender (isDraft = false).
+// Customer email is sent only when a valid project email address is on record.
+
+async function sendAwardNotifications(opts: {
+  projectId: number;
+  winningInviteId: number;
+  winnerInstallerApplicationId: number;
+}): Promise<void> {
+  const PORTAL_BASE = process.env["FRONTEND_URL"] ?? "https://procuraess.fi";
+
+  // ── 1. Fetch project data for display fields + customer email ─────────────
+  const [project] = await db
+    .select({
+      projectNumber: projectsTable.projectNumber,
+      projectType:   projectsTable.projectType,
+      municipality:  projectsTable.municipality,
+      contactName:   projectsTable.contactName,
+      email:         projectsTable.email,
+    })
+    .from(projectsTable)
+    .where(eq(projectsTable.id, opts.projectId));
+
+  const projectDisplay = {
+    projectNumber: project?.projectNumber ?? `PRJ-${opts.projectId}`,
+    projectType:   project?.projectType   ?? undefined,
+    municipality:  project?.municipality  ?? undefined,
+  };
+
+  // ── 2. Fetch winning installer application data ───────────────────────────
+  const [winnerApp] = await db
+    .select({
+      companyName: installerApplicationsTable.companyName,
+      email:       installerApplicationsTable.email,
+    })
+    .from(installerApplicationsTable)
+    .where(eq(installerApplicationsTable.id, opts.winnerInstallerApplicationId));
+
+  // ── 3. Fetch unsuccessful installers who submitted a completed tender ──────
+  // Only contact those who actually submitted (isDraft=false) — those who were
+  // merely invited, accepted, or declined receive no outcome notification.
+  const unsuccessfulSubmitters = await db
+    .select({
+      companyName: installerApplicationsTable.companyName,
+      email:       installerApplicationsTable.email,
+    })
+    .from(tenderInvitesTable)
+    .innerJoin(
+      tendersTable,
+      and(
+        eq(tendersTable.inviteId, tenderInvitesTable.id),
+        eq(tendersTable.isDraft, false),
+      )
+    )
+    .innerJoin(
+      installerApplicationsTable,
+      eq(installerApplicationsTable.id, tenderInvitesTable.installerApplicationId),
+    )
+    .where(
+      and(
+        eq(tenderInvitesTable.projectId, opts.projectId),
+        eq(tenderInvitesTable.status, "Unsuccessful"),
+        ne(tenderInvitesTable.id, opts.winningInviteId),
+      )
+    );
+
+  // ── 4. Build send list ────────────────────────────────────────────────────
+  const sends: Promise<boolean>[] = [];
+
+  // Winner installer
+  if (winnerApp?.email) {
+    sends.push(sendEmail(awardWinnerEmail({
+      installerCompanyName: winnerApp.companyName,
+      installerEmail:       winnerApp.email,
+      portalUrl:            `${PORTAL_BASE}/installer/portal`,
+      ...projectDisplay,
+    })));
+  } else {
+    logger.warn(
+      { projectId: opts.projectId },
+      "[award-notifications] winner installer has no email address — award email skipped"
+    );
+  }
+
+  // Unsuccessful submitters
+  for (const app of unsuccessfulSubmitters) {
+    if (app.email) {
+      sends.push(sendEmail(awardUnsuccessfulEmail({
+        installerCompanyName: app.companyName,
+        installerEmail:       app.email,
+        portalUrl:            `${PORTAL_BASE}/installer/portal`,
+        ...projectDisplay,
+      })));
+    }
+  }
+
+  // Customer — only when a project email is on record
+  if (project?.email) {
+    sends.push(sendEmail(awardCustomerEmail({
+      customerName:  project.contactName ?? "there",
+      customerEmail: project.email,
+      portalUrl:     `${PORTAL_BASE}/portal`,
+      ...projectDisplay,
+    })));
+  }
+
+  if (sends.length === 0) {
+    logger.warn(
+      { projectId: opts.projectId },
+      "[award-notifications] no recipients resolved — no award emails sent"
+    );
+    return;
+  }
+
+  // ── 5. Dispatch all sends concurrently; log outcome ───────────────────────
+  const results = await Promise.allSettled(sends);
+  const delivered = results.filter(r => r.status === "fulfilled" && r.value).length;
+  const skipped   = results.filter(r => r.status === "fulfilled" && !r.value).length;
+  const errored   = results.filter(r => r.status === "rejected").length;
+
+  if (errored > 0 || skipped > 0) {
+    logger.warn(
+      { projectId: opts.projectId, delivered, skipped, errored, total: sends.length },
+      "[award-notifications] one or more award emails were skipped or failed"
+    );
+  } else {
+    logger.info(
+      { projectId: opts.projectId, delivered, total: sends.length },
+      "[award-notifications] all award emails dispatched successfully"
+    );
+  }
+}
+
 // ─── Award ────────────────────────────────────────────────────────────────────
 
 // POST /projects/:id/award — admin only
@@ -328,10 +474,30 @@ router.post("/projects/:id/award", requireAdminAuth, async (req, res): Promise<v
         })
         .where(eq(projectsTable.id, projectId));
 
-      return { winningInviteId: winningInviteIdInt };
+      return {
+        winningInviteId: winningInviteIdInt,
+        winnerInstallerApplicationId: lockedInvite.installer_application_id,
+      };
     });
 
+    // Respond immediately — the award is committed; do not block on emails.
     res.json({ ok: true, winningInviteId: result.winningInviteId });
+
+    // Fire-and-forget award notifications after the HTTP response is flushed.
+    // A failure here NEVER affects the committed award transaction.
+    setImmediate(() => {
+      sendAwardNotifications({
+        projectId,
+        winningInviteId:              result.winningInviteId,
+        winnerInstallerApplicationId: result.winnerInstallerApplicationId,
+      }).catch((err: unknown) => {
+        logger.warn(
+          { projectId, msg: (err instanceof Error ? err.message : String(err)) },
+          "[award-notifications] unexpected top-level error in notification dispatch"
+        );
+      });
+    });
+
   } catch (err: any) {
     const status = err?.statusCode ?? 500;
     res.status(status).json({ error: err.message ?? "Award failed" });

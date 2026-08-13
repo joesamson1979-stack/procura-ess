@@ -19,3 +19,4 @@
 - [Submitted tender PATCH guard](tender-patch-guard.md) — PATCH /installer-portal/invitations/:inviteId/tender returns 403 when existing.isDraft===false; amendment path not yet built
 - [Healthcheck DB probe](healthcheck-db.md) — /api/healthz uses pool.query("SELECT 1") with 2s timeout; returns 503 {status:"error",db:"unreachable"} on failure; no HealthCheckResponse.parse used in error path
 - [Draft save failure feedback](draft-save-failure.md) — residential and commercial RFQ forms show destructive "Save failed ✗" state; never show "Saved ✓" on error; server PUT non-ok response also triggers fail state in commercial
+- [Award notification architecture](award-notifications.md) — fire-and-forget post-commit emails; strict data isolation per recipient type; only submitted-tender installers get unsuccessful emails
