@@ -91,6 +91,28 @@ NPV: Conservative +€2,468 / Base +€2,468 / Upside +€2,469 (higher measured
 
 Confidence: **Investment-Grade** — validated 15-min interval data, full-year coverage, no errors.
 
-### Still to configure (EV fleet enabling)
-- `evChargingEnabled: false` at Benchmark #4 close — EV fleet inputs (charger kW, annual MWh, shiftable %, peak buffer kW) needed before enabling
-- Grid-capacity treatment: `"none"` — connection deferral decision pending
+### Benchmark #4 Full E2E Validation (EV fleet enabled) — 64/66 PASS
+
+EV configuration used: 900 MWh/yr · 25% shiftable · 250 kW buffer · 750 kW charger · grid upgrade €1M deferred 7yr @8%
+
+Agreed benchmark financials (Base Case, investment-grade):
+| | |
+|---|---|
+| Grid deferral PV | €416,510  (= €1M × (1 − 1/1.08^7)) |
+| Net investment | €433,490 |
+| Revenue Y1 | €55,512 |
+| — Peak shaving | €24,545  (pDerate 0.9091: 300+250=550 kW > 500 kW) |
+| — EV peak buffer | €20,455  (pDerate 0.9091) |
+| — SC | €1,512  (eDerate 0.7784) |
+| — Arbitrage | €3,768  (eDerate 0.7784) |
+| — EV shift | €5,233  (eDerate 0.7784) |
+| OPEX Y1 | €11,669 |
+| Net Y1 benefit | €43,842 |
+| NPV @8%/15yr | −€62,584 |
+| IRR | 5.54% |
+| Simple payback | 9.9 yr (on net investment) |
+
+Allocation derates: pDerate=0.9091 (550/500 kW power oversubscription) · dDerate=1.0 (550<1088 kW demand cap) · eDerate=0.7784 (468.9/365 cycle oversubscription)
+Demand ceiling check: peak+EV buffer = exactly €45,000 = 500 kW × €90/kW/yr ✅
+
+Structural engine observation (E02/E04 PARTIAL): Non-DC sizing candidates all receive grid-deferral PV regardless of shaving capability. Smallest candidate (250 kW shaves 150 kW < 188 kW needed) gets full €416,510 → NPV €176,279 → becomes "recommended" by optimizer. This doesn't affect agreed 500 kW base-case figures; engineering gate for non-DC grid-deferral eligibility is a future improvement. All B#1/B#2/B#3 regression checks passed. Benchmark #4 SAFE TO FREEZE with engineering note documented.
