@@ -18,8 +18,7 @@
  *   Update draft → PATCH /tender      (isDraft stays true)
  */
 import { Router, type IRouter } from "express";
-import { eq, and, sql } from "drizzle-orm";
-import { logger } from "../lib/logger";
+import { eq, and } from "drizzle-orm";
 import {
   db,
   installerApplicationsTable,
@@ -290,13 +289,6 @@ router.post("/installer-portal/invitations/:inviteId/tender", requireAuth, async
 // ── POST /installer-portal/invitations/:inviteId/tender/submit ──────────────
 // Explicitly finalises the sealed tender. Converts draft → submitted or creates
 // submitted directly. Invite advances to "Submitted".
-//
-// Concurrency safety: everything from the invite re-read through both DB writes
-// runs inside a single transaction with SELECT … FOR UPDATE on the invite row.
-// This serializes concurrent submit requests for the same invitation — the second
-// request waits for the first to commit, then sees status="Submitted" and returns
-// 409. A conditional WHERE isDraft=true on the tender update provides a
-// belt-and-suspenders guard at the row level.
 router.post("/installer-portal/invitations/:inviteId/tender/submit", requireAuth, async (req, res): Promise<void> => {
   const clerkUserId = getAuth(req)?.userId;
   if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
@@ -308,7 +300,28 @@ router.post("/installer-portal/invitations/:inviteId/tender/submit", requireAuth
   const inviteId = parseId(req.params.inviteId);
   if (isNaN(inviteId)) { res.status(400).json({ error: "Invalid inviteId" }); return; }
 
-  // Validate totalAmountExclVat before entering the transaction
+  const [invite] = await db
+    .select()
+    .from(tenderInvitesTable)
+    .where(and(
+      eq(tenderInvitesTable.id, inviteId),
+      eq(tenderInvitesTable.installerApplicationId, app.id),
+    ));
+  if (!invite) { res.status(404).json({ error: "Invitation not found" }); return; }
+
+  if (!["Accepted"].includes(invite.status)) {
+    res.status(400).json({
+      error: `Cannot submit: invitation must be Accepted (current: ${invite.status})`,
+    });
+    return;
+  }
+
+  if (invite.tenderDeadline && new Date() > invite.tenderDeadline) {
+    res.status(400).json({ error: "Tender deadline has passed" });
+    return;
+  }
+
+  // totalAmountExclVat required for final submission
   const { totalAmountExclVat } = req.body;
   if (totalAmountExclVat === undefined || isNaN(parseFloat(String(totalAmountExclVat)))) {
     res.status(400).json({ error: "totalAmountExclVat is required to submit a tender" });
@@ -318,116 +331,39 @@ router.post("/installer-portal/invitations/:inviteId/tender/submit", requireAuth
   const fields = extractTenderFields(req.body);
   const now = new Date();
 
-  // Row type returned by the FOR UPDATE query (snake_case from raw SQL)
-  type InviteLockRow = {
-    id: number;
-    status: string;
-    tender_deadline: Date | string | null;
-    project_id: number;
-    installer_application_id: number;
-  };
+  const [existing] = await db
+    .select({ id: tendersTable.id })
+    .from(tendersTable)
+    .where(eq(tendersTable.inviteId, inviteId));
 
-  let tender: { id: number; inviteId: number; isDraft: boolean; totalAmountExclVat: number | null; submittedAt: Date | null };
-
-  try {
-    tender = await db.transaction(async (tx) => {
-      // 1. Lock the invite row — serializes all concurrent submit requests for this invite.
-      //    The second concurrent request will block here until the first commits, then
-      //    re-read status = "Submitted" and throw 409 below.
-      const lockResult = await tx.execute<InviteLockRow>(
-        sql`SELECT id, status, tender_deadline, project_id, installer_application_id
-            FROM tender_invites
-            WHERE id = ${inviteId} AND installer_application_id = ${app.id}
-            FOR UPDATE`
-      );
-      const lockedInvite = lockResult.rows[0];
-
-      if (!lockedInvite) {
-        throw Object.assign(new Error("Invitation not found"), { statusCode: 404 });
-      }
-
-      // 2. Re-check status inside the transaction. A concurrent request that already
-      //    committed will have advanced the invite to "Submitted".
-      if (lockedInvite.status === "Submitted") {
-        throw Object.assign(new Error("Tender already submitted"), { statusCode: 409, alreadySubmitted: true });
-      }
-      if (lockedInvite.status !== "Accepted") {
-        throw Object.assign(new Error(
-          `Cannot submit: invitation must be Accepted (current: ${lockedInvite.status})`
-        ), { statusCode: 400 });
-      }
-
-      // Re-check deadline inside the transaction
-      if (lockedInvite.tender_deadline && new Date() > new Date(lockedInvite.tender_deadline as string)) {
-        throw Object.assign(new Error("Tender deadline has passed"), { statusCode: 400 });
-      }
-
-      // 3. Read existing tender inside the transaction (consistent with the lock)
-      const [existingTender] = await tx
-        .select({ id: tendersTable.id, isDraft: tendersTable.isDraft })
-        .from(tendersTable)
-        .where(eq(tendersTable.inviteId, inviteId));
-
-      let result;
-      if (existingTender) {
-        // Conditional update: WHERE isDraft=true is the belt-and-suspenders guard.
-        // If another request already committed isDraft=false, this returns 0 rows.
-        const [updated] = await tx
-          .update(tendersTable)
-          .set({ ...fields, isDraft: false, submittedAt: now })
-          .where(and(eq(tendersTable.id, existingTender.id), eq(tendersTable.isDraft, true)))
-          .returning();
-
-        if (!updated) {
-          // Defensive — should not be reached given the FOR UPDATE lock above,
-          // but guards against any gap in the lock boundary.
-          throw Object.assign(new Error("Tender already submitted"), { statusCode: 409, alreadySubmitted: true });
-        }
-        result = updated;
-      } else {
-        // No existing tender — create and submit atomically.
-        // The unique constraint on tender_invites.id (inviteId FK) prevents
-        // duplicate inserts if two concurrent requests both reach this branch.
-        const [inserted] = await tx
-          .insert(tendersTable)
-          .values({
-            inviteId,
-            projectId: lockedInvite.project_id,
-            installerApplicationId: app.id,
-            isDraft: false,
-            submittedAt: now,
-            ...fields,
-          })
-          .returning();
-        result = inserted;
-      }
-
-      // 4. Advance invite status inside the same transaction — atomic with the tender write
-      await tx
-        .update(tenderInvitesTable)
-        .set({ status: "Submitted", respondedAt: now })
-        .where(eq(tenderInvitesTable.id, inviteId));
-
-      return result;
-    });
-  } catch (err: unknown) {
-    const e = err as { statusCode?: number; message?: string; alreadySubmitted?: boolean };
-    if (e.statusCode === 409) {
-      res.status(409).json({ error: e.message ?? "Tender already submitted", alreadySubmitted: true });
-      return;
-    }
-    if (e.statusCode === 404) {
-      res.status(404).json({ error: e.message ?? "Not found" });
-      return;
-    }
-    if (e.statusCode === 400) {
-      res.status(400).json({ error: e.message ?? "Bad request" });
-      return;
-    }
-    logger.error({ err }, "Unexpected error in tender submit");
-    res.status(500).json({ error: "Internal server error" });
-    return;
+  let tender;
+  if (existing) {
+    // Convert draft to submitted
+    [tender] = await db
+      .update(tendersTable)
+      .set({ ...fields, isDraft: false, submittedAt: now })
+      .where(eq(tendersTable.id, existing.id))
+      .returning();
+  } else {
+    // Create and submit in one step
+    [tender] = await db
+      .insert(tendersTable)
+      .values({
+        inviteId,
+        projectId: invite.projectId,
+        installerApplicationId: app.id,
+        isDraft: false,
+        submittedAt: now,
+        ...fields,
+      })
+      .returning();
   }
+
+  // Advance invite status to Submitted
+  await db
+    .update(tenderInvitesTable)
+    .set({ status: "Submitted", respondedAt: now })
+    .where(eq(tenderInvitesTable.id, inviteId));
 
   // Return only safe fields — never adminComparisonNotes
   res.status(200).json({
