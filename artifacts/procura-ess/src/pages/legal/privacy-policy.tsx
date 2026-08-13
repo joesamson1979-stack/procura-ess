@@ -11,20 +11,24 @@ export default function PrivacyPolicyPage() {
   return (
     <PublicLayout>
       <div className="container mx-auto max-w-3xl px-4 md:px-8 py-12">
-        {/* DRAFT NOTICE */}
+
+        {/* Beta preview notice */}
         <div className="mb-8 border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-700 rounded-xl p-4 flex gap-3">
           <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
           <div className="text-sm text-amber-800 dark:text-amber-300">
-            <strong>DRAFT — Pending legal review.</strong> This document has been prepared as a
-            working draft and must be reviewed and approved by a qualified Finnish-law practitioner
-            before this service is opened to the public. It does not constitute legal advice.
+            <strong>Beta Preview — Legal Review in Progress.</strong> This document reflects the
+            platform's current data practices in good faith. Final legal entity details, data
+            retention periods, and third-party transfer mechanisms are being confirmed with a
+            qualified Finnish-law practitioner before public launch. This document does not
+            constitute legal advice. Beta users accessing this service have been invited directly
+            and are aware of its pre-launch status.
           </div>
         </div>
 
         <h1 className="text-3xl font-bold mb-2">Privacy Policy</h1>
         <p className="text-sm text-muted-foreground mb-8">
-          Last updated: [DATE — to be confirmed upon legal approval] ·{" "}
-          <span className="font-semibold text-amber-700">DRAFT VERSION</span>
+          Beta preview · effective date to be confirmed before public launch ·{" "}
+          <span className="font-semibold text-amber-700">BETA PREVIEW</span>
         </p>
 
         <div className="prose prose-neutral max-w-none space-y-8 text-foreground">
@@ -38,7 +42,7 @@ export default function PrivacyPolicyPage() {
               <p><strong>Procura ESS™</strong></p>
               <p>Business ID: 3469684-3</p>
               <p>Finland</p>
-              <p>Contact: [privacy@procuraess.fi — to be confirmed]</p>
+              <p>Contact: <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a></p>
             </div>
           </section>
 
@@ -103,7 +107,7 @@ export default function PrivacyPolicyPage() {
                 <p><strong>Google Cloud Platform (file storage):</strong> Uploaded documents are stored in Google Cloud Storage. Data processed under Google's Data Processing Agreement.</p>
               </div>
               <div className="border border-border rounded-lg p-3">
-                <p><strong>Email delivery provider:</strong> Transactional emails (confirmations, notifications) are sent via [provider — to be confirmed]. Data processed under their Data Processing Agreement.</p>
+                <p><strong>Resend (transactional email):</strong> Confirmation and notification emails are sent via Resend. Data processed under Resend's Data Processing Agreement. The specific international transfer mechanism applicable to this provider will be confirmed before public launch.</p>
               </div>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">We do not sell your personal data to third parties. We do not share your data with unvetted parties.</p>
@@ -112,11 +116,12 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="text-xl font-semibold mb-3">6. Data Retention</h2>
             <div className="space-y-2 text-sm text-muted-foreground">
-              <p><strong>Active enquiries and projects:</strong> Retained for the duration of the project and [X years — to be confirmed] thereafter.</p>
-              <p><strong>Installer applications:</strong> Retained for [X years] from the date of application or last activity.</p>
+              <p><strong>Active enquiries and projects:</strong> Retained for the duration of the project and for a period thereafter to be confirmed before public launch, taking into account applicable Finnish law and our legitimate business interests.</p>
+              <p><strong>Installer applications:</strong> Retained for a period to be confirmed before public launch, from the date of application or last activity.</p>
               <p><strong>Accounting and legal records:</strong> Retained for 6 years in accordance with Finnish Accounting Act (Kirjanpitolaki 1997/1336) requirements.</p>
               <p><strong>Account data:</strong> Retained until you close your account, subject to legal retention requirements.</p>
             </div>
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">Specific retention periods for each category will be confirmed with legal counsel before public launch.</p>
           </section>
 
           <section>
@@ -131,19 +136,22 @@ export default function PrivacyPolicyPage() {
               <li><strong>Right to object</strong> — to object to processing based on legitimate interests</li>
             </ul>
             <p className="mt-3 text-sm text-muted-foreground">
-              To exercise any of these rights, contact us at [privacy@procuraess.fi — to be confirmed].
+              To exercise any of these rights, contact us at{" "}
+              <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>.
               You also have the right to lodge a complaint with the Finnish Data Protection Ombudsman
-              (Tietosuojavaltuutettu, <a href="https://tietosuoja.fi" target="_blank" rel="noopener noreferrer" className="text-primary underline">tietosuoja.fi</a>).
+              (Tietosuojavaltuutettu,{" "}
+              <a href="https://tietosuoja.fi" target="_blank" rel="noopener noreferrer" className="text-primary underline">tietosuoja.fi</a>).
             </p>
           </section>
 
           <section>
             <h2 className="text-xl font-semibold mb-3">8. International Transfers</h2>
             <p className="text-muted-foreground text-sm">
-              Some of our service providers process data outside the European Economic Area.
-              Where this occurs, we ensure appropriate safeguards are in place, including
-              Standard Contractual Clauses approved by the European Commission.
-              [DRAFT — specific transfer mechanisms to be confirmed per provider.]
+              Some of our service providers (including Clerk Inc. and Resend) may process data
+              outside the European Economic Area. Where this occurs, we rely on appropriate
+              safeguards including Standard Contractual Clauses approved by the European Commission.
+              The specific transfer mechanism applicable to each provider will be confirmed and
+              documented before public launch.
             </p>
           </section>
 
@@ -169,10 +177,9 @@ export default function PrivacyPolicyPage() {
             <h2 className="text-xl font-semibold mb-3">11. Contact</h2>
             <p className="text-muted-foreground text-sm">
               For any privacy-related questions or to exercise your rights, contact us at:{" "}
-              <a href="mailto:privacy@procuraess.fi" className="text-primary underline">
-                privacy@procuraess.fi
-              </a>{" "}
-              [to be confirmed upon legal approval].
+              <a href="mailto:hello@procuraess.fi" className="text-primary underline">
+                hello@procuraess.fi
+              </a>
             </p>
           </section>
         </div>

@@ -11,21 +11,24 @@ export default function CookiePolicyPage() {
   return (
     <PublicLayout>
       <div className="container mx-auto max-w-3xl px-4 md:px-8 py-12">
-        {/* DRAFT NOTICE */}
+
+        {/* Beta preview notice */}
         <div className="mb-8 border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-700 rounded-xl p-4 flex gap-3">
           <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
           <div className="text-sm text-amber-800 dark:text-amber-300">
-            <strong>DRAFT — Pending legal review.</strong> This document requires review by a
-            qualified Finnish-law practitioner to confirm the legal basis for each cookie set by
-            this service, particularly the classification of authentication cookies under the
-            ePrivacy Directive. It does not constitute legal advice.
+            <strong>Beta Preview — Legal Review in Progress.</strong> This document accurately
+            describes the cookies and local storage currently in use. The formal legal basis
+            classification for authentication cookies under the Finnish Act on Electronic
+            Communications Services (917/2014) will be confirmed with a qualified Finnish-law
+            practitioner before public launch. Beta users accessing this service have been
+            invited directly and are aware of its pre-launch status.
           </div>
         </div>
 
         <h1 className="text-3xl font-bold mb-2">Cookie Policy</h1>
         <p className="text-sm text-muted-foreground mb-8">
-          Last updated: [DATE — to be confirmed upon legal approval] ·{" "}
-          <span className="font-semibold text-amber-700">DRAFT VERSION</span>
+          Beta preview · effective date to be confirmed before public launch ·{" "}
+          <span className="font-semibold text-amber-700">BETA PREVIEW</span>
         </p>
 
         <div className="space-y-8 text-foreground">
@@ -85,11 +88,12 @@ export default function CookiePolicyPage() {
                     </div>
                   </div>
                   <div className="mt-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 text-xs text-blue-800 dark:text-blue-300">
-                    <strong>Legal basis [DRAFT — to be confirmed]:</strong> These authentication cookies
-                    are considered strictly necessary for the operation of the signed-in portal features
-                    of this service. Under the Finnish Act on Electronic Communications Services
-                    (917/2014, implementing ePrivacy Directive 2002/58/EC), strictly necessary cookies
-                    do not require prior consent. This classification requires legal confirmation.
+                    <strong>Legal basis:</strong> These authentication cookies are considered strictly
+                    necessary for the operation of the signed-in portal features of this service.
+                    Under the Finnish Act on Electronic Communications Services (917/2014, implementing
+                    ePrivacy Directive 2002/58/EC), strictly necessary cookies do not require prior
+                    consent. The formal classification of these cookies as strictly necessary will be
+                    confirmed with legal counsel before public launch.
                   </div>
                 </div>
               </div>
@@ -112,6 +116,30 @@ export default function CookiePolicyPage() {
                       <p className="text-muted-foreground text-xs">
                         <strong>Purpose:</strong> Remembers whether the admin sidebar is open or
                         closed. Only set for authenticated admin users.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border border-border rounded-xl overflow-hidden">
+                <div className="bg-muted/40 px-4 py-2 border-b border-border">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cookie Notice State</span>
+                </div>
+                <div className="p-4 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1">
+                    <div>
+                      <p className="font-medium font-mono text-xs">procura_cookie_notice_dismissed</p>
+                      <p className="text-muted-foreground text-xs mt-0.5">Notice dismissal flag</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground text-xs"><strong>Storage:</strong> localStorage</p>
+                      <p className="text-muted-foreground text-xs"><strong>Provider:</strong> Procura ESS™</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground text-xs">
+                        <strong>Purpose:</strong> Records that you have dismissed the cookie information
+                        notice so it does not reappear on subsequent visits.
                       </p>
                     </div>
                   </div>
@@ -140,6 +168,13 @@ export default function CookiePolicyPage() {
                   <p className="font-medium font-mono text-xs">procura_draft_commercial</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Stores your unfinished commercial quote request form data locally.
+                  </p>
+                </div>
+                <div className="border-t border-border/50 pt-3">
+                  <p className="font-medium font-mono text-xs">procura_calc_snap</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Stores calculator results temporarily so they can pre-fill a connected quote
+                    request form without re-entry. Cleared once used or when the session ends.
                   </p>
                 </div>
               </div>
@@ -183,10 +218,9 @@ export default function CookiePolicyPage() {
             <h2 className="text-xl font-semibold mb-3">7. Contact</h2>
             <p className="text-muted-foreground text-sm">
               Cookie and privacy questions:{" "}
-              <a href="mailto:privacy@procuraess.fi" className="text-primary underline">
-                privacy@procuraess.fi
-              </a>{" "}
-              [to be confirmed].
+              <a href="mailto:hello@procuraess.fi" className="text-primary underline">
+                hello@procuraess.fi
+              </a>
             </p>
           </section>
         </div>

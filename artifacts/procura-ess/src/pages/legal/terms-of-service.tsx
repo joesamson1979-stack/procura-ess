@@ -11,20 +11,24 @@ export default function TermsOfServicePage() {
   return (
     <PublicLayout>
       <div className="container mx-auto max-w-3xl px-4 md:px-8 py-12">
-        {/* DRAFT NOTICE */}
+
+        {/* Beta preview notice */}
         <div className="mb-8 border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-700 rounded-xl p-4 flex gap-3">
           <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
           <div className="text-sm text-amber-800 dark:text-amber-300">
-            <strong>DRAFT — Pending legal review.</strong> This document has been prepared as a
-            working draft and must be reviewed and approved by a qualified Finnish-law practitioner
-            before this service is opened to the public. It does not constitute legal advice.
+            <strong>Beta Preview — Legal Review in Progress.</strong> These Terms of Service
+            reflect the platform's intended operating rules in good faith. Specific liability
+            limits, governing-law details, and other provisions requiring legal sign-off will
+            be finalised with a qualified Finnish-law practitioner before public launch. This
+            document does not constitute legal advice. Beta users accessing this service have
+            been invited directly and are aware of its pre-launch status.
           </div>
         </div>
 
         <h1 className="text-3xl font-bold mb-2">Terms of Service</h1>
         <p className="text-sm text-muted-foreground mb-8">
-          Last updated: [DATE — to be confirmed upon legal approval] ·{" "}
-          <span className="font-semibold text-amber-700">DRAFT VERSION</span>
+          Beta preview · effective date to be confirmed before public launch ·{" "}
+          <span className="font-semibold text-amber-700">BETA PREVIEW</span>
         </p>
 
         <div className="space-y-8 text-foreground">
@@ -37,6 +41,9 @@ export default function TermsOfServicePage() {
               commercial organisations in Finland with verified installation companies.
               We are a procurement platform — we facilitate quotations but we are not a party
               to any installation contract between a customer and an installer.
+            </p>
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+              This service is currently in invite-only beta. These terms apply to beta participants during this period.
             </p>
           </section>
 
@@ -117,11 +124,15 @@ export default function TermsOfServicePage() {
           <section>
             <h2 className="text-xl font-semibold mb-3">9. Limitation of Liability</h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              To the maximum extent permitted by Finnish law, Procura's total liability for any
-              claim arising from use of this platform shall not exceed [€X — to be determined].
-              We are not liable for indirect, consequential, or economic loss arising from use
-              of calculator estimates, installer performance, or service unavailability.
-              [DRAFT — liability cap and exclusions to be finalised with legal counsel.]
+              To the maximum extent permitted by Finnish law, Procura's liability for any claim
+              arising from use of this platform is limited. We are not liable for indirect,
+              consequential, or economic loss arising from use of calculator estimates, installer
+              performance, or service unavailability. The specific liability cap applicable to
+              different user categories (consumers vs. businesses) will be confirmed with legal
+              counsel and set out in the final public-launch version of these Terms.
+            </p>
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+              A specific monetary liability cap is not stated in this beta preview. The final public-launch Terms will include a legally confirmed cap appropriate under Finnish consumer and commercial law.
             </p>
           </section>
 
@@ -130,8 +141,9 @@ export default function TermsOfServicePage() {
             <p className="text-muted-foreground text-sm leading-relaxed">
               These Terms are governed by the laws of Finland. Any dispute shall be subject to
               the exclusive jurisdiction of the courts of Finland, with Helsinki District Court
-              (Helsingin käräjäoikeus) as the first instance.
-              [DRAFT — to be confirmed with legal counsel.]
+              (Helsingin käräjäoikeus) as the first instance court. The applicability of specific
+              provisions to consumer users will be confirmed in the final public-launch version
+              in accordance with Finnish consumer protection law.
             </p>
           </section>
 
@@ -146,11 +158,10 @@ export default function TermsOfServicePage() {
           <section>
             <h2 className="text-xl font-semibold mb-3">12. Contact</h2>
             <p className="text-muted-foreground text-sm">
-              Legal enquiries:{" "}
-              <a href="mailto:legal@procuraess.fi" className="text-primary underline">
-                legal@procuraess.fi
-              </a>{" "}
-              [to be confirmed upon legal approval].
+              Legal and general enquiries:{" "}
+              <a href="mailto:hello@procuraess.fi" className="text-primary underline">
+                hello@procuraess.fi
+              </a>
             </p>
           </section>
         </div>

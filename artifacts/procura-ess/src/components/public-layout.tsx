@@ -1,4 +1,4 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useUser } from "@clerk/react";
 import { Battery, Menu, X } from "lucide-react";
@@ -19,9 +19,25 @@ const NAV_LINKS = [
   { href: "/#network", label: "For Installers" },
 ];
 
+const COOKIE_NOTICE_KEY = "procura_cookie_notice_dismissed";
+
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { isSignedIn } = useUser();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [cookieNoticeDismissed, setCookieNoticeDismissed] = useState(true); // start hidden to avoid flash
+
+  useEffect(() => {
+    try {
+      setCookieNoticeDismissed(!!localStorage.getItem(COOKIE_NOTICE_KEY));
+    } catch {
+      setCookieNoticeDismissed(true); // if storage is blocked, suppress the notice
+    }
+  }, []);
+
+  function dismissCookieNotice() {
+    try { localStorage.setItem(COOKIE_NOTICE_KEY, "1"); } catch {}
+    setCookieNoticeDismissed(true);
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background font-sans">
@@ -153,6 +169,29 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       </header>
 
       <main className="flex-1">{children}</main>
+
+      {/* ── Cookie / session notice ───────────────────────────────── */}
+      {!cookieNoticeDismissed && (
+        <div className="border-t border-border bg-muted/50 py-3 px-4">
+          <div className="container mx-auto max-w-6xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              This site uses essential session cookies for authentication and core
+              functionality. No analytics or marketing cookies are used.{" "}
+              <Link href="/cookie-policy" className="text-primary underline hover:no-underline">
+                Cookie Policy
+              </Link>
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 h-7 text-xs"
+              onClick={dismissCookieNotice}
+            >
+              OK
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* ── Footer ─────────────────────────────────────────────────── */}
       <footer className="border-t bg-muted/40 py-12 md:py-16">
