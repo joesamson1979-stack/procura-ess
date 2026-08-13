@@ -15,7 +15,7 @@
 import type { IndustrialInputs, DataCentreInputs } from "./industrial-calculator-engine";
 import type { GridCapacityTreatment } from "./industrial-calculator-engine";
 
-export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a6";
+export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a7";
 export const ARCHETYPE_ASSUMPTIONS_NOTE =
   "Archetype defaults are preliminary screening assumptions (version " +
   ARCHETYPE_ASSUMPTIONS_VERSION +

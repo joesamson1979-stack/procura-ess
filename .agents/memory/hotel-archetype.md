@@ -1,64 +1,61 @@
 ---
-name: Hotel archetype B#6 correction record
-description: Four corrections applied to the hotel archetype before B#6 CSV generation; what was wrong, what was fixed, and what must stay as-is.
+name: Hotel archetype a7 corrections and B#6 freeze
+description: Four corrections applied to hotel archetype defaults; B#6 frozen with durable regression script; archetype version bumped to a7.
 ---
 
-## What was corrected (archetype version 2026.08-a6 → B#6 ready)
+## Hotel Archetype — Four Corrections (a7)
 
-All four corrections are in `artifacts/procura-ess/src/lib/industrial-archetypes.ts`,
-hotel `defaults` block only. No engine changes, no script changes.
+File: `artifacts/procura-ess/src/lib/industrial-archetypes.ts` (id: `"hotel"`)
 
-| # | Field | Was | Now | Why |
-|---|---|---|---|---|
-| 1 | `revenue.reserveServices` | Inherited — FCR-N **enabled at 2 MW** from INDUSTRIAL_DEFAULTS | All 7 products **disabled at 0 MW** | 300 kW BESS can't commit 2 MW; pDerate was 0.14; all economics were fabricated |
-| 2 | `opex.decommissioningEur` | Inherited **€300,000** | **€0** | Calibrated for 20 MWh fleet; 59% of hotel CAPEX (€510k); wrong scale |
-| 3 | `opex.residualValueEur` | Inherited **€500,000** | **€0** | 98% of hotel CAPEX; phantom terminal windfall; same fix as supermarket/warehouse/manufacturing |
-| 4 | `revenue.demandChargeEur_kW_month` | Not set (inherited 7.5 by coincidence) | **Explicit 7.5** | Belt-and-suspenders; all other peak-shaving archetypes set this explicitly |
-| 5 | `revenue.selfConsumptionImprovementPct` | Inherited **20%** | **15%** | Hotels partially absorb daytime PV via evening HVAC/kitchen; 15% is the right midpoint between manufacturing (10%) and the general default (20%) |
+**Correction 1 — Reserve services zeroed**
+All 7 products (FCR-N, FCR-D-Up, FCR-D-Down, aFRR-Up, aFRR-Down, mFRR-Up, mFRR-Down) set `enabled: false, committedMW: 0`.
+Without this block, inherited `INDUSTRIAL_DEFAULTS` FCR-N at 2 MW active → pDerate ≈ 0.1395 → all hotel economics invalid.
 
-## What was NOT changed (confirmed unchanged by verification script)
+**Correction 2 — Terminal OPEX zeroed**
+`opex: { decommissioningEur: 0, residualValueEur: 0 }`.
+Inherited €300k decommissioning + €500k residual are calibrated for a 20 MWh fleet — incompatible with a 600 kWh hotel BESS.
 
-- battery.ratedPowerMW = 0.3 MW · ratedEnergyMWh = 0.6 MWh · 2h duration
-- capex: €510,000 flat (€850/kWh × 600 kWh) · capexScenarioRates = null
-- site: 2,400 MWh/yr · 650 kW peak · 700 kW contracted (no grid constraint) · 42% LF
-- revenue.arbitrageDiffEur_kWh = 0.035 · arbitrageCyclesPerYear = 220
-- revenue.gridCapacityTreatment = "none" · evChargingEnabled = false · resilienceEnabled = false
-- revenue.selfConsumptionEnabled = false (solar disabled by default)
-- financing: WACC 8% · 15-year horizon
-- No engine logic changed
+**Correction 3 — Demand charge explicit**
+`demandChargeEur_kW_month: 7.5` added to revenue block.
+Aligns revenue rate with site.networkDemandChargeEur_kW_month = 7.5.
 
-## Regression after correction
+**Correction 4 — SC improvement explicit**
+`selfConsumptionImprovementPct: 15` added to revenue block.
+Hotel evening HVAC/kitchen load shape → 15% (not inherited 20% engine-wide default).
+SC remains disabled (selfConsumptionEnabled: false); 15% activates correctly if PV confirmed.
 
-- B#4 Logistics/EV Fleet: 66/66 ✅ PASS — unchanged
-- B#5 Manufacturing: 82/82 ✅ PASS — unchanged
-- B#1–B#3 frozen within B#4 regression suite ✅
+## Archetype Version
 
-## Hotel archetype — key calibration facts for B#6
+`ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a7"` (bumped from a6 at B#6 freeze)
 
-- CAPEX: €510,000 (all scenarios, no scenario rates)
-- Grid: treatment = "none"; peak (650 kW) < contracted (700 kW) → no eligibility gate fires; all 6 sizing candidates receive €0 grid benefit
-- Grid conflict ceiling: 700 × 1.2 = 840 kW → no candidate (max 600 kW at 2.0×) is conflicted
-- Demand charge: €7.5/kW/month = €90/kW/yr (lower than manufacturing's €8.00; matches Finnish hotel DSO tariff range)
-- Arbitrage: 220 cycles/yr · €35/MWh · derates 1.0 (220 ≤ 365 budget)
-- Peak shaving: 150 kW reducible · all derates 1.0 (150 ≤ 300 kW rated, 150 ≤ 650 kW measured peak)
-- Terminal OPEX: both €0 (benchmark-scale — consistent with supermarket/warehouse/manufacturing)
-- SC latent rate: 15% (active only when selfConsumptionEnabled = true and solar data provided)
+## B#6 Frozen Benchmark
 
-## B#6 CSV design targets
+**File:** `scripts/benchmark6-hotel-validation.ts` — 97/97 ✅ PASS
+**CSV:** `attached_assets/Synthetic_Finnish_Hotel_15min_2025_LOAD_ONLY_(2)_1786638691219.csv`
+- 35,040 rows · 2,400.0 MWh · 633.682 kW peak · 43.24% LF · investment-grade ✅
+- Seasonal character: winter-dominant Finnish city/business hotel (Jan/Dec peak months)
 
-- 35,040 rows · 15-min · full calendar year · 100% completeness
-- ~2,400 MWh/yr · ~650 kW peak · ~274 kW avg · ~42% LF
-- Finnish hotel pattern: breakfast peak 06:30–09:00 · dinner/evening peak 17:30–22:00 · overnight base ~130–150 kW
-- Seasonal: summer tourism (Jul–Aug peaks) · winter/Christmas (Dec–Jan) · shoulder troughs (Mar–Apr, Oct–Nov)
-- Weekend: Fri–Sat higher occupancy; Sun–Thu lower
-- No grid constraint: peak must stay ≤ ~660 kW (below 700 kW contracted) so gate does not fire accidentally
+**Key Base-Case results (frozen):**
+- CAPEX: €510,000 (€850/kWh × 600 kWh; flat; no scenario rates)
+- Grid: treatment = "none" (peak 633.7 kW < 700 kW contracted) → €0 grid benefit all scenarios
+- Revenue Y1: €17,049 (€13,500 peak shaving + €3,549 arbitrage)
+- OPEX Y1: €6,723
+- Net Y1: €10,326
+- NPV @8%/15yr: −€425,812
+- IRR: −12.81%
+- Simple payback: 49.4 yr
+- Conservative NPV: −€466,337 · Upside NPV: −€403,590
+- All derates = 1.0000 (no oversubscription in any budget)
 
-**Why:**
-- Hotel archetype was the only one of seven that had not received the opex/reserveServices fixes already applied to supermarket (a4), warehouse (a5), and manufacturing (a6).
-- The omission caused pDerate = 0.14 from phantom FCR-N, plus phantom terminal values worth more than CAPEX.
-- All four corrections follow the identical pattern already proven in the three prior archetypes.
+**Why:**  All six frozen benchmarks (#1–#6) now have dedicated regression scripts and correct archetype parameters.
 
-**How to apply:**
-- Do not touch these defaults when running B#6 validation — they are now correct.
-- B#6 regression script must include the same B#1–B#5 regression suite (extend B#5 script pattern).
-- If a customer later adds PV to a hotel: set selfConsumptionEnabled=true and confirm the 15% SC improvement is appropriate for their specific load shape before using it.
+## SC Isolation Map (critical — must not bleed between archetypes)
+
+| Archetype | SC improvement | SC enabled |
+|---|---|---|
+| Hotel (B#6) | **15%** | false (latent) |
+| Warehouse (B#4) | 10% | true |
+| Manufacturing (B#5) | 10% | false (latent) |
+| Supermarket (B#3) | 20% | true |
+
+**How to apply:** Any future change to hotel SC improvement must not touch warehouse/manufacturing/supermarket values. Run all regression suites after any archetype edit.
