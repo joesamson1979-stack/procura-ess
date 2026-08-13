@@ -15,7 +15,7 @@
 import type { IndustrialInputs, DataCentreInputs } from "./industrial-calculator-engine";
 import type { GridCapacityTreatment } from "./industrial-calculator-engine";
 
-export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a4";
+export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a5";
 export const ARCHETYPE_ASSUMPTIONS_NOTE =
   "Archetype defaults are preliminary screening assumptions (version " +
   ARCHETYPE_ASSUMPTIONS_VERSION +
@@ -305,35 +305,68 @@ export const SITE_ARCHETYPES: SiteArchetype[] = [
       "Shift-driven load with forklift/automation charging; growing electric truck fleet charging; often large roofs suited to PV.",
     streamGuidance: [
       { stream: "Peak shaving", relevance: "primary", note: "Shift start-up and vehicle-charging coincidence peaks." },
-      { stream: "EV / fleet charging optimisation", relevance: "primary", note: "Overnight truck or forklift charging benefits from managed buffering — same logic as an EV hub." },
-      { stream: "Solar self-consumption", relevance: "secondary", note: "Large roofs make PV + storage a common combination." },
-      { stream: "Spot arbitrage", relevance: "secondary", note: "Predictable shift patterns leave defined idle windows for cycling." },
-      { stream: "Reserve / VPP", relevance: "situational", note: "Aggregation usually required below ~1 MW committed." },
+      { stream: "EV / fleet charging optimisation", relevance: "primary", note: "Overnight truck or forklift charging benefits from managed buffering — same logic as an EV hub. Configure fleet inputs before enabling." },
+      { stream: "Solar self-consumption", relevance: "secondary", note: "Large roofs make PV + storage a common combination. SC improvement conservatively set at 10%: daytime warehouse load (conveyors, forklifts, lighting) absorbs most PV natively during operating hours." },
+      { stream: "Spot arbitrage", relevance: "secondary", note: "Predictable shift patterns leave defined idle windows for cycling. Base spread assumption: €35/MWh (×0.70 Conservative / ×1.00 Base / ×1.20 Upside)." },
+      { stream: "Reserve / VPP", relevance: "situational", note: "Aggregation required below ~1 MW committed. Disabled by default: 500 kW is below practical standalone FCR/aFRR thresholds — confirm aggregator arrangement before enabling." },
     ],
     screeningNotes: [
       "If fleet electrification is planned, size the connection analysis on the future charging load, not today's.",
+      "Benchmark assumptions (v2026.08-a5): 500 kW / 1,000 kWh LFP · 2 h duration · CAPEX €850/kWh flat = €850,000 (all scenarios) · demand charge €7.50/kW/month · solar SC improvement 10% (daytime operating load absorbs most PV natively) · grid purchase €95/MWh · export €30/MWh · arbitrage spread €35/MWh base · 180 cycles/yr · EV fleet charging disabled (configure fleet inputs before enabling) · all Reserve/VPP services disabled · decommissioning and residual value = €0 (benchmark-scale terminal values) · 15-yr horizon · 8% WACC.",
     ],
     defaults: {
       site: {
-        annualConsumptionMWh: 3_500,
-        peakDemandKw: 1_100,
-        contractedCapacityKw: 1_200,
-        facilityType: "warehouse",
-        operatingHoursPerYear: 6_000,
-        loadFactorPct: 36,
-        solarCapacityKwp: 400,
-        solarAnnualMWh: 350,
-        energyTariffEur_kWh: 0.095,
+        annualConsumptionMWh:            3_500,
+        peakDemandKw:                    1_100,
+        contractedCapacityKw:            1_200,
+        facilityType:                    "warehouse",
+        operatingHoursPerYear:           6_000,
+        loadFactorPct:                   36,
+        solarCapacityKwp:                400,
+        solarAnnualMWh:                  350,
+        energyTariffEur_kWh:             0.095,
         networkDemandChargeEur_kW_month: 7.5,
       },
       battery: { ratedPowerMW: 0.5, ratedEnergyMWh: 1.0 },
+      // Terminal OPEX: large-system defaults (€300k decommissioning, €500k residual)
+      // are calibrated for a 20 MWh fleet and are incompatible with a 1 MWh BESS.
+      // Set to zero so they do not distort the benchmark NPV.
+      opex: {
+        decommissioningEur: 0,
+        residualValueEur:   0,
+      },
       revenue: {
-        peakReductionEnabled: true,
-        reduciblePeakKw: 300,
-        selfConsumptionEnabled: true,
-        arbitrageEnabled: true,
-        arbitrageCyclesPerYear: 180,
-        evChargingEnabled: false,
+        // Peak shaving — deterministic, scenario-invariant
+        peakReductionEnabled:         true,
+        reduciblePeakKw:              300,
+        demandChargeEur_kW_month:     7.5,   // aligned with site.networkDemandChargeEur_kW_month
+
+        // Solar self-consumption — deterministic, scenario-invariant
+        selfConsumptionEnabled:           true,
+        selfConsumptionImprovementPct:    10,    // conservative: daytime warehouse load absorbs most PV natively during operating hours
+        gridPurchasePriceEur_kWh:         0.095, // Finnish C&I all-in supply tariff (ex-VAT)
+        exportRateEur_kWh:                0.030, // excess PV export; editable per customer contract
+
+        // Spot arbitrage — market-facing, scaled by scenario multiplier (×0.70 / ×1.00 / ×1.20)
+        arbitrageEnabled:             true,
+        arbitrageCyclesPerYear:       180,
+        arbitrageDiffEur_kWh:         0.035, // €35/MWh Nord Pool FI base spread assumption
+
+        // EV / fleet charging — disabled at screening stage; configure fleet inputs before enabling
+        evChargingEnabled:            false,
+
+        // Reserve / VPP — disabled by default for sub-1 MW standalone systems
+        // (500 kW is below practical FCR/aFRR standalone participation thresholds;
+        // aggregation arrangements must be confirmed by the customer before enabling)
+        reserveServices: [
+          { product: "FCR-N",      enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h: 25.30, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  5, activationEnergyMWhPerYear:  50 },
+          { product: "FCR-D-Up",   enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  4.00, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "FCR-D-Down", enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  8.66, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "aFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 80, activationEnergyMWhPerYear: 200 },
+          { product: "aFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 150 },
+          { product: "mFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 100 },
+          { product: "mFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 40, activationEnergyMWhPerYear:  80 },
+        ],
       },
     },
   },

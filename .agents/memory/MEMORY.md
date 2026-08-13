@@ -13,3 +13,4 @@
 - [Tender draft lifecycle](tender-draft-lifecycle.md) — POST /tender saves draft (isDraft=true, invite stays Accepted); POST /tender/submit finalises (isDraft=false, submittedAt=NOW(), invite→Submitted); PATCH /tender updates draft fields
 - [Data Centre BESS archetype](dc-archetype.md) — ring-fencing in computeAllocation() uses effectiveRatedKw/effectiveUsable; requiresAdvancedEngineering flag always true for DC; engine i8 / archetype a4
 - [Supermarket archetype Benchmark #3 prep](supermarket-archetype.md) — archetype a4 changes; ArchetypeDefaults now supports opex/reserveServices/demandCharge/scImprovementPct overrides
+- [Warehouse archetype a5 correction](warehouse-archetype.md) — three defects fixed (FCR-N, terminal OPEX); five commercial assumptions made explicit; pre-screening financials and what remains for Benchmark #4

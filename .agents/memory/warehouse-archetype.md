@@ -1,0 +1,64 @@
+---
+name: Warehouse / Logistics archetype — a5 correction
+description: What changed in archetype a5 for the warehouse, effective defaults after correction, and Benchmark #4 pre-audit financial snapshot.
+---
+
+## What changed in a5 (warehouse-specific)
+
+Archetype version bumped from `2026.08-a4` → `2026.08-a5`.
+
+Three structural defects corrected (identical pattern to supermarket a4 fix):
+
+1. **FCR-N 2 MW → 0 MW disabled** — all 7 reserve products now explicitly set to disabled at 0 MW in the warehouse archetype defaults. Previously the 2 MW FCR-N was inherited from INDUSTRIAL_DEFAULTS, causing powerDerateFactor = 0.217 and energyDerateFactor → 0 (reserve-overlap fraction = 1.0 zeroed all cycling revenue).
+
+2. **decommissioningEur €300,000 → €0** — was INDUSTRIAL_DEFAULTS value calibrated for 20 MWh fleet systems; incompatible with 1 MWh BESS. Added `opex: { decommissioningEur: 0, residualValueEur: 0 }` block to warehouse archetype.
+
+3. **residualValueEur €500,000 → €0** — was INDUSTRIAL_DEFAULTS value creating a spurious +€200k Year-15 terminal windfall that inflated NPV. Zeroed alongside decommissioning.
+
+Five commercial assumptions made explicit (previously silently inherited from INDUSTRIAL_DEFAULTS):
+
+| Field | Value | Note |
+|---|---|---|
+| `demandChargeEur_kW_month` | 7.5 | Aligned with site.networkDemandChargeEur_kW_month; prevents silent drift |
+| `gridPurchasePriceEur_kWh` | 0.095 | Finnish C&I all-in supply tariff ex-VAT |
+| `exportRateEur_kWh` | 0.030 | Excess PV export |
+| `arbitrageDiffEur_kWh` | 0.035 | €35/MWh Nord Pool FI base spread |
+| `selfConsumptionImprovementPct` | **10** | Warehouse-calibrated (was inherited 20); daytime operating load absorbs most PV natively |
+
+SC improvement rationale: warehouse average load during 6,000 operating hours ≈ 583 kW; solar average output ≈ 40 kW (350 MWh/6,000 hr) — solar is ~7% of operating demand, so the building absorbs nearly all PV natively. Battery can only marginally lift self-consumption further. 10% is the conservative screening default, same pattern as supermarket a4.
+
+## Effective warehouse defaults after a5
+
+- **Battery:** 500 kW / 1,000 kWh / 2 h · 90% DoD → 900 kWh usable · 88% RTE · 97% avail · 2.5%/yr degradation, 70% floor · 365 max cycles/yr
+- **Site:** 3,500 MWh/yr · 1,100 kW peak · 1,200 kW contracted · 36% LF · 6,000 op-hr/yr · 400 kWp / 350 MWh solar
+- **CAPEX:** €850,000 flat (all 3 scenarios — no `capexScenarioRates` block)
+- **Revenue:** peak shaving 300 kW / €7.50 demand charge · SC 10% / €0.095 grid / €0.030 export · arbitrage 180 cycles / €0.035 spread · EV disabled · all 7 reserve products disabled at 0 MW
+- **OPEX (running):** scenario-factor rates × CAPEX (engine-side, not archetype-set)
+- **OPEX (terminal):** decommissioning €0 / residual €0 → terminal net = €0
+- **Financing:** WACC 8% / 15 yr horizon
+
+## Audit result: 76/76 PASS (no regression to B#1/B#2/B#3)
+
+Derate factors all = 1.0. No reserve warning. No terminal windfall.
+
+## Benchmark #4 pre-screening financials (archetype defaults, no interval CSV)
+
+| | Conservative | Base | Upside |
+|---|---|---|---|
+| CAPEX | €850,000 | €850,000 | €850,000 |
+| Revenue Y1 | €32,330 | €33,782 | €34,750 |
+| OPEX Y1 | €17,612 | €11,203 | €7,854 |
+| Net Y1 | +€14,717 | +€22,579 | +€26,895 |
+| NPV @8% / 15yr | −€730,160 | −€664,932 | −€629,424 |
+| IRR | −14.13% | −10.36% | −8.72% |
+| Simple payback | n/a | 37.6 yr | 31.6 yr |
+
+Revenue Y1 breakdown (Base): peak shaving €27,000 · self-consumption €1,942 · arbitrage €4,840 · reserve €0 · EV €0 = **€33,782**
+
+Confidence level: **Indicative** (no interval CSV loaded). These figures are archetype-defaults screening only. Benchmark #4 proper requires synthetic interval CSV and full audit before financials can be frozen.
+
+## Still to configure for Benchmark #4
+
+- EV / fleet charging: `evChargingEnabled: false` at screening; will be enabled with fleet inputs (charger kW, annual MWh, shiftable %, peak buffer kW) when Benchmark #4 is built
+- Grid-capacity treatment: currently `"none"` (inherited from INDUSTRIAL_DEFAULTS); decision on connection deferral pending
+- Synthetic 35,040-row interval CSV: needed to move confidence from Indicative → Investment-Grade
