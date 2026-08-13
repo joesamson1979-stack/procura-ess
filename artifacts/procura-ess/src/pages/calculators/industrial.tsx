@@ -1409,7 +1409,11 @@ export default function IndustrialCalculatorPage() {
                     <td className={`py-2 px-2 text-right ${c.npvEur >= 0 ? "text-green-700" : "text-red-600"}`}>{eur(c.npvEur)}</td>
                     <td className={`py-2 px-2 text-right ${c.irrPct !== null && c.irrPct >= financing.discountRatePct ? "text-green-700" : "text-red-600"}`}>{c.irrPct !== null ? pct(c.irrPct) : "—"}</td>
                     <td className="py-2 px-2 text-right">{c.simplePaybackYears !== null ? `${c.simplePaybackYears.toFixed(1)}y` : "—"}</td>
-                    <td className="py-2 px-2 text-right text-xs">{c.conflictsWithGrid ? <span className="text-amber-600 font-medium">⚠ Grid</span> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="py-2 px-2 text-right text-xs">
+                      {c.conflictsWithGrid && <span className="text-amber-600 font-medium">⚠ Grid</span>}
+                      {c.gridBenefitSuppressed && <span className="text-orange-600 font-medium ml-1" title={c.gridEligibilityNote}>⚠ No grid benefit</span>}
+                      {!c.conflictsWithGrid && !c.gridBenefitSuppressed && <span className="text-muted-foreground">—</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1418,6 +1422,11 @@ export default function IndustrialCalculatorPage() {
           {result.sizingCandidates.some(c => c.conflictsWithGrid) && (
             <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
               ⚠ One or more candidate sizes may exceed contracted grid capacity ({(site.contractedCapacityKw / 1000).toFixed(1)} MW). Grid reinforcement or DSO approval may be required.
+            </p>
+          )}
+          {result.sizingCandidates.some(c => c.gridBenefitSuppressed) && (
+            <p className="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 mt-2">
+              ⚠ <strong>Grid-capacity benefit eligibility:</strong> one or more candidate sizes cannot deliver sufficient peak reduction to keep the site below the contracted connection ({(site.contractedCapacityKw / 1000).toFixed(2)} MW). The grid-capacity capital benefit has been set to €0 for those candidates. Only candidates that can shave enough peak to support the contracted connection receive the grid-capital benefit.
             </p>
           )}
         </div>

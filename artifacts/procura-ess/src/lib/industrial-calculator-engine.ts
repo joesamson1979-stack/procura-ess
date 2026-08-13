@@ -422,6 +422,13 @@ export interface SizingCandidate {
   isBaseCase: boolean;
   conflictsWithGrid: boolean;
   conflictNote: string;
+  /** Grid-capital benefit actually applied to this candidate after eligibility gate (€). */
+  gridCapitalBenefitEur: number;
+  /** True when grid-capacity benefit was withheld because this candidate cannot
+   *  deliver the required peak reduction to support the contracted connection. */
+  gridBenefitSuppressed: boolean;
+  /** Human-readable explanation of why the grid benefit was suppressed (empty string when not suppressed). */
+  gridEligibilityNote: string;
 }
 
 // ─── Confidence / Result Levels ──────────────────────────────────────────────
@@ -1460,25 +1467,63 @@ function buildSizingCandidates(
       },
     };
     // Grid capital benefit is a fixed grid connection cost — it does NOT scale
-    // linearly with battery size. For Data Centre candidates, the benefit is only
+    // linearly with battery size. Eligibility is evaluated in two stages:
+    //
+    // Stage 1 (DC-specific): for Data Centre candidates, the benefit is only
     // granted when the candidate retains meaningful commercial power after all
-    // ring-fencing and topology constraints; otherwise the candidate cannot provide
-    // the grid-capacity support that justifies the deferral/avoidance value.
+    // ring-fencing and topology constraints.
+    //
+    // Stage 2 (universal): for ALL archetypes, the benefit is only granted when
+    // the candidate's effective peak-reduction capability is sufficient to keep
+    // the modelled site peak at or below the contracted grid connection. If the
+    // candidate cannot physically support the claimed deferral, the benefit is
+    // set to €0 and an eligibility note is surfaced.
     const scaledAllocation = computeAllocation(scaledInputs);
     let candidateGridBenefit = gridCapitalBenefitEur;
-    let gridBenefitNote = "";
+    let gridEligibilityNote = "";
+
+    // Stage 1 — Data Centre ring-fencing check.
     if (scaledInputs.dataCentre && scaledAllocation.dataCentreRingfencing) {
       const effKw = scaledAllocation.dataCentreRingfencing.effectivePowerKw;
       // Threshold: 5% of candidate rated power or 10 kW, whichever is greater.
       const threshold = Math.max(10, scaledMW * 1_000 * 0.05);
       if (effKw < threshold) {
         candidateGridBenefit = 0;
-        gridBenefitNote =
-          `Grid-upgrade benefit suppressed: after ring-fencing only ${effKw.toFixed(0)} kW ` +
+        gridEligibilityNote =
+          `Grid-capacity benefit suppressed (DC ring-fencing): after ring-fencing only ${effKw.toFixed(0)} kW ` +
           `commercial power remains (threshold ${threshold.toFixed(0)} kW). ` +
           `This candidate cannot meaningfully support grid-capacity deferral.`;
       }
     }
+
+    // Stage 2 — Universal peak-shaving eligibility gate.
+    // Applies to all archetypes whenever a non-zero grid-capital benefit exists,
+    // a contracted capacity is configured, and the site peak exceeds it.
+    if (
+      candidateGridBenefit > 0 &&
+      inputs.revenue.gridCapacityTreatment !== "none" &&
+      inputs.site.contractedCapacityKw > 0 &&
+      inputs.site.peakDemandKw > inputs.site.contractedCapacityKw
+    ) {
+      const requiredShavingKw =
+        inputs.site.peakDemandKw - inputs.site.contractedCapacityKw;
+      const candidateReducibleKw = scaledInputs.revenue.reduciblePeakKw;
+      if (candidateReducibleKw < requiredShavingKw) {
+        candidateGridBenefit = 0;
+        const suppressionNote =
+          `Grid-capacity benefit suppressed: candidate peak reduction ` +
+          `(${candidateReducibleKw.toFixed(0)} kW) is insufficient to keep site peak ` +
+          `(${inputs.site.peakDemandKw.toFixed(0)} kW) within contracted connection ` +
+          `(${inputs.site.contractedCapacityKw.toFixed(0)} kW). ` +
+          `Required shaving ≥ ${requiredShavingKw.toFixed(0)} kW. ` +
+          `Grid-capacity benefit set to €0 for this candidate.`;
+        gridEligibilityNote = gridEligibilityNote
+          ? `${gridEligibilityNote} ${suppressionNote}`
+          : suppressionNote;
+      }
+    }
+
+    const gridBenefitSuppressed = candidateGridBenefit === 0 && gridCapitalBenefitEur > 0;
     const scenario = buildScenario(scaledInputs, scaledCapex, SCENARIO_FACTORS[1], scaledAllocation, candidateGridBenefit);
     const conflict =
       contractedMW > 0 && scaledMW > contractedMW * 1.2;
@@ -1486,7 +1531,7 @@ function buildSizingCandidates(
       conflict
         ? `Battery power (${scaledMW.toFixed(1)} MW) may exceed contracted grid capacity (${contractedMW.toFixed(1)} MW). Grid reinforcement may be required.`
         : "",
-      gridBenefitNote,
+      gridEligibilityNote,
     ].filter(Boolean).join(" ");
     return {
       powerMW: scaledMW,
@@ -1500,6 +1545,9 @@ function buildSizingCandidates(
       isBaseCase: f === 1.0,
       conflictsWithGrid: conflict,
       conflictNote,
+      gridCapitalBenefitEur: candidateGridBenefit,
+      gridBenefitSuppressed,
+      gridEligibilityNote,
     };
   });
 }
