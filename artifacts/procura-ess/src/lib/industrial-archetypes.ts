@@ -1,7 +1,7 @@
 /**
  * Industrial/C&I BESS — Site Archetypes
  *
- * Five load archetypes used ONLY for preliminary defaults and opportunity
+ * Six load archetypes used ONLY for preliminary defaults and opportunity
  * screening. They are NOT real customer economics: every figure below is a
  * versioned planning assumption that MUST be overridden by actual customer
  * data (interval consumption, tariff sheets, supplier/RFQ pricing) before any
@@ -15,7 +15,7 @@
 import type { IndustrialInputs, DataCentreInputs } from "./industrial-calculator-engine";
 import type { GridCapacityTreatment } from "./industrial-calculator-engine";
 
-export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a5";
+export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a6";
 export const ARCHETYPE_ASSUMPTIONS_NOTE =
   "Archetype defaults are preliminary screening assumptions (version " +
   ARCHETYPE_ASSUMPTIONS_VERSION +
@@ -28,7 +28,8 @@ export type ArchetypeId =
   | "hotel"
   | "warehouse"
   | "apartment"
-  | "data_centre";
+  | "data_centre"
+  | "manufacturing";
 
 export interface ArchetypeStreamGuidance {
   stream: string;
@@ -403,6 +404,156 @@ export const SITE_ARCHETYPES: SiteArchetype[] = [
         arbitrageEnabled: true,
         arbitrageCyclesPerYear: 200,
         evChargingEnabled: false,
+      },
+    },
+  },
+  {
+    id: "manufacturing",
+    label: "Manufacturing / Industrial Process",
+    description:
+      "Two-shift Finnish factory or industrial process plant. Shift-driven load profile with production peaks at shift start-up, compressor and process-load cycling, and structured idle windows between shifts and at weekends. Economics are highly process-specific: actual interval data and tariff confirmation are required before any investment-grade conclusion is drawn.",
+    streamGuidance: [
+      {
+        stream: "Peak shaving / demand charge",
+        relevance: "primary",
+        note: "Shift start-up coincidence and compressor/process peaks are the primary target. Demand-charge savings are deterministic and scenario-invariant — the most reliable value stream for manufacturing.",
+      },
+      {
+        stream: "Grid connection deferral / avoided upgrade",
+        relevance: "primary",
+        note: "Manufacturing sites frequently operate at or above their contracted connection capacity during production peaks. A BESS that can shave the peak below the contracted threshold can defer or avoid a costly grid upgrade. Confirm the measured peak vs. contracted capacity before treating this as a base-case value stream.",
+      },
+      {
+        stream: "Spot arbitrage",
+        relevance: "secondary",
+        note: "Two-shift operation leaves a defined overnight idle window and inter-shift gap suitable for valley-charging. 180 cycles/yr is a conservative screening assumption; actual cycle count depends on shift schedule and Nord Pool spread. Base spread assumption: €35/MWh (×0.70 Conservative / ×1.00 Base / ×1.20 Upside).",
+      },
+      {
+        stream: "Solar self-consumption",
+        relevance: "situational",
+        note: "Where a large factory roof carries PV, storage shifts midday surplus to afternoon production. SC improvement is conservatively set at 10%: daytime process load absorbs most PV natively. Solar must be confirmed before enabling.",
+      },
+      {
+        stream: "Reserve / VPP",
+        relevance: "situational",
+        note: "1 MW is at the practical standalone FCR/aFRR participation threshold; aggregation is typically required. Process uptime requirements often conflict with the SOC headroom reserve products demand. All reserve services are disabled by default — confirm aggregator arrangement and process compatibility before enabling.",
+      },
+      {
+        stream: "Process load flexibility",
+        relevance: "situational",
+        note: "Deferrable process loads (compressors, pre-heating, compressed-air buffers, cold stores) can provide demand-response value beyond what the BESS alone delivers. This is not modelled as a separate revenue stream — process-specific flexibility requires engineering and customer validation before it can be quantified. Where confirmed, express it as additional arbitrage cycles or as reserve-service participation.",
+      },
+    ],
+    screeningNotes: [
+      "Manufacturing economics are highly process-specific. Shift patterns, process load profiles, and connection constraints vary widely between sites — archetype defaults are a coarse starting point only.",
+      "This benchmark is calibrated for a two-shift (≈4,000 h/yr) medium Finnish factory with a deliberate grid constraint (peak demand 1,400 kW > contracted 1,200 kW) to demonstrate the BESS eligibility gate. Replace with site-measured values before any investment-grade use.",
+      "Process load flexibility (compressors, pre-heating, demand-response) is NOT modelled as a separate revenue stream. Site-specific flexibility requires engineering and customer validation before quantification.",
+      "Grid deferral benefit (deferred_n_years) is treated as a one-time capital offset at project start, not recurring annual revenue. It is deterministic and not varied across Conservative/Base/Upside scenarios.",
+      "The universal grid-deferral eligibility gate requires that the BESS candidate can physically shave site peak to at or below the contracted capacity. Candidates below the threshold are suppressed to €0 grid benefit.",
+      "All seven reserve/VPP services are disabled by default. The 1 MW rated BESS is at the lower end of practical standalone FCR/aFRR participation; an aggregator arrangement must be confirmed before enabling.",
+      "Decommissioning cost and residual value are set to zero: the large-system defaults (€300 k / €500 k) are calibrated for a 20 MWh fleet and are incompatible with a 2 MWh benchmark-scale BESS.",
+      "Benchmark assumptions (v2026.08-a6): 1,000 kW / 2,000 kWh LFP · 2 h duration · CAPEX €850/kWh flat = €1,700,000 (all scenarios) · demand charge €8.00/kW/month · solar SC improvement 10% (daytime process load absorbs most PV natively) · grid purchase €95/MWh · export €30/MWh · arbitrage spread €35/MWh base · 180 cycles/yr · EV fleet disabled · all Reserve/VPP services disabled · decommissioning and residual value = €0 · grid treatment deferred_n_years (one-time capital offset) · 15-yr horizon · 8% WACC.",
+    ],
+    defaults: {
+      site: {
+        annualConsumptionMWh:            5_500,
+        peakDemandKw:                    1_400,
+        // Contracted capacity deliberately set BELOW peak demand to demonstrate
+        // the universal grid-deferral eligibility gate: 1,400 kW peak > 1,200 kW
+        // contracted → 200 kW shortfall. Only BESS candidates whose reducible peak
+        // ≥ 200 kW qualify for the grid-upgrade deferral benefit.
+        contractedCapacityKw:            1_200,
+        facilityType:                    "manufacturing",
+        // Two-shift operation: ≈16 h/day × 5 d/wk × 50 wk ≈ 4,000 h/yr.
+        operatingHoursPerYear:           4_000,
+        // Load factor 45%: realistic for a shift-driven plant with production
+        // peaks, inter-shift idle, and weekend shutdowns. (Three-shift / continuous
+        // process would be 55–70%; 65%/5,500 h is fleet-scale and not appropriate here.)
+        loadFactorPct:                   45,
+        solarCapacityKwp:                0,    // pre-filled at 0; manufacturing roof structures vary — configure if PV is present
+        solarAnnualMWh:                  0,
+        energyTariffEur_kWh:             0.095,
+        networkDemandChargeEur_kW_month: 8.0,  // mid-range Finnish industrial DSO tehomaksu
+      },
+      battery: { ratedPowerMW: 1.0, ratedEnergyMWh: 2.0 },
+      // Terminal OPEX: large-system defaults (€300 k decommissioning, €500 k residual)
+      // are calibrated for a 20 MWh fleet and are incompatible with a 2 MWh BESS.
+      // Set to zero so they do not distort the benchmark NPV. Replace with actual
+      // decommissioning quotes for investment-grade analysis.
+      opex: {
+        decommissioningEur: 0,
+        residualValueEur:   0,
+      },
+      revenue: {
+        // ── Peak shaving ─────────────────────────────────────────────────────────
+        // 300 kW reducible out of 1,400 kW site peak (21%).
+        // Targets shift start-up coincidence and compressor/process peaks.
+        // At the 0.5× sizing candidate (500 kW, shaves 150 kW < 200 kW required):
+        //   → grid-deferral benefit suppressed by eligibility gate.
+        // At the 0.75× candidate (750 kW, shaves 225 kW ≥ 200 kW required):
+        //   → grid-deferral benefit retained.
+        peakReductionEnabled:         true,
+        reduciblePeakKw:              300,
+        demandChargeEur_kW_month:     8.0,   // aligned with site.networkDemandChargeEur_kW_month
+
+        // ── Solar self-consumption ───────────────────────────────────────────────
+        // Disabled by default (no PV assumed). If PV is confirmed:
+        //   - set selfConsumptionEnabled: true
+        //   - SC improvement capped at 10%: daytime process load absorbs most PV
+        //     natively, same conservative treatment as warehouse and supermarket.
+        //   - Do NOT use the engine-wide 20% default.
+        selfConsumptionEnabled:           false,
+        selfConsumptionImprovementPct:    10,
+        gridPurchasePriceEur_kWh:         0.095,
+        exportRateEur_kWh:                0.030,
+
+        // ── Spot arbitrage ───────────────────────────────────────────────────────
+        // Two-shift idle windows (overnight + inter-shift) support valley charging.
+        // 180 cycles/yr is conservative; three-shift or continuous process sites
+        // with tighter windows would use fewer. Not all idle hours are usable —
+        // production restarts, maintenance windows, and weekend shutdowns reduce
+        // effective cycling headroom.
+        arbitrageEnabled:             true,
+        arbitrageCyclesPerYear:       180,
+        arbitrageDiffEur_kWh:         0.035, // €35/MWh Nord Pool FI base spread
+
+        // ── Grid capacity treatment ──────────────────────────────────────────────
+        // "deferred_n_years": one-time capital offset (PV of avoided/deferred
+        // grid upgrade cost). Deterministic — not varied across scenarios.
+        // Demonstrates the universal eligibility gate:
+        //   contractedCapacityKw 1,200 kW < peakDemandKw 1,400 kW → 200 kW gap.
+        //   Only candidates with reduciblePeakKw ≥ 200 kW qualify.
+        gridCapacityTreatment: "deferred_n_years" as GridCapacityTreatment,
+
+        // ── EV / fleet charging ──────────────────────────────────────────────────
+        evChargingEnabled:            false,
+
+        // ── Resilience ───────────────────────────────────────────────────────────
+        // Process-continuity value is highly site-specific (lost-production cost,
+        // insurance, SLA penalties). Must be customer-declared — never assumed.
+        resilienceEnabled:            false,
+
+        // ── Reserve / VPP services ───────────────────────────────────────────────
+        // All seven products disabled at 0 MW committed.
+        // Rationale:
+        //   (1) 1 MW is at the lower end of practical standalone FCR/aFRR
+        //       participation thresholds; aggregation is required below ~1 MW
+        //       committed and must be confirmed.
+        //   (2) Process uptime requirements frequently conflict with the SOC
+        //       headroom that reserve products demand (FCR-N: must hold ~50% SOC).
+        //   (3) FCR-N had no yearly-market tender in 2026 — projecting yearly-
+        //       market FCR-N revenue is not appropriate for a 2025/2026 benchmark.
+        // Enable only after confirming aggregator arrangement and process
+        // compatibility with the customer and their operations team.
+        reserveServices: [
+          { product: "FCR-N",      enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h: 25.30, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  5, activationEnergyMWhPerYear:  50 },
+          { product: "FCR-D-Up",   enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  4.00, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "FCR-D-Down", enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  8.66, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "aFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 80, activationEnergyMWhPerYear: 200 },
+          { product: "aFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 150 },
+          { product: "mFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 100 },
+          { product: "mFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 40, activationEnergyMWhPerYear:  80 },
+        ],
       },
     },
   },

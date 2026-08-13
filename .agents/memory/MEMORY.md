@@ -14,3 +14,4 @@
 - [Data Centre BESS archetype](dc-archetype.md) — ring-fencing in computeAllocation() uses effectiveRatedKw/effectiveUsable; requiresAdvancedEngineering flag always true for DC; engine i8 / archetype a4
 - [Supermarket archetype Benchmark #3 prep](supermarket-archetype.md) — archetype a4 changes; ArchetypeDefaults now supports opex/reserveServices/demandCharge/scImprovementPct overrides
 - [Warehouse archetype a5 correction](warehouse-archetype.md) — three defects fixed (FCR-N, terminal OPEX); five commercial assumptions made explicit; pre-screening financials and what remains for Benchmark #4
+- [Manufacturing archetype a6](manufacturing-archetype.md) — 1 MW/2 MWh, 4,000 h/yr, 45% LF, 1,400 kW peak > 1,200 kW contracted; FCR-N/terminal OPEX zeroed; process flexibility excluded V1
