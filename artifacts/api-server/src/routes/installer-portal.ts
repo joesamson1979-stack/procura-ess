@@ -413,6 +413,13 @@ router.patch("/installer-portal/invitations/:inviteId/tender", requireAuth, asyn
     .where(eq(tendersTable.inviteId, inviteId));
   if (!existing) { res.status(404).json({ error: "No tender found — use POST to create first" }); return; }
 
+  if (!existing.isDraft) {
+    res.status(403).json({
+      error: "Tender has already been submitted and cannot be edited. Contact Procura to request an amendment.",
+    });
+    return;
+  }
+
   const fields = extractTenderFields(req.body);
 
   const [updated] = await db

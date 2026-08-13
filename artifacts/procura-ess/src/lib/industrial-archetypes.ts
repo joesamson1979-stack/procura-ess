@@ -15,7 +15,7 @@
 import type { IndustrialInputs, DataCentreInputs } from "./industrial-calculator-engine";
 import type { GridCapacityTreatment } from "./industrial-calculator-engine";
 
-export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a7";
+export const ARCHETYPE_ASSUMPTIONS_VERSION = "2026.08-a8";
 export const ARCHETYPE_ASSUMPTIONS_NOTE =
   "Archetype defaults are preliminary screening assumptions (version " +
   ARCHETYPE_ASSUMPTIONS_VERSION +
@@ -134,6 +134,20 @@ export const SITE_ARCHETYPES: SiteArchetype[] = [
         arbitrageEnabled: false,
         resilienceEnabled: true,
         gridCapacityTreatment: "deferred_n_years" as GridCapacityTreatment,
+        // Reserve / VPP — all seven products explicitly disabled at 0 MW committed.
+        // Without this block the INDUSTRIAL_DEFAULTS FCR-N (2 MW active) would be
+        // inherited, creating a phantom 2 MW reserve commitment against a 1 MW
+        // rated BESS. SLA/reliability requirements and grid-code prequalification
+        // timelines make reserve participation rare for customer-owned DC BESS.
+        reserveServices: [
+          { product: "FCR-N",      enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h: 25.30, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  5, activationEnergyMWhPerYear:  50 },
+          { product: "FCR-D-Up",   enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  4.00, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "FCR-D-Down", enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  8.66, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "aFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 80, activationEnergyMWhPerYear: 200 },
+          { product: "aFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 150 },
+          { product: "mFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 100 },
+          { product: "mFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 40, activationEnergyMWhPerYear:  80 },
+        ],
       },
       capexScenarioRates: { conservative: 650, base: 500, upside: 400 },
       dataCentre: {
@@ -190,6 +204,20 @@ export const SITE_ARCHETYPES: SiteArchetype[] = [
         reduciblePeakKw: 300,
         gridCapacityTreatment: "deferred_n_years" as GridCapacityTreatment,
         arbitrageEnabled: false,
+        // Reserve / VPP — all seven products explicitly disabled at 0 MW committed.
+        // Without this block the INDUSTRIAL_DEFAULTS FCR-N (2 MW active) would be
+        // inherited, creating a phantom 2 MW reserve commitment against a 400 kW
+        // rated BESS. EV-hub BESS is reserved for charger-peak buffering during
+        // opening hours; overnight reserve is possible only via an aggregator.
+        reserveServices: [
+          { product: "FCR-N",      enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h: 25.30, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  5, activationEnergyMWhPerYear:  50 },
+          { product: "FCR-D-Up",   enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  4.00, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "FCR-D-Down", enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  8.66, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "aFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 80, activationEnergyMWhPerYear: 200 },
+          { product: "aFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 150 },
+          { product: "mFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 100 },
+          { product: "mFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 40, activationEnergyMWhPerYear:  80 },
+        ],
       },
       capexScenarioRates: { conservative: 600, base: 450, upside: 350 },
     },
@@ -444,6 +472,20 @@ export const SITE_ARCHETYPES: SiteArchetype[] = [
         arbitrageEnabled: true,
         arbitrageCyclesPerYear: 200,
         evChargingEnabled: false,
+        // Reserve / VPP — all seven products explicitly disabled at 0 MW committed.
+        // Without this block the INDUSTRIAL_DEFAULTS FCR-N (2 MW active) would be
+        // inherited, creating a phantom 2 MW reserve commitment against a 60 kW
+        // rated BESS (far below any standalone or aggregated FCR threshold).
+        // Apartment/property BESS participates in reserve only via an aggregator pool.
+        reserveServices: [
+          { product: "FCR-N",      enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h: 25.30, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  5, activationEnergyMWhPerYear:  50 },
+          { product: "FCR-D-Up",   enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  4.00, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "FCR-D-Down", enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  8.66, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "aFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 80, activationEnergyMWhPerYear: 200 },
+          { product: "aFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 150 },
+          { product: "mFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 100 },
+          { product: "mFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 40, activationEnergyMWhPerYear:  80 },
+        ],
       },
     },
   },

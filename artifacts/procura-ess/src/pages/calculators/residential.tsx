@@ -99,7 +99,7 @@ export default function ResidentialCalculatorPage() {
           <h1 className="text-3xl font-bold mb-2">What Could a Battery Do for Your Home?</h1>
           <p className="text-primary-foreground/80 leading-relaxed max-w-2xl">
             See the recommended battery size for your household, your estimated annual electricity optimisation,
-            potential flexibility revenue, and an indicative installed price range — all based on current Finnish market data.
+            potential flexibility revenue, and an indicative installed price range — all based on published Finnish market data, compiled January 2025 and intended for periodic refresh.
           </p>
         </div>
       </section>

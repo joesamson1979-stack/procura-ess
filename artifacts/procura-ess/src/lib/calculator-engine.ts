@@ -341,6 +341,34 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const r0 = (n: number) => Math.round(n);
 
 export function calculateResidential(inputs: ResidentialInputs): ResidentialResult {
+  // ── Input sanitization ────────────────────────────────────────────────────
+  // Guard blank / NaN / zero-where-invalid / negative inputs so no downstream
+  // calculation can produce NaN or Infinity. Valid inputs pass through unchanged;
+  // only out-of-range values are clamped to the nearest safe boundary.
+  const fin = (n: number | undefined): number | null =>
+    n !== undefined && Number.isFinite(n) ? n : null;
+  inputs = {
+    ...inputs,
+    // Must be positive — zero battery produces division-by-zero in cycle accounting
+    batteryKwh: Math.max(0.1, fin(inputs.batteryKwh) ?? 5),
+    // Must be positive — used as a power-capacity basis for VPP revenue
+    batteryKw:  Math.max(0.05, fin(inputs.batteryKw) ?? 1),
+    // Must be positive — used as the bill-cost basis for cost-of-doing-nothing
+    annualConsumptionKwh: Math.max(1, fin(inputs.annualConsumptionKwh) ?? 1),
+    // Must be non-negative — zero cost is valid (gifted system), negative is not
+    installedCostEur: Math.max(0, fin(inputs.installedCostEur) ?? 0),
+    // Must be non-negative — zero solar is the "no PV" base case
+    solarKwp: Math.max(0, fin(inputs.solarKwp) ?? 0),
+    // Optional; only used when positive and finite — invalid value → treat as absent
+    fixedTariffEur: (fin(inputs.fixedTariffEur) ?? 0) > 0
+      ? inputs.fixedTariffEur
+      : undefined,
+    // Optional; must be non-negative — invalid value → treat as absent
+    capacityTariffRate: (fin(inputs.capacityTariffRate) ?? -1) >= 0
+      ? inputs.capacityTariffRate
+      : undefined,
+  };
+
   // ── Benefit streams (each with its own estimate band) ──
   // Solar charging and grid arbitrage compete for the same daily cycle:
   // compute solar first, then deduct the cycles it consumed from arbitrage.

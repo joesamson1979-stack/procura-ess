@@ -15,3 +15,7 @@
 - [Supermarket archetype Benchmark #3 prep](supermarket-archetype.md) — archetype a4 changes; ArchetypeDefaults now supports opex/reserveServices/demandCharge/scImprovementPct overrides
 - [Warehouse archetype a5 correction](warehouse-archetype.md) — three defects fixed (FCR-N, terminal OPEX); five commercial assumptions made explicit; pre-screening financials and what remains for Benchmark #4
 - [Manufacturing archetype a6](manufacturing-archetype.md) — 1 MW/2 MWh, 4,000 h/yr, 45% LF, 1,400 kW peak > 1,200 kW contracted; FCR-N/terminal OPEX zeroed; process flexibility excluded V1
+- [Archetype version a8 + reserve bleed fix](archetype-a8.md) — data_centre/ev_charging/apartment now have explicit reserveServices arrays (all disabled, 0 MW); version bumped to 2026.08-a8; B#6 script still prints "a7" (frozen label)
+- [Submitted tender PATCH guard](tender-patch-guard.md) — PATCH /installer-portal/invitations/:inviteId/tender returns 403 when existing.isDraft===false; amendment path not yet built
+- [Healthcheck DB probe](healthcheck-db.md) — /api/healthz uses pool.query("SELECT 1") with 2s timeout; returns 503 {status:"error",db:"unreachable"} on failure; no HealthCheckResponse.parse used in error path
+- [Draft save failure feedback](draft-save-failure.md) — residential and commercial RFQ forms show destructive "Save failed ✗" state; never show "Saved ✓" on error; server PUT non-ok response also triggers fail state in commercial

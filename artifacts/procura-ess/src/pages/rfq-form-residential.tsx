@@ -228,6 +228,7 @@ export default function ResidentialRfqForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
+  const [draftSaveFailed, setDraftSaveFailed] = useState(false);
 
   // Snap state
   const [calculatorSnap, setCalculatorSnap] = useState<CalculatorSnap | null>(null);
@@ -1325,12 +1326,19 @@ export default function ResidentialRfqForm() {
                   <ArrowLeft className="w-4 h-4 mr-2" />Previous
                 </Button>
                 {stepIndex > 0 && stepIndex < totalVisible - 1 && (
-                  <Button variant="outline" size="sm" onClick={() => {
-                    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ survey, attachments, stepIndex })); } catch {}
-                    setDraftSaved(true);
-                    setTimeout(() => setDraftSaved(false), 2000);
+                  <Button variant={draftSaveFailed ? "destructive" : "outline"} size="sm" onClick={() => {
+                    try {
+                      localStorage.setItem(DRAFT_KEY, JSON.stringify({ survey, attachments, stepIndex }));
+                      setDraftSaved(true);
+                      setDraftSaveFailed(false);
+                      setTimeout(() => setDraftSaved(false), 2000);
+                    } catch {
+                      setDraftSaveFailed(true);
+                      setDraftSaved(false);
+                      setTimeout(() => setDraftSaveFailed(false), 3000);
+                    }
                   }}>
-                    {draftSaved ? "Saved ✓" : "Save Draft"}
+                    {draftSaveFailed ? "Save failed ✗" : draftSaved ? "Saved ✓" : "Save Draft"}
                   </Button>
                 )}
                 {stepIndex < totalVisible - 1 ? (

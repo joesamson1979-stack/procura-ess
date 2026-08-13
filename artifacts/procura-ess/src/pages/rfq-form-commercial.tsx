@@ -221,6 +221,7 @@ export default function CommercialRfqForm() {
   const [error, setError] = useState<string | null>(null);
   const [showSignUp, setShowSignUp] = useState(false);
   const [draftSaved, setDraftSaved] = useState(false);
+  const [draftSaveFailed, setDraftSaveFailed] = useState(false);
 
   const { isLoaded: clerkLoaded, isSignedIn } = useUser();
 
@@ -411,18 +412,21 @@ export default function CommercialRfqForm() {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({ survey, attachments, stepIndex }));
       if (isSignedIn) {
-        await fetch(`${BASE}/api/customer-portal/draft/commercial`, {
+        const r = await fetch(`${BASE}/api/customer-portal/draft/commercial`, {
           method: 'PUT',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ draftData: { survey, attachments, stepIndex } }),
         });
+        if (!r.ok) throw new Error("server save failed");
       }
       setDraftSaved(true);
+      setDraftSaveFailed(false);
       setTimeout(() => setDraftSaved(false), 3000);
     } catch (_) {
-      setDraftSaved(true);
-      setTimeout(() => setDraftSaved(false), 3000);
+      setDraftSaveFailed(true);
+      setDraftSaved(false);
+      setTimeout(() => setDraftSaveFailed(false), 3000);
     }
   }
 
@@ -1039,8 +1043,8 @@ export default function CommercialRfqForm() {
                 </Button>
                 <div className="flex items-center gap-2">
                   {stepIndex > 0 && !isFinalStep && (
-                    <Button variant="outline" size="sm" onClick={handleSaveDraft}>
-                      {draftSaved ? "Saved ✓" : "Save Draft"}
+                    <Button variant={draftSaveFailed ? "destructive" : "outline"} size="sm" onClick={handleSaveDraft}>
+                      {draftSaveFailed ? "Save failed ✗" : draftSaved ? "Saved ✓" : "Save Draft"}
                     </Button>
                   )}
                   {!isFinalStep ? (
