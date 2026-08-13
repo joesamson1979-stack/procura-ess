@@ -291,11 +291,51 @@ export const SITE_ARCHETYPES: SiteArchetype[] = [
         networkDemandChargeEur_kW_month: 7.5,
       },
       battery: { ratedPowerMW: 0.3, ratedEnergyMWh: 0.6 },
+      // Terminal OPEX: large-system defaults (€300k decommissioning, €500k residual)
+      // are calibrated for a 20 MWh fleet and are incompatible with a 600 kWh hotel BESS.
+      // Set to zero so they do not distort the benchmark NPV.
+      opex: {
+        decommissioningEur: 0,
+        residualValueEur:   0,
+      },
       revenue: {
-        peakReductionEnabled: true,
-        reduciblePeakKw: 150,
-        arbitrageEnabled: true,
-        arbitrageCyclesPerYear: 220,
+        // Peak shaving — deterministic, scenario-invariant
+        peakReductionEnabled:         true,
+        reduciblePeakKw:              150,
+        demandChargeEur_kW_month:     7.5,   // aligned with site.networkDemandChargeEur_kW_month
+
+        // Spot arbitrage — market-facing, scaled by scenario multiplier (×0.70 / ×1.00 / ×1.20)
+        arbitrageEnabled:             true,
+        arbitrageCyclesPerYear:       220,
+
+        // Solar self-consumption — disabled by default (no PV assumed at screening).
+        // If PV is confirmed, set selfConsumptionEnabled: true.
+        // SC improvement capped at 15%: hotel evening HVAC/kitchen/sauna partially
+        // absorbs daytime PV but not as completely as a manufacturing plant (10%);
+        // 15% is appropriate for the hotel load shape.
+        // Do NOT use the engine-wide 20% default.
+        selfConsumptionImprovementPct: 15,
+
+        // Reserve / VPP — all seven products disabled at 0 MW committed.
+        // Rationale:
+        //   (1) 300 kW is well below practical standalone FCR/aFRR thresholds;
+        //       aggregation is required and must be confirmed before enabling.
+        //   (2) Guest-comfort and HVAC constraints frequently conflict with the
+        //       SOC headroom that reserve products demand.
+        //   (3) FCR-N had no yearly-market tender in 2026 — projecting yearly-
+        //       market FCR-N revenue is not appropriate for a 2025/2026 benchmark.
+        // Without this block the INDUSTRIAL_DEFAULTS FCR-N (2 MW active) would be
+        // inherited, creating a phantom 2 MW reserve commitment against a 300 kW
+        // rated BESS (pDerate ≈ 0.14) and making all hotel economics meaningless.
+        reserveServices: [
+          { product: "FCR-N",      enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h: 25.30, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  5, activationEnergyMWhPerYear:  50 },
+          { product: "FCR-D-Up",   enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  4.00, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "FCR-D-Down", enabled: false, committedMW: 0, eligibleCapacityPct: 90, capacityPriceEur_MW_h:  8.66, eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: false, activationEnergyRevenueEur_MWh:  3, activationEnergyMWhPerYear:  30 },
+          { product: "aFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 80, activationEnergyMWhPerYear: 200 },
+          { product: "aFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 150 },
+          { product: "mFRR-Up",    enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 60, activationEnergyMWhPerYear: 100 },
+          { product: "mFRR-Down",  enabled: false, committedMW: 0, eligibleCapacityPct: 80, capacityPriceEur_MW_h:  0,    eligibleHoursPerYear: 8_760, aggregatorSharePct: 15, activationEnergyEnabled: true,  activationEnergyRevenueEur_MWh: 40, activationEnergyMWhPerYear:  80 },
+        ],
       },
     },
   },
