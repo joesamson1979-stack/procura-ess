@@ -105,7 +105,7 @@ router.post("/installer-applications/upload-url", async (req, res): Promise<void
   }
 });
 
-// POST /installer-applications — public (no auth required, but clerkUserId linked if present)
+// POST /installer-applications — public (no auth required, but clerkUserId linked from session if present)
 router.post("/installer-applications", async (req, res): Promise<void> => {
   const {
     companyName, businessId, website, yearsInBusiness,
@@ -120,7 +120,6 @@ router.post("/installer-applications", async (req, res): Promise<void> => {
     hasIso9001, otherCertifications,
     teamDescription, uploadedDocuments,
     pricingProfile,
-    clerkUserId: bodyClerkUserId,
   } = req.body;
 
   if (!companyName || !contactName || !email || !phone || !municipality) {
@@ -128,10 +127,10 @@ router.post("/installer-applications", async (req, res): Promise<void> => {
     return;
   }
 
-  // Link Clerk user — prefer body value (installer provides after signing up at start of flow);
-  // fall back to session cookie for backward compat.
+  // Link Clerk user exclusively from the authenticated session — any client-supplied
+  // clerkUserId field in the request body is ignored to prevent account-linking attacks.
   const auth = getAuth(req);
-  const clerkUserId = bodyClerkUserId ?? auth?.userId ?? null;
+  const clerkUserId = auth?.userId ?? null;
 
   const result = await db.execute<{ seqVal: string }>(
     sql`SELECT nextval('app_number_seq') AS "seqVal"`

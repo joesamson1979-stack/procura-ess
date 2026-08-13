@@ -18,6 +18,20 @@ const API_KEY = process.env["RESEND_API_KEY"] ?? "";
 const FROM = process.env["EMAIL_FROM"] ?? "Procura ESS™ <noreply@procuraess.fi>";
 const BASE_URL = "https://api.resend.com";
 
+// ─── Startup config visibility ────────────────────────────────────────────────
+// Emit a prominent warning at module load (i.e. server startup) so operators
+// immediately see in boot logs when transactional email is non-functional.
+// This fires once, early — before any request is served.
+if (!process.env["RESEND_API_KEY"]) {
+  logger.warn(
+    { missing: "RESEND_API_KEY" },
+    "[email] RESEND_API_KEY is not configured — all transactional emails " +
+    "(RFQ confirmations, installer invitations, award/unsuccessful notifications) " +
+    "will be SKIPPED until this secret is set. Set RESEND_API_KEY in the " +
+    "workspace secrets panel to enable email."
+  );
+}
+
 export interface EmailPayload {
   to: string | string[];
   subject: string;

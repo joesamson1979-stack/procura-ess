@@ -15,6 +15,7 @@ const NAV_LINKS = [
   { href: "/#process", label: "How It Works" },
   { href: "/knowledge", label: "Learn" },
   { href: "/calculators/residential", label: "Calculate" },
+  { href: "/calculators/industrial", label: "C&I Feasibility" },
   { href: "/#network", label: "For Installers" },
 ];
 
@@ -185,6 +186,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 <li><Link href="/knowledge" className="hover:text-foreground transition-colors">Making Sense of ESS</Link></li>
                 <li><Link href="/calculators/residential" className="hover:text-foreground transition-colors">Residential Payback Calculator</Link></li>
                 <li><Link href="/calculators/commercial" className="hover:text-foreground transition-colors">Commercial Payback Calculator</Link></li>
+                <li><Link href="/calculators/industrial" className="hover:text-foreground transition-colors">C&amp;I Feasibility Screening</Link></li>
                 <li><Link href="/knowledge/ess-glossary" className="hover:text-foreground transition-colors">ESS Glossary</Link></li>
               </ul>
             </div>

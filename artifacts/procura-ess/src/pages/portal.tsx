@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ArrowRight, FileText, Calendar, MapPin, Zap, PlusCircle } from "lucide-react";
+import { Loader2, ArrowRight, FileText, Calendar, MapPin, Zap, PlusCircle, Building2 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -248,14 +248,26 @@ export default function CustomerPortalPage() {
             </div>
           )}
 
-          {/* Footer note */}
-          <p className="text-center text-xs text-muted-foreground mt-10">
-            Commercial projects are tracked in your{" "}
-            <Link href="/portal/commercial" className="underline underline-offset-2 hover:text-foreground transition-colors">
-              Commercial Portal
-            </Link>
-            .
-          </p>
+          {/* Commercial portal callout */}
+          <div className="mt-10 border border-border rounded-xl p-5 bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex-shrink-0 p-2 rounded-lg bg-primary/10">
+                <Building2 className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <p className="font-semibold text-sm">Commercial &amp; Industrial Projects</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Large-scale BESS proposals, C&amp;I site assessments, and tender tracking are
+                  managed in your Commercial Portal.
+                </p>
+              </div>
+            </div>
+            <Button asChild variant="outline" size="sm" className="flex-shrink-0">
+              <Link href="/portal/commercial">
+                Commercial Portal <ArrowRight className="ml-2 w-4 h-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
     </PublicLayout>
