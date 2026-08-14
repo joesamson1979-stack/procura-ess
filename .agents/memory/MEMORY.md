@@ -1,4 +1,5 @@
-- [Zod/Orval codegen patch](zod-orval-patch.md) — after every codegen run, two sed patches are required before the build passes
+- [Zod/Orval codegen patch](zod-orval-patch.md) — after every codegen run, three sed patches are required before the build passes (int, email, url)
+- [Replit Auth migration](replit-auth-migration.md) — Clerk fully replaced; sessions+users tables; replitUserId on rfqs/drafts/applications; ADMIN_EMAIL env var for admin promotion
 - [API server zod import rule](api-server-zod.md) — never import zod directly in api-server routes; use @workspace/api-zod schemas instead
 - [Private procurement data boundary](private-data-boundary.md) — supplier pricing and quote item costs have a strict access boundary; utility in api-server/src/lib/private-fields.ts
 - [RFQ and quote number sequences](rfq-quote-sequences.md) — both use Postgres sequences for concurrency-safe unique numbering; sequences are created idempotently at server startup

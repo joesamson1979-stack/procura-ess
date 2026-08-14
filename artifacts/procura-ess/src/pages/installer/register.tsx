@@ -271,11 +271,11 @@ export default function InstallerRegisterPage() {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, uploadedDocs, step }));
     } catch {}
-  }, [form, uploadedDocs, step, isSignedIn]);
+  }, [form, uploadedDocs, step, isAuthenticated]);
 
   // ─── Draft: Autosave to server (debounced 2.5s) ───────────────────────────
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!isAuthenticated) return;
     if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     autosaveTimerRef.current = setTimeout(async () => {
       try {
@@ -290,7 +290,7 @@ export default function InstallerRegisterPage() {
     return () => {
       if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     };
-  }, [form, uploadedDocs, step, isSignedIn]);
+  }, [form, uploadedDocs, step, isAuthenticated]);
 
   const set = (field: keyof FormData, value: string) =>
     setForm(f => ({ ...f, [field]: value }));
