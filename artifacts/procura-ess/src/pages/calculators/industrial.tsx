@@ -1732,7 +1732,7 @@ export default function IndustrialCalculatorPage() {
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild size="lg" className="bg-white text-primary hover:bg-white/90 font-semibold">
-              <Link href={`${BASE}/quote-request?type=commercial${archetypeId !== "none" ? `&archetype=${encodeURIComponent(archetypeId)}` : ""}${battery.ratedPowerMW > 0 ? `&kw=${Math.round(battery.ratedPowerMW * 1000)}&kwh=${Math.round(battery.ratedEnergyMWh * 1000)}` : ""}`}>
+              <Link href={`${BASE}/quote-request?type=commercial${archetypeId !== "none" ? `&archetype=${encodeURIComponent(archetypeId)}` : ""}${battery.ratedPowerMW > 0 ? `&kw=${Math.round(battery.ratedPowerMW * 1000)}&kwh=${Math.round(battery.ratedEnergyMWh * 1000)}` : ""}${base.npvEur !== 0 ? `&npv=${Math.round(base.npvEur)}` : ""}`}>
                 Request Industrial BESS Proposal
               </Link>
             </Button>

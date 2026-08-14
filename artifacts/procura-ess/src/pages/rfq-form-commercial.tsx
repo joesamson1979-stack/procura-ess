@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2, Calculator } from "lucide-react";
+import { parsePrefillFromSearch, buildSurveyPatch, type PrefillContext } from "@/lib/rfq-prefill";
 import { Progress } from "@/components/ui/progress";
 import { useUser, SignIn, SignUp } from "@clerk/react";
 
@@ -200,6 +201,15 @@ function getActiveIndices(scope: string[]): number[] {
 const DRAFT_KEY = 'procura_draft_commercial';
 const BASE = import.meta.env.BASE_URL.replace(/\/$/g, '');
 
+/** Format an NPV value for the screening summary card (e.g. "+€340 k", "−€1.2 M"). */
+function formatNpvDisplay(eur: number): string {
+  const sign = eur >= 0 ? "+" : "−";
+  const abs  = Math.abs(eur);
+  if (abs >= 1_000_000) return `${sign}€${(abs / 1_000_000).toFixed(1)} M`;
+  if (abs >= 1_000)     return `${sign}€${Math.round(abs / 1_000)} k`;
+  return `${sign}€${Math.round(abs)}`;
+}
+
 // ─── HEIC/HEIF helper ─────────────────────────────────────────────────────────
 
 function resolveContentType(file: File): string {
@@ -212,8 +222,19 @@ function resolveContentType(file: File): string {
 
 export default function CommercialRfqForm() {
   const [, setLocation] = useLocation();
+
+  // ─── Calculator prefill context ─────────────────────────────────────────────
+  // Parsed once from URL params at component init. Never mutated by draft restore
+  // so the screening summary card stays visible even if an existing draft takes
+  // over the form fields. Returns null on a direct visit (no calculator params).
+  const [prefill] = useState<PrefillContext | null>(
+    () => parsePrefillFromSearch(window.location.search),
+  );
+
   const [stepIndex, setStepIndex] = useState(0);
-  const [survey, setSurvey] = useState<CommercialSurvey>(INIT);
+  const [survey, setSurvey] = useState<CommercialSurvey>(() =>
+    prefill ? { ...INIT, ...buildSurveyPatch(prefill) } : INIT,
+  );
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState<Record<string, boolean>>({});
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
@@ -472,6 +493,73 @@ export default function CommercialRfqForm() {
               {/* ── Step 0: Organisation & Contact ── */}
               {currentStep === 0 && (
                 <div className="space-y-8">
+
+                  {/* ── Screening summary card ─────────────────────────────── */}
+                  {/* Shown only when the user arrived via the industrial calculator CTA. */}
+                  {prefill && (
+                    <div className="rounded-xl border border-primary/25 bg-primary/5 p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <Calculator className="w-5 h-5 text-primary" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 mb-2">
+                            <p className="text-sm font-semibold text-foreground">
+                              Prefilled from your ProcuraESS Feasibility Screen
+                            </p>
+                            <span className="text-[10px] font-bold uppercase tracking-widest bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                              Screening estimate — not a quotation
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm mb-2.5">
+                            {prefill.archetypeLabel && (
+                              <span className="text-muted-foreground">
+                                Site type:{" "}
+                                <strong className="text-foreground font-medium">
+                                  {prefill.archetypeLabel}
+                                </strong>
+                              </span>
+                            )}
+                            {(prefill.kw !== null || prefill.kwh !== null) && (
+                              <span className="text-muted-foreground">
+                                Proposed BESS:{" "}
+                                <strong className="text-foreground font-medium">
+                                  {prefill.kw !== null
+                                    ? `${prefill.kw.toLocaleString()} kW`
+                                    : "—"}
+                                  {" / "}
+                                  {prefill.kwh !== null
+                                    ? `${prefill.kwh.toLocaleString()} kWh`
+                                    : "—"}
+                                </strong>
+                              </span>
+                            )}
+                            {prefill.npvEur !== null && (
+                              <span className="text-muted-foreground">
+                                Indicative NPV:{" "}
+                                <strong
+                                  className={
+                                    prefill.npvEur >= 0
+                                      ? "text-green-700 dark:text-green-400"
+                                      : "text-red-600 dark:text-red-400"
+                                  }
+                                >
+                                  {formatNpvDisplay(prefill.npvEur)}
+                                </strong>
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground leading-relaxed">
+                            These values are indicative screening estimates based on archetype defaults — not a
+                            quotation, engineering specification, or financial forecast. All pre-filled fields
+                            below are editable; adjust them to reflect your actual project requirements before
+                            submitting.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">Organisation & Contact</h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -524,6 +612,17 @@ export default function CommercialRfqForm() {
               {/* ── Step 1: Project Scope ── */}
               {currentStep === 1 && (
                 <div className="space-y-6">
+                  {/* Compact context banner when scope is pre-selected from calculator */}
+                  {prefill && (
+                    <div className="flex items-center gap-2 bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
+                      <Calculator className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        Project scope pre-selected from your feasibility screen
+                        {prefill.archetypeLabel ? ` (${prefill.archetypeLabel})` : ""}.
+                        {" "}Adjust to match your actual project requirements — all items are editable.
+                      </p>
+                    </div>
+                  )}
                   <h2 className="text-lg font-semibold">What does this project include?</h2>
                   <p className="text-sm text-muted-foreground">Select all that apply. Your answers determine which sections follow.</p>
                   <div className="space-y-2">
