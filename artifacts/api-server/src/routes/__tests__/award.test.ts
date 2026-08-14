@@ -73,6 +73,9 @@ vi.mock("@workspace/db", () => {
     rfqsTable:                  t("rfqs"),
     rfq_drafts:                 t("rfq_drafts"),
     installerAppDraftsTable:    t("installer_app_drafts"),
+    // fee tables — imported by opportunity-fee.ts which is imported by projects.ts
+    opportunityFeeConfig:       t("opportunity_fee_config"),
+    opportunityFeeEvents:       t("opportunity_fee_events"),
   };
 });
 

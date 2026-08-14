@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
 import {
   Battery, LogOut, LayoutDashboard, FileText, Factory, Box,
-  Users, FolderKanban, ClipboardList, Building2, Truck, DatabaseZap,
+  Users, FolderKanban, ClipboardList, Building2, Truck, DatabaseZap, Euro,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -28,6 +28,7 @@ const SUPPLY_CHAIN_ITEMS = [
 
 const SETTINGS_ITEMS = [
   { href: "/admin/market-data", label: "Market Data", icon: DatabaseZap },
+  { href: "/admin/billing",     label: "Billing",     icon: Euro },
 ];
 
 function NavSection({ title, items }: { title: string; items: { href: string; label: string; icon: React.ElementType }[] }) {

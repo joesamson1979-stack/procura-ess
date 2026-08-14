@@ -215,6 +215,73 @@ async function applyStartupMigration(): Promise<void> {
     )
   `);
 
+  // ── opportunity_fee_config ────────────────────────────────────────────────
+  // Admin-configurable fee schedule. One row per opportunity_type.
+  // Default: €0 (founding/beta cohort fee-free).
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS opportunity_fee_config (
+      id                   SERIAL PRIMARY KEY,
+      opportunity_type     TEXT    NOT NULL,
+      fee_amount_eur_cents INTEGER NOT NULL DEFAULT 0,
+      currency             TEXT    NOT NULL DEFAULT 'EUR',
+      label                TEXT    NOT NULL,
+      notes                TEXT,
+      is_active            BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  // UNIQUE on opportunity_type enables ON CONFLICT (opportunity_type) upsert.
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS opportunity_fee_config_type_unique
+      ON opportunity_fee_config(opportunity_type)
+  `);
+
+  // Seed the single V1 config row if it doesn't exist yet.
+  await db.execute(sql`
+    INSERT INTO opportunity_fee_config
+      (opportunity_type, fee_amount_eur_cents, currency, label, notes, is_active)
+    VALUES (
+      'c_and_i_tender_invite',
+      0,
+      'EUR',
+      'C&I Tender Opportunity Fee',
+      'Founding-cohort rate: €0 (fee-free). Update fee_amount_eur_cents to activate.',
+      TRUE
+    )
+    ON CONFLICT (opportunity_type) DO NOTHING
+  `);
+
+  // ── opportunity_fee_events ────────────────────────────────────────────────
+  // Durable billing record — one row per tender_invites.id.
+  // fee_amount_eur_cents is a snapshot frozen at trigger time.
+  // Statuses: waived | pending | invoiced | paid | credited_cancelled
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS opportunity_fee_events (
+      id                       SERIAL PRIMARY KEY,
+      project_id               INTEGER NOT NULL REFERENCES projects(id),
+      invitation_id            INTEGER NOT NULL REFERENCES tender_invites(id),
+      installer_application_id INTEGER NOT NULL REFERENCES installer_applications(id),
+      opportunity_type         TEXT    NOT NULL,
+      fee_amount_eur_cents     INTEGER NOT NULL,
+      currency                 TEXT    NOT NULL DEFAULT 'EUR',
+      status                   TEXT    NOT NULL DEFAULT 'waived',
+      waiver_reason            TEXT,
+      triggered_by             TEXT    NOT NULL,
+      triggered_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      admin_notes              TEXT,
+      created_at               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at               TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  // UNIQUE on invitation_id enforces idempotency via ON CONFLICT (invitation_id) DO NOTHING.
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS opportunity_fee_events_invitation_unique
+      ON opportunity_fee_events(invitation_id)
+  `);
+
   // ── Constraints & indexes ─────────────────────────────────────────────────
 
   // One project per RFQ (nulls permitted — manual projects have no RFQ)

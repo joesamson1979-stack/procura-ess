@@ -37,6 +37,7 @@ import PrivacyPolicyPage from './pages/legal/privacy-policy';
 import TermsOfServicePage from './pages/legal/terms-of-service';
 import CookiePolicyPage from './pages/legal/cookie-policy';
 import MarketDataPage from './pages/admin/market-data';
+import BillingPage from './pages/admin/billing';
 import NotFound from './pages/not-found';
 
 const queryClient = new QueryClient();
@@ -232,6 +233,9 @@ function AppRouter() {
             </Route>
             <Route path="/admin/installer-applications/:id">
               <AdminGuard><InstallerApplicationDetailPage /></AdminGuard>
+            </Route>
+            <Route path="/admin/billing">
+              <AdminGuard><BillingPage /></AdminGuard>
             </Route>
             <Route path="/admin/market-data">
               <AdminGuard><MarketDataPage /></AdminGuard>

@@ -17,6 +17,7 @@ import {
   rfqsTable,
 } from "@workspace/db";
 import { requireAdminAuth } from "../lib/auth";
+import { createFeeEvent } from "../lib/opportunity-fee";
 import { randomUUID } from "crypto";
 
 const router: IRouter = Router();
@@ -214,6 +215,16 @@ router.post("/projects/:id/invitations", requireAdminAuth, async (req, res): Pro
       status: "Invited",
     })
     .returning();
+
+  // Record the opportunity fee event (idempotent; errors caught internally — never blocks)
+  if (invite) {
+    await createFeeEvent({
+      projectId,
+      invitationId:           invite.id,
+      installerApplicationId: app.id,
+      triggeredBy:            "invite_dispatch",
+    });
+  }
 
   // Send tender invitation email — fire-and-forget; never blocks the response
   if (invite && app.email) {

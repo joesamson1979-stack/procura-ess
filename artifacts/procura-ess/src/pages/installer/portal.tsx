@@ -739,6 +739,24 @@ export default function InstallerPortalPage() {
           {/* Approved — show invitations */}
           {me.status === "Approved" && (
             <div className="space-y-4">
+              {/* Fee disclosure — transparency card shown to all approved installers */}
+              <div className="border border-border rounded-xl bg-card px-5 py-4">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 shrink-0 w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center">
+                    <span className="text-emerald-600 text-sm font-bold">€</span>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm">Network fee transparency</p>
+                    <p className="text-sm text-muted-foreground mt-0.5">
+                      <strong>No monthly membership fee.</strong> As a founding-cohort member,
+                      no opportunity fee applies when you receive a tender invitation — you are
+                      currently fee-free. Any future fee will be disclosed to you before it takes
+                      effect and will not depend on tender outcome or value.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               {invitations.length === 0 ? (
                 <div className="border border-border rounded-xl p-10 text-center bg-card">
                   <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-4" />

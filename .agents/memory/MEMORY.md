@@ -21,3 +21,4 @@
 - [Draft save failure feedback](draft-save-failure.md) — residential and commercial RFQ forms show destructive "Save failed ✗" state; never show "Saved ✓" on error; server PUT non-ok response also triggers fail state in commercial
 - [Award notification architecture](award-notifications.md) — fire-and-forget post-commit emails; strict data isolation per recipient type; only submitted-tender installers get unsuccessful emails
 - [Industrial→commercial RFQ prefill](rfq-prefill-handoff.md) — calculator CTA emits ?archetype=&kw=&kwh=&npv=; rfq-prefill.ts maps to CommercialSurvey patch; draft restore still overwrites prefill (correct priority); vitest added to procura-ess
+- [V1 Monetisation Architecture](monetisation-arch.md) — opportunity fee tables, trigger at invite dispatch, lib/db rebuild requirement, data isolation rules, test patterns
