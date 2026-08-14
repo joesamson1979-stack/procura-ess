@@ -12,7 +12,6 @@ import {
 } from "@workspace/api-zod";
 import { requireAdminAuth } from "../lib/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
-import { getAuth } from "@clerk/express";
 import { normalizeCalculatorSnapshot } from "../lib/calculator-snapshot";
 
 const router: IRouter = Router();
@@ -74,7 +73,7 @@ router.post("/rfqs/upload-url", rfqUploadUrlLimiter, async (req, res): Promise<v
 // POST /rfqs — public, anyone can submit
 // Core fields are validated by CreateRfqBody Zod schema.
 // surveyData and attachments are stored as JSON strings and bypass Zod validation.
-// If the request carries a valid Clerk session, clerkUserId is stored so the
+// If the request carries a valid Replit Auth session, replitUserId is stored so the
 // customer portal can retrieve this RFQ later.
 router.post("/rfqs", rfqSubmitLimiter, async (req, res): Promise<void> => {
   const parsed = CreateRfqBody.safeParse(req.body);
@@ -105,13 +104,12 @@ router.post("/rfqs", rfqSubmitLimiter, async (req, res): Promise<void> => {
     req.body.calculatorSnapshot
   );
 
-  // Link the authenticated customer if a Clerk session is present
-  const auth = getAuth(req);
-  const clerkUserId = auth?.userId ?? null;
+  // Link the authenticated customer if a Replit Auth session is present
+  const replitUserId = req.isAuthenticated() ? req.user!.id : null;
 
   const [rfq] = await db
     .insert(rfqsTable)
-    .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments, clerkUserId, ...(calculatorSnapshot !== undefined && { calculatorSnapshot }) })
+    .values({ ...parsed.data, rfqNumber, status: "New", surveyData, attachments, replitUserId, ...(calculatorSnapshot !== undefined && { calculatorSnapshot }) })
     .returning();
 
   // Send RFQ confirmation email — fire-and-forget; never blocks the response

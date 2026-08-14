@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useUser, SignIn } from "@clerk/react";
+import { useState, useEffect } from "react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -606,14 +606,18 @@ function TField({ label, children }: { label: string; children: React.ReactNode 
 }
 
 export default function InstallerPortalPage() {
-  const { isLoaded, isSignedIn, user } = useUser();
+  const { isLoading: authLoading, isAuthenticated, user, login } = useAuth();
   const qc = useQueryClient();
   const [activeInvite, setActiveInvite] = useState<Invitation | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) login();
+  }, [authLoading, isAuthenticated, login]);
 
   const { data: me, isLoading: meLoading, error: meError } = useQuery<PortalMe>({
     queryKey: ["/api/installer-portal/me"],
     queryFn: () => apiFetch("/api/installer-portal/me"),
-    enabled: isSignedIn,
+    enabled: isAuthenticated,
     retry: false,
   });
 
@@ -629,27 +633,11 @@ export default function InstallerPortalPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/installer-portal/invitations"] }),
   });
 
-  if (!isLoaded) {
+  if (authLoading || !isAuthenticated) {
     return (
       <PublicLayout>
         <div className="flex justify-center items-center min-h-[60vh]">
           <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-        </div>
-      </PublicLayout>
-    );
-  }
-
-  if (!isSignedIn) {
-    return (
-      <PublicLayout>
-        <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-muted/30 px-4 py-20">
-          <div className="w-full max-w-md">
-            <div className="text-center mb-8">
-              <h1 className="text-2xl font-bold mb-2">Installer Portal</h1>
-              <p className="text-muted-foreground">Sign in to access your project invitations and tender submissions.</p>
-            </div>
-            <SignIn routing="hash" />
-          </div>
         </div>
       </PublicLayout>
     );
@@ -674,7 +662,7 @@ export default function InstallerPortalPage() {
             <AlertCircle className="w-10 h-10 text-amber-600 mx-auto mb-4" />
             <h2 className="text-xl font-bold mb-2">No Application Found</h2>
             <p className="text-muted-foreground mb-6">
-              We couldn't find an approved installer application linked to <strong>{user?.primaryEmailAddress?.emailAddress}</strong>.
+              We couldn't find an approved installer application linked to <strong>{user?.email}</strong>.
               If you've applied, your application may still be under review.
             </p>
             <Button asChild variant="outline">

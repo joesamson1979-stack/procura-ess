@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { useUser, SignIn, SignUp } from "@clerk/react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -241,8 +241,7 @@ export default function ResidentialRfqForm() {
   const [miniKwh, setMiniKwh] = useState(10);
   const [miniCost, setMiniCost] = useState(() => Math.round(baselineInstalledCostInclVat(10) / 100) * 100);
 
-  const { isLoaded: clerkLoaded, isSignedIn } = useUser();
-  const [showSignUp, setShowSignUp] = useState(false);
+  const { isAuthenticated } = useAuth();
 
   const activeIndices = getActiveIndices(survey.goals);
   const currentStep = activeIndices[stepIndex];
@@ -334,7 +333,7 @@ export default function ResidentialRfqForm() {
   // ─── Server autosave (signed-in users, debounced 2.5s) ───────────────────
 
   useEffect(() => {
-    if (!isSignedIn || stepIndex === 0) return;
+    if (!isAuthenticated || stepIndex === 0) return;
     const timer = setTimeout(async () => {
       try {
         await fetch(`${BASE}/api/customer-portal/draft/residential`, {
@@ -346,12 +345,12 @@ export default function ResidentialRfqForm() {
       } catch {}
     }, 2500);
     return () => clearTimeout(timer);
-  }, [survey, attachments, stepIndex, isSignedIn]);
+  }, [survey, attachments, stepIndex, isAuthenticated]);
 
   // ─── Load server draft when signed in ────────────────────────────────────
 
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!isAuthenticated) return;
     fetch(`${BASE}/api/customer-portal/draft/residential`, { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
       .then(data => {
@@ -368,7 +367,7 @@ export default function ResidentialRfqForm() {
         }
       })
       .catch(() => {});
-  }, [isSignedIn]);
+  }, [isAuthenticated]);
 
   // ─── Upload ───────────────────────────────────────────────────────────────
 
@@ -451,7 +450,7 @@ export default function ResidentialRfqForm() {
       const data = await res.json();
       localStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(SNAP_KEY);
-      if (isSignedIn) {
+      if (isAuthenticated) {
         fetch(`${BASE}/api/customer-portal/draft/residential`, { method: 'DELETE', credentials: 'include' }).catch(() => {});
       }
       setLocation(`/rfq/success?rfqNumber=${encodeURIComponent(data.rfqNumber)}`);
@@ -1295,19 +1294,13 @@ export default function ResidentialRfqForm() {
                   )}
 
                   {/* Auth gate */}
-                  {!isSignedIn && (
-                    <div className="border border-border rounded-xl overflow-hidden">
-                      <div className="px-4 py-3 bg-muted/40 border-b border-border">
-                        <p className="text-sm font-semibold">Sign in or create a free account to submit</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Your entered data is preserved. Sign in or create an account to submit and track your quote in the portal.</p>
-                      </div>
-                      <div className="p-4">
-                        <div className="flex gap-2 mb-4">
-                          <button onClick={() => setShowSignUp(false)} className={`text-sm px-3 py-1.5 rounded border transition-colors ${!showSignUp ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-muted/30"}`}>Sign In</button>
-                          <button onClick={() => setShowSignUp(true)} className={`text-sm px-3 py-1.5 rounded border transition-colors ${showSignUp ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-muted/30"}`}>Create Account</button>
-                        </div>
-                        {showSignUp ? <SignUp routing="hash" /> : <SignIn routing="hash" />}
-                      </div>
+                  {!isAuthenticated && (
+                    <div className="border border-border rounded-xl p-6 text-center bg-muted/30">
+                      <p className="font-semibold mb-1">Sign in to submit your quote request</p>
+                      <p className="text-sm text-muted-foreground mb-4">Your progress has been saved. Sign in to continue — we'll bring you right back.</p>
+                      <Button onClick={() => { window.location.href = `/api/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`; }}>
+                        Sign in to continue
+                      </Button>
                     </div>
                   )}
 
@@ -1348,7 +1341,7 @@ export default function ResidentialRfqForm() {
                 ) : (
                   <Button
                     onClick={handleSubmit}
-                    disabled={submitting || !isSignedIn || !survey.nameOrCompany || !survey.email || !survey.phone || !survey.municipality}>
+                    disabled={submitting || !isAuthenticated || !survey.nameOrCompany || !survey.email || !survey.phone || !survey.municipality}>
                     {submitting
                       ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting…</>
                       : "Submit Quote Request"}

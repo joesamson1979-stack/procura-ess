@@ -4,8 +4,6 @@ import { eq, sql, desc } from "drizzle-orm";
 import { db, installerApplicationsTable, installerAppDraftsTable } from "@workspace/db";
 import { requireAdminAuth, requireAuth } from "../lib/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
-import { getAuth } from "@clerk/express";
-
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
@@ -24,13 +22,12 @@ ensureAppSequence().catch((err) =>
 
 // ── GET /installer-applications/draft — authenticated, returns saved draft ──
 router.get("/installer-applications/draft", requireAuth, async (req, res): Promise<void> => {
-  const { userId } = getAuth(req);
-  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
   const [draft] = await db
     .select()
     .from(installerAppDraftsTable)
-    .where(eq(installerAppDraftsTable.clerkUserId, userId));
+    .where(eq(installerAppDraftsTable.replitUserId, userId));
 
   if (!draft) { res.status(404).json({ error: "No draft found" }); return; }
 
@@ -41,8 +38,7 @@ router.get("/installer-applications/draft", requireAuth, async (req, res): Promi
 
 // ── PUT /installer-applications/draft — authenticated, upserts draft ────────
 router.put("/installer-applications/draft", requireAuth, async (req, res): Promise<void> => {
-  const { userId } = getAuth(req);
-  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
   const { draftData } = req.body;
   if (draftData === undefined) { res.status(400).json({ error: "draftData is required" }); return; }
@@ -52,7 +48,7 @@ router.put("/installer-applications/draft", requireAuth, async (req, res): Promi
   const [existing] = await db
     .select({ id: installerAppDraftsTable.id })
     .from(installerAppDraftsTable)
-    .where(eq(installerAppDraftsTable.clerkUserId, userId));
+    .where(eq(installerAppDraftsTable.replitUserId, userId));
 
   if (existing) {
     const [updated] = await db
@@ -64,7 +60,7 @@ router.put("/installer-applications/draft", requireAuth, async (req, res): Promi
   } else {
     const [inserted] = await db
       .insert(installerAppDraftsTable)
-      .values({ clerkUserId: userId, draftData: draftStr })
+      .values({ replitUserId: userId, draftData: draftStr })
       .returning({ updatedAt: installerAppDraftsTable.updatedAt });
     res.json({ ok: true, updatedAt: inserted.updatedAt });
   }
@@ -72,12 +68,11 @@ router.put("/installer-applications/draft", requireAuth, async (req, res): Promi
 
 // ── DELETE /installer-applications/draft — authenticated, deletes draft ─────
 router.delete("/installer-applications/draft", requireAuth, async (req, res): Promise<void> => {
-  const { userId } = getAuth(req);
-  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
   await db
     .delete(installerAppDraftsTable)
-    .where(eq(installerAppDraftsTable.clerkUserId, userId));
+    .where(eq(installerAppDraftsTable.replitUserId, userId));
 
   res.json({ ok: true });
 });
@@ -128,10 +123,9 @@ router.post("/installer-applications", installerAppSubmitLimiter, async (req, re
     return;
   }
 
-  // Link Clerk user exclusively from the authenticated session — any client-supplied
-  // clerkUserId field in the request body is ignored to prevent account-linking attacks.
-  const auth = getAuth(req);
-  const clerkUserId = auth?.userId ?? null;
+  // Link Replit Auth user from the session — any client-supplied userId in the
+  // request body is ignored to prevent account-linking attacks.
+  const replitUserId = req.isAuthenticated() ? req.user!.id : null;
 
   const result = await db.execute<{ seqVal: string }>(
     sql`SELECT nextval('app_number_seq') AS "seqVal"`
@@ -158,16 +152,16 @@ router.post("/installer-applications", installerAppSubmitLimiter, async (req, re
       teamDescription,
       uploadedDocuments: typeof uploadedDocuments === "string" ? uploadedDocuments : JSON.stringify(uploadedDocuments ?? []),
       pricingProfile: typeof pricingProfile === "string" ? pricingProfile : (pricingProfile ? JSON.stringify(pricingProfile) : null),
-      clerkUserId,
+      replitUserId,
       status: "Pending",
     })
     .returning();
 
   // Delete the installer's draft after successful submission
-  if (clerkUserId) {
+  if (replitUserId) {
     await db
       .delete(installerAppDraftsTable)
-      .where(eq(installerAppDraftsTable.clerkUserId, clerkUserId))
+      .where(eq(installerAppDraftsTable.replitUserId, replitUserId))
       .catch(() => { /* non-fatal */ });
   }
 
@@ -208,7 +202,6 @@ router.patch("/installer-applications/:id", requireAdminAuth, async (req, res): 
 
   const {
     status, adminNotes, adminInfoRequestMessage,
-    clerkUserId,
     companyName, businessId, website, yearsInBusiness,
     contactName, email, phone, municipality, regionsServed,
     publicLiabilityExpiry, professionalIndemnityInsurer, professionalIndemnityExpiry,
@@ -224,7 +217,6 @@ router.patch("/installer-applications/:id", requireAdminAuth, async (req, res): 
   if (status !== undefined) patch.status = status;
   if (adminNotes !== undefined) patch.adminReviewNotes = adminNotes;
   if (adminInfoRequestMessage !== undefined) patch.adminInfoRequestMessage = adminInfoRequestMessage;
-  if (clerkUserId !== undefined) patch.clerkUserId = clerkUserId;
   if (companyName !== undefined) patch.companyName = companyName;
   if (businessId !== undefined) patch.businessId = businessId;
   if (website !== undefined) patch.website = website;

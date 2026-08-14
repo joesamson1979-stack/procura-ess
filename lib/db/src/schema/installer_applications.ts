@@ -68,6 +68,8 @@ export const installerApplicationsTable = pgTable("installer_applications", {
 
   // Set on first portal sign-in after approval
   clerkUserId: text("clerk_user_id").unique(),
+  // Replit Auth user ID (replaces clerkUserId for new sign-ins)
+  replitUserId: text("replit_user_id").unique(),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

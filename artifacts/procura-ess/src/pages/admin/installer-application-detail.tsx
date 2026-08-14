@@ -340,9 +340,10 @@ export default function InstallerApplicationDetailPage() {
             </Section>
           )}
 
-          {app.clerkUserId && (
+          {(app.clerkUserId || app.replitUserId) && (
             <Section title="Portal Access">
-              <Row label="Clerk User ID" value={app.clerkUserId} />
+              {app.replitUserId && <Row label="Replit User ID" value={app.replitUserId} />}
+              {app.clerkUserId && <Row label="Clerk User ID (legacy)" value={app.clerkUserId} />}
               <Row label="Portal Linked" value="Yes — installer has signed in" />
             </Section>
           )}

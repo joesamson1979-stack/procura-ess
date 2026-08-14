@@ -26,7 +26,6 @@ import {
   tendersTable,
   projectsTable,
 } from "@workspace/db";
-import { getAuth, clerkClient } from "@clerk/express";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -37,36 +36,33 @@ function parseId(raw: string | string[]): number {
 }
 
 /**
- * Finds the installer application for a given Clerk user.
- * Fast path: direct clerkUserId match.
+ * Finds the installer application for a given Replit Auth user.
+ * Fast path: direct replitUserId match.
  * Slow path: email lookup (auto-links only Approved applications).
  */
-async function getInstallerApp(clerkUserId: string) {
-  const [byClerk] = await db
+async function getInstallerApp(userId: string, email: string | null) {
+  const [byUserId] = await db
     .select()
     .from(installerApplicationsTable)
-    .where(eq(installerApplicationsTable.clerkUserId, clerkUserId));
-  if (byClerk) return byClerk;
+    .where(eq(installerApplicationsTable.replitUserId, userId));
+  if (byUserId) return byUserId;
+
+  if (!email) return null;
 
   try {
-    const clerkUser = await clerkClient.users.getUser(clerkUserId);
-    const primaryEmail = clerkUser.emailAddresses.find(
-      e => e.id === clerkUser.primaryEmailAddressId
-    )?.emailAddress;
-    if (!primaryEmail) return null;
-
     const [byEmail] = await db
       .select()
       .from(installerApplicationsTable)
-      .where(eq(installerApplicationsTable.email, primaryEmail));
+      .where(eq(installerApplicationsTable.email, email));
     if (!byEmail) return null;
 
-    if (byEmail.status === "Approved" && !byEmail.clerkUserId) {
+    // Auto-link: only Approved applications get linked to prevent account takeover
+    if (byEmail.status === "Approved" && !byEmail.replitUserId) {
       await db
         .update(installerApplicationsTable)
-        .set({ clerkUserId })
+        .set({ replitUserId: userId })
         .where(eq(installerApplicationsTable.id, byEmail.id));
-      byEmail.clerkUserId = clerkUserId;
+      byEmail.replitUserId = userId;
     }
     return byEmail;
   } catch {
@@ -76,10 +72,9 @@ async function getInstallerApp(clerkUserId: string) {
 
 // ── GET /installer-portal/me ─────────────────────────────────────────────────
 router.get("/installer-portal/me", requireAuth, async (req, res): Promise<void> => {
-  const clerkUserId = getAuth(req)?.userId;
-  if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
-  const app = await getInstallerApp(clerkUserId);
+  const app = await getInstallerApp(userId, req.user!.email ?? null);
   if (!app) {
     res.status(404).json({ error: "No installer application linked to this account" });
     return;
@@ -94,16 +89,14 @@ router.get("/installer-portal/me", requireAuth, async (req, res): Promise<void> 
     email: app.email,
     municipality: app.municipality,
     adminInfoRequestMessage: app.status === "MoreInfoRequired" ? app.adminInfoRequestMessage : null,
-    clerkUserId: app.clerkUserId,
   });
 });
 
 // ── GET /installer-portal/invitations ────────────────────────────────────────
 router.get("/installer-portal/invitations", requireAuth, async (req, res): Promise<void> => {
-  const clerkUserId = getAuth(req)?.userId;
-  if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
-  const app = await getInstallerApp(clerkUserId);
+  const app = await getInstallerApp(userId, req.user!.email ?? null);
   if (!app) { res.status(404).json({ error: "No installer application linked" }); return; }
   if (app.status !== "Approved") { res.status(403).json({ error: "Account not approved" }); return; }
 
@@ -167,10 +160,9 @@ router.get("/installer-portal/invitations", requireAuth, async (req, res): Promi
 
 // ── PATCH /installer-portal/invitations/:inviteId — accept or decline ────────
 router.patch("/installer-portal/invitations/:inviteId", requireAuth, async (req, res): Promise<void> => {
-  const clerkUserId = getAuth(req)?.userId;
-  if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
-  const app = await getInstallerApp(clerkUserId);
+  const app = await getInstallerApp(userId, req.user!.email ?? null);
   if (!app) { res.status(404).json({ error: "No installer application linked" }); return; }
   if (app.status !== "Approved") { res.status(403).json({ error: "Account not approved" }); return; }
 
@@ -215,10 +207,9 @@ router.patch("/installer-portal/invitations/:inviteId", requireAuth, async (req,
 // Saves or updates a DRAFT tender. Invite status stays "Accepted".
 // Safe to call multiple times — upserts the draft.
 router.post("/installer-portal/invitations/:inviteId/tender", requireAuth, async (req, res): Promise<void> => {
-  const clerkUserId = getAuth(req)?.userId;
-  if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
-  const app = await getInstallerApp(clerkUserId);
+  const app = await getInstallerApp(userId, req.user!.email ?? null);
   if (!app) { res.status(404).json({ error: "No installer application linked" }); return; }
   if (app.status !== "Approved") { res.status(403).json({ error: "Account not approved" }); return; }
 
@@ -290,10 +281,9 @@ router.post("/installer-portal/invitations/:inviteId/tender", requireAuth, async
 // Explicitly finalises the sealed tender. Converts draft → submitted or creates
 // submitted directly. Invite advances to "Submitted".
 router.post("/installer-portal/invitations/:inviteId/tender/submit", requireAuth, async (req, res): Promise<void> => {
-  const clerkUserId = getAuth(req)?.userId;
-  if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
-  const app = await getInstallerApp(clerkUserId);
+  const app = await getInstallerApp(userId, req.user!.email ?? null);
   if (!app) { res.status(404).json({ error: "No installer application linked" }); return; }
   if (app.status !== "Approved") { res.status(403).json({ error: "Account not approved" }); return; }
 
@@ -379,10 +369,9 @@ router.post("/installer-portal/invitations/:inviteId/tender/submit", requireAuth
 // Updates an existing draft tender. Does not change submission state.
 // To submit, use POST /tender/submit instead.
 router.patch("/installer-portal/invitations/:inviteId/tender", requireAuth, async (req, res): Promise<void> => {
-  const clerkUserId = getAuth(req)?.userId;
-  if (!clerkUserId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
-  const app = await getInstallerApp(clerkUserId);
+  const app = await getInstallerApp(userId, req.user!.email ?? null);
   if (!app) { res.status(404).json({ error: "No installer application linked" }); return; }
   if (app.status !== "Approved") { res.status(403).json({ error: "Account not approved" }); return; }
 

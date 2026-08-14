@@ -98,12 +98,7 @@ vi.mock("../../lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock("@clerk/express", () => ({
-  getAuth:         (...a: unknown[]) => mockGetAuth(...a),
-  clerkClient:     { users: { getUser: (...a: unknown[]) => mockClerkGetUser(...a) } },
-  // clerkMiddleware not used in the minimal test app but listed for completeness
-  clerkMiddleware: () => (_r: unknown, _s: unknown, next: () => void) => next(),
-}));
+// @clerk/express mock removed — installer-portal no longer uses Clerk auth.
 
 // ── Import routers under test ─────────────────────────────────────────────────
 // These execute after the vi.mock() factories, so they receive the mocked deps.
@@ -117,6 +112,19 @@ import installerPortalRouter from "../installer-portal";
 const app = express();
 app.set("trust proxy", 1);
 app.use(express.json());
+// Populate req.user so installer-portal routes (which use req.user!.id) work in tests.
+app.use((req: express.Request, _res: express.Response, next: express.NextFunction) => {
+  (req as unknown as Record<string, unknown>).user = {
+    id: "test-user-123",
+    email: "test@installer.com",
+    firstName: "Test",
+    lastName: "User",
+    profileImageUrl: null,
+    role: "user",
+  };
+  (req as unknown as Record<string, unknown>).isAuthenticated = () => true;
+  next();
+});
 app.use("/api", projectsRouter);
 app.use("/api", installerPortalRouter);
 
@@ -631,11 +639,11 @@ describe("POST /api/projects/:id/award", () => {
 describe("PATCH /api/installer-portal/invitations/:inviteId/tender — submitted lock", () => {
   const INVITE_ID = 10;
 
-  // Approved installer application returned by getInstallerApp (fast path)
+  // Approved installer application returned by getInstallerApp (fast path by replitUserId)
   const INSTALLER_APP = {
     id:            1,
     status:        "Approved",
-    clerkUserId:   "test-user-123",
+    replitUserId:  "test-user-123",
     companyName:   "Test Installers Oy",
     email:         "test@installer.com",
   };
@@ -651,8 +659,6 @@ describe("PATCH /api/installer-portal/invitations/:inviteId/tender — submitted
   beforeEach(() => {
     vi.resetAllMocks();
     mockDbExecute.mockResolvedValue({ rows: [] });
-    // Simulate a signed-in Clerk user matching the installer app's clerkUserId
-    mockGetAuth.mockReturnValue({ userId: "test-user-123" });
   });
 
   it("returns 403 when tender isDraft is false — tender is locked after submission", async () => {
@@ -699,17 +705,12 @@ describe("PATCH /api/installer-portal/invitations/:inviteId/tender — submitted
     });
   });
 
-  it("returns 404 when no installer application is linked to the Clerk user", async () => {
-    // Fast path: no row by clerkUserId.
-    // Slow path: clerkClient lookup succeeds, email lookup also returns nothing.
+  it("returns 404 when no installer application is linked to this user", async () => {
+    // Fast path: no row by replitUserId.
+    // Slow path: email lookup also returns nothing.
     mockDbSelect
-      .mockReturnValueOnce(makeSelectChain([]))  // fast path: no match
+      .mockReturnValueOnce(makeSelectChain([]))  // fast path: no match by replitUserId
       .mockReturnValueOnce(makeSelectChain([])); // slow path email lookup: no match
-
-    mockClerkGetUser.mockResolvedValue({
-      emailAddresses:         [{ id: "em_1", emailAddress: "unknown@test.com" }],
-      primaryEmailAddressId:  "em_1",
-    });
 
     const res = await request(app)
       .patch(`/api/installer-portal/invitations/${INVITE_ID}/tender`)

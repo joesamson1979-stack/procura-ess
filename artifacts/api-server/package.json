@@ -23,6 +23,7 @@
     "express-rate-limit": "^8.6.2",
     "google-auth-library": "^11.0.0",
     "http-proxy-middleware": "^4.2.0",
+    "openid-client": "^6.8.5",
     "pino": "^9.14.0",
     "pino-http": "^10.5.0"
   },

@@ -297,6 +297,61 @@ async function applyStartupMigration(): Promise<void> {
       WHERE status = 'Awarded'
   `);
 
+  // ── Replit Auth — sessions and users tables ─────────────────────────────
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS sessions (
+      sid     TEXT PRIMARY KEY,
+      sess    JSONB NOT NULL,
+      expire  TIMESTAMPTZ NOT NULL
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS sessions_expire_idx ON sessions(expire)
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS users (
+      id                 TEXT PRIMARY KEY,
+      email              TEXT,
+      first_name         TEXT,
+      last_name          TEXT,
+      profile_image_url  TEXT,
+      role               TEXT NOT NULL DEFAULT 'user',
+      created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  // ── Replit Auth — replit_user_id columns on auth-aware tables ──────────
+  await db.execute(sql`ALTER TABLE rfqs ADD COLUMN IF NOT EXISTS replit_user_id TEXT`);
+  await db.execute(sql`ALTER TABLE rfq_drafts ADD COLUMN IF NOT EXISTS replit_user_id TEXT`);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS rfq_drafts_replit_user_type_unique
+      ON rfq_drafts(replit_user_id, rfq_type)
+      WHERE replit_user_id IS NOT NULL
+  `);
+  await db.execute(sql`
+    DO $$ BEGIN
+      ALTER TABLE rfq_drafts ALTER COLUMN clerk_user_id DROP NOT NULL;
+    EXCEPTION WHEN others THEN NULL; END $$
+  `);
+  await db.execute(sql`ALTER TABLE installer_applications ADD COLUMN IF NOT EXISTS replit_user_id TEXT`);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS installer_applications_replit_user_id_unique
+      ON installer_applications(replit_user_id)
+      WHERE replit_user_id IS NOT NULL
+  `);
+  await db.execute(sql`ALTER TABLE installer_app_drafts ADD COLUMN IF NOT EXISTS replit_user_id TEXT`);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS installer_app_drafts_replit_user_id_unique
+      ON installer_app_drafts(replit_user_id)
+      WHERE replit_user_id IS NOT NULL
+  `);
+  await db.execute(sql`
+    DO $$ BEGIN
+      ALTER TABLE installer_app_drafts ALTER COLUMN clerk_user_id DROP NOT NULL;
+    EXCEPTION WHEN others THEN NULL; END $$
+  `);
+
   logger.info("Startup migration complete (idempotent)");
 }
 

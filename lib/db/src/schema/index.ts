@@ -14,3 +14,4 @@ export * from "./rfq_drafts";
 export * from "./installer_app_drafts";
 export * from "./opportunity-fee-config";
 export * from "./opportunity-fee-events";
+export * from "./auth";

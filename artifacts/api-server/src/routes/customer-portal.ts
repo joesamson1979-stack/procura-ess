@@ -1,5 +1,5 @@
 /**
- * Customer portal routes — all behind Clerk authentication.
+ * Customer portal routes — all behind Replit Auth authentication.
  *
  * Customers can view their own submitted RFQs, linked project statuses,
  * and save/restore in-progress RFQ form drafts.
@@ -15,7 +15,6 @@ import {
   projectsTable,
   rfqDraftsTable,
 } from "@workspace/db";
-import { getAuth } from "@clerk/express";
 import { requireAuth } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -23,13 +22,12 @@ const router: IRouter = Router();
 // ── GET /customer-portal/rfqs ─────────────────────────────────────────────
 // Returns the authenticated customer's submitted RFQs with linked project status.
 router.get("/customer-portal/rfqs", requireAuth, async (req, res): Promise<void> => {
-  const { userId } = getAuth(req);
-  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
   const rfqs = await db
     .select()
     .from(rfqsTable)
-    .where(eq(rfqsTable.clerkUserId, userId))
+    .where(eq(rfqsTable.replitUserId, userId))
     .orderBy(desc(rfqsTable.createdAt));
 
   const result = await Promise.all(rfqs.map(async rfq => {
@@ -69,8 +67,7 @@ router.get("/customer-portal/rfqs", requireAuth, async (req, res): Promise<void>
 // ── GET /customer-portal/draft/:type ─────────────────────────────────────
 // Returns the saved draft for the given rfqType ('residential' | 'commercial').
 router.get("/customer-portal/draft/:type", requireAuth, async (req, res): Promise<void> => {
-  const { userId } = getAuth(req);
-  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
   const rfqType = Array.isArray(req.params.type) ? req.params.type[0] : req.params.type;
   if (!["residential", "commercial"].includes(rfqType)) {
@@ -82,7 +79,7 @@ router.get("/customer-portal/draft/:type", requireAuth, async (req, res): Promis
     .select()
     .from(rfqDraftsTable)
     .where(and(
-      eq(rfqDraftsTable.clerkUserId, userId),
+      eq(rfqDraftsTable.replitUserId, userId),
       eq(rfqDraftsTable.rfqType, rfqType),
     ));
 
@@ -101,8 +98,7 @@ router.get("/customer-portal/draft/:type", requireAuth, async (req, res): Promis
 // ── PUT /customer-portal/draft/:type ─────────────────────────────────────
 // Upserts the draft for the given rfqType. Body: { draftData: object }
 router.put("/customer-portal/draft/:type", requireAuth, async (req, res): Promise<void> => {
-  const { userId } = getAuth(req);
-  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
   const rfqType = Array.isArray(req.params.type) ? req.params.type[0] : req.params.type;
   if (!["residential", "commercial"].includes(rfqType)) {
@@ -118,12 +114,11 @@ router.put("/customer-portal/draft/:type", requireAuth, async (req, res): Promis
 
   const draftStr = typeof draftData === "string" ? draftData : JSON.stringify(draftData);
 
-  // Upsert: update if exists, insert otherwise
   const [existing] = await db
     .select({ id: rfqDraftsTable.id })
     .from(rfqDraftsTable)
     .where(and(
-      eq(rfqDraftsTable.clerkUserId, userId),
+      eq(rfqDraftsTable.replitUserId, userId),
       eq(rfqDraftsTable.rfqType, rfqType),
     ));
 
@@ -137,17 +132,16 @@ router.put("/customer-portal/draft/:type", requireAuth, async (req, res): Promis
   } else {
     const [inserted] = await db
       .insert(rfqDraftsTable)
-      .values({ clerkUserId: userId, rfqType, draftData: draftStr })
+      .values({ replitUserId: userId, rfqType, draftData: draftStr })
       .returning({ updatedAt: rfqDraftsTable.updatedAt });
     res.json({ ok: true, updatedAt: inserted.updatedAt });
   }
 });
 
 // ── DELETE /customer-portal/draft/:type ──────────────────────────────────
-// Deletes the draft. Called automatically after successful RFQ submission.
+// Deletes the draft for the given rfqType.
 router.delete("/customer-portal/draft/:type", requireAuth, async (req, res): Promise<void> => {
-  const { userId } = getAuth(req);
-  if (!userId) { res.status(401).json({ error: "Unauthorised" }); return; }
+  const userId = req.user!.id;
 
   const rfqType = Array.isArray(req.params.type) ? req.params.type[0] : req.params.type;
   if (!["residential", "commercial"].includes(rfqType)) {
@@ -158,7 +152,7 @@ router.delete("/customer-portal/draft/:type", requireAuth, async (req, res): Pro
   await db
     .delete(rfqDraftsTable)
     .where(and(
-      eq(rfqDraftsTable.clerkUserId, userId),
+      eq(rfqDraftsTable.replitUserId, userId),
       eq(rfqDraftsTable.rfqType, rfqType),
     ));
 

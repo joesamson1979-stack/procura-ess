@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { useClerk, useUser } from "@clerk/react";
+import { useAuth } from "@workspace/replit-auth-web";
 import {
   Battery, LogOut, LayoutDashboard, FileText, Factory, Box,
   Users, FolderKanban, ClipboardList, Building2, Truck, DatabaseZap, Euro,
@@ -59,8 +59,7 @@ function NavSection({ title, items }: { title: string; items: { href: string; la
 }
 
 export function AdminLayout({ children }: { children: ReactNode }) {
-  const { signOut } = useClerk();
-  const { user } = useUser();
+  const { user, logout } = useAuth();
 
   return (
     <div className="flex min-h-screen bg-muted/30">
@@ -93,7 +92,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             </div>
             <div className="min-w-0">
               <p className="text-sm font-medium text-sidebar-foreground truncate">
-                {user?.fullName ?? user?.emailAddresses?.[0]?.emailAddress ?? "Admin"}
+                {user?.firstName ?? user?.email ?? "Admin"}
               </p>
               <p className="text-xs text-sidebar-foreground/50">Admin</p>
             </div>
@@ -102,7 +101,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             variant="ghost"
             size="sm"
             className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
-            onClick={() => signOut()}
+            onClick={() => logout()}
           >
             <LogOut className="w-4 h-4 mr-2" />Sign out
           </Button>

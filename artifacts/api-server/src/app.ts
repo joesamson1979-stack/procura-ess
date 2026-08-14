@@ -1,13 +1,8 @@
 import express, { type Express } from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
-import { clerkMiddleware } from "@clerk/express";
-import { publishableKeyFromHost } from "@clerk/shared/keys";
-import {
-  CLERK_PROXY_PATH,
-  clerkProxyMiddleware,
-  getClerkProxyHost,
-} from "./middlewares/clerkProxyMiddleware";
+import { authMiddleware } from "./middlewares/authMiddleware";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
@@ -41,9 +36,6 @@ app.use(
   }),
 );
 
-// Clerk proxy MUST be first — it streams raw bytes before body parsers
-app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
-
 // --- CORS ---
 // In production: allow only trusted origins (CORS_ORIGINS env var, comma-separated).
 // Always allow any *.replit.dev and *.replit.app origin (Replit preview and deployment).
@@ -74,17 +66,13 @@ const corsOriginFn: cors.CorsOptions["origin"] =
 
 app.use(cors({ credentials: true, origin: corsOriginFn }));
 
+// Cookie parser must come before authMiddleware so req.cookies is populated.
+app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use(
-  clerkMiddleware((req) => ({
-    publishableKey: publishableKeyFromHost(
-      getClerkProxyHost(req) ?? "",
-      process.env.CLERK_PUBLISHABLE_KEY,
-    ),
-  })),
-);
+// Replit Auth session middleware — loads req.user from the session cookie.
+app.use(authMiddleware);
 
 app.use("/api", router);
 

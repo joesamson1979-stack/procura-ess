@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useUser, SignIn } from "@clerk/react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { Link } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
@@ -114,7 +114,7 @@ function RfqCard({ rfq }: { rfq: Rfq }) {
 }
 
 export default function CustomerPortalPage() {
-  const { isLoaded, isSignedIn } = useUser();
+  const { isLoading, isAuthenticated, login } = useAuth();
   const [rfqs, setRfqs] = useState<Rfq[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -127,7 +127,7 @@ export default function CustomerPortalPage() {
   }, []);
 
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!isAuthenticated) return;
     setLoading(true);
     setError(null);
     fetch(`${BASE}/api/customer-portal/rfqs`, { credentials: "include" })
@@ -141,31 +141,18 @@ export default function CustomerPortalPage() {
       .then((data: Rfq[]) => setRfqs(data))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [isSignedIn]);
+  }, [isAuthenticated]);
 
-  // Show spinner while Clerk loads
-  if (!isLoaded) {
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) login();
+  }, [isLoading, isAuthenticated, login]);
+
+  // Show spinner while auth resolves or while redirecting
+  if (isLoading || !isAuthenticated) {
     return (
       <PublicLayout>
         <div className="flex justify-center items-center min-h-[60vh]">
           <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-        </div>
-      </PublicLayout>
-    );
-  }
-
-  // Not signed in — show sign-in
-  if (!isSignedIn) {
-    return (
-      <PublicLayout>
-        <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-muted/30 px-4 py-20">
-          <div className="w-full max-w-md">
-            <div className="text-center mb-8">
-              <h1 className="text-2xl font-bold mb-2">Sign in to view your quotes</h1>
-              <p className="text-muted-foreground">Access your residential and small business quote history.</p>
-            </div>
-            <SignIn routing="hash" />
-          </div>
         </div>
       </PublicLayout>
     );

@@ -57,11 +57,7 @@ vi.mock("../../lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock("@clerk/express", () => ({
-  getAuth:         (...a: unknown[]) => mockGetAuth(...a),
-  clerkClient:     { users: { getUser: vi.fn() } },
-  clerkMiddleware: () => (_r: unknown, _s: unknown, next: () => void) => next(),
-}));
+// @clerk/express mock removed — fee routes no longer use Clerk auth.
 
 // drizzle-orm eq / sql used as pass-throughs in the mocked environment
 vi.mock("drizzle-orm", async (importOriginal) => {

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
-import { useUser, SignIn, SignUp } from "@clerk/react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { PublicLayout } from "@/components/public-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -205,8 +205,7 @@ const INIT: FormData = {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function InstallerRegisterPage() {
-  const { isLoaded: clerkLoaded, isSignedIn, user } = useUser();
-  const [showRegSignUp, setShowRegSignUp] = useState(true);
+  const { isLoading, isAuthenticated, login } = useAuth();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<string | null>(null);
@@ -218,9 +217,13 @@ export default function InstallerRegisterPage() {
   const [draftSaved, setDraftSaved] = useState(false);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) login();
+  }, [isLoading, isAuthenticated, login]);
+
   // ─── Draft: Restore from server on sign-in ────────────────────────────────
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!isAuthenticated) return;
     (async () => {
       try {
         const res = await fetch(`${BASE}/api/installer-applications/draft`, { credentials: "include" });
@@ -260,11 +263,11 @@ export default function InstallerRegisterPage() {
         } catch {}
       }
     })();
-  }, [isSignedIn]);
+  }, [isAuthenticated]);
 
   // ─── Draft: Save to localStorage on changes ───────────────────────────────
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!isAuthenticated) return;
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, uploadedDocs, step }));
     } catch {}
@@ -390,7 +393,6 @@ export default function InstallerRegisterPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          clerkUserId: user?.id,
           companyName: form.companyName,
           businessId: form.businessId,
           website: form.website,
@@ -433,7 +435,7 @@ export default function InstallerRegisterPage() {
 
       // Clear draft on successful submission
       try { localStorage.removeItem(DRAFT_KEY); } catch {}
-      if (isSignedIn) {
+      if (isAuthenticated) {
         try {
           await fetch(`${BASE}/api/installer-applications/draft`, { method: "DELETE", credentials: "include" });
         } catch {}
@@ -447,50 +449,12 @@ export default function InstallerRegisterPage() {
     }
   }
 
-  // ─── Early return: Clerk loading ──────────────────────────────────────────
-  if (!clerkLoaded) {
+  // ─── Early return: auth loading or redirecting ────────────────────────────
+  if (isLoading || !isAuthenticated) {
     return (
       <PublicLayout>
         <div className="flex justify-center items-center min-h-[60vh]">
           <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-        </div>
-      </PublicLayout>
-    );
-  }
-
-  // ─── Early return: Not signed in ──────────────────────────────────────────
-  if (!isSignedIn) {
-    return (
-      <PublicLayout>
-        <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-muted/30 px-4 py-20">
-          <div className="w-full max-w-md">
-            <div className="text-center mb-8">
-              <h1 className="text-2xl font-bold mb-2">Join Our Installer Network</h1>
-              <p className="text-muted-foreground text-sm">
-                First, create your account. This lets you save your progress and access the portal once approved.
-              </p>
-            </div>
-            <div className="flex gap-2 mb-6">
-              <Button
-                variant={showRegSignUp ? "default" : "outline"}
-                className="flex-1"
-                onClick={() => setShowRegSignUp(true)}
-              >
-                Create Account
-              </Button>
-              <Button
-                variant={!showRegSignUp ? "default" : "outline"}
-                className="flex-1"
-                onClick={() => setShowRegSignUp(false)}
-              >
-                Sign In
-              </Button>
-            </div>
-            {showRegSignUp
-              ? <SignUp routing="hash" />
-              : <SignIn routing="hash" />
-            }
-          </div>
         </div>
       </PublicLayout>
     );

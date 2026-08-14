@@ -1,6 +1,6 @@
 import { ReactNode, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { useUser } from "@clerk/react";
+import { useAuth } from "@workspace/replit-auth-web";
 import { Battery, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +22,7 @@ const NAV_LINKS = [
 const COOKIE_NOTICE_KEY = "procura_cookie_notice_dismissed";
 
 export function PublicLayout({ children }: { children: ReactNode }) {
-  const { isSignedIn } = useUser();
+  const { isAuthenticated: isSignedIn } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cookieNoticeDismissed, setCookieNoticeDismissed] = useState(true); // start hidden to avoid flash
 
