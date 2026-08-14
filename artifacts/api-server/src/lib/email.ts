@@ -143,7 +143,7 @@ export function rfqConfirmationEmail(opts: {
   const body = baseTemplate("Quote Request Received", `
     <h2>Your quote request has been received</h2>
     <p>Hi ${escHtml(opts.customerName)},</p>
-    <p>Thank you for submitting your battery storage installation enquiry. We have received your request and our team will review it within <strong>1 business day</strong>.</p>
+    <p>Thank you for submitting your battery storage installation enquiry. We have received your request and our team will review it. For straightforward residential enquiries we aim to respond within 1–2 business days; commercial and industrial projects may take up to 5 business days depending on complexity. We will contact you directly if we need any further information before proceeding.</p>
     <div class="detail-box">
       <div class="detail-row">
         <span class="detail-label">Reference</span>
@@ -153,8 +153,8 @@ export function rfqConfirmationEmail(opts: {
       ${opts.municipality ? `<div class="detail-row"><span class="detail-label">Location</span><span class="detail-value">${escHtml(opts.municipality)}</span></div>` : ""}
     </div>
     <h2 style="margin-top:24px;">What happens next</h2>
-    <p style="margin:0 0 6px;"><strong>Step 1 — Review</strong> (1 business day)</p>
-    <p style="color:#6b7280; font-size:14px; margin:0 0 14px;">Our team reviews your submission and packages it for installers.</p>
+    <p style="margin:0 0 6px;"><strong>Step 1 — Review</strong> (1–5 business days)</p>
+    <p style="color:#6b7280; font-size:14px; margin:0 0 14px;">Our team reviews your submission and packages it for installers. Complex commercial projects may take longer.</p>
     <p style="margin:0 0 6px;"><strong>Step 2 — Installer invitations</strong> (2–3 days after review)</p>
     <p style="color:#6b7280; font-size:14px; margin:0 0 14px;">We invite 2–3 verified installers to submit sealed quotations.</p>
     <p style="margin:0 0 6px;"><strong>Step 3 — Receive quotes</strong> (7–14 days after invitations)</p>

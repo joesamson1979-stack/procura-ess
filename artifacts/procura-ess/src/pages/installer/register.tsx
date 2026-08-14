@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2, Lock } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2, Lock, Info } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -540,7 +540,7 @@ export default function InstallerRegisterPage() {
               <h1 className="text-3xl font-bold tracking-tight text-foreground mb-2">Join Our Installer Network</h1>
               <p className="text-muted-foreground leading-relaxed mb-2">
                 <span className="font-medium">Stage 1</span> collects your company credentials for verification.{" "}
-                <span className="font-medium">Stage 2</span> captures confidential pricing — visible only to Procura ESS and never shared with customers.
+                <span className="font-medium">Stage 2</span> captures confidential pricing — optional at application and can be completed after approval if preferred.
               </p>
               <p className="text-sm text-muted-foreground mb-4">Applications reviewed within 5 business days.</p>
               {/* Progress */}
@@ -868,6 +868,20 @@ export default function InstallerRegisterPage() {
               {/* ── Step 6: Procurement & Capacity (Stage 2) ── */}
               {step === 6 && (
                 <div className="space-y-8">
+                  {/* Stage 2 optional notice */}
+                  <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 dark:bg-blue-950/30 dark:border-blue-700 rounded-lg px-4 py-3">
+                    <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-semibold text-blue-800 dark:text-blue-300 mb-0.5">Stage 2 is optional at this stage</p>
+                      <p className="text-xs text-blue-700 dark:text-blue-400 leading-relaxed">
+                        You can submit your Stage 1 application now using the button below and provide
+                        your procurement and pricing profile later — for example, once your application
+                        has been reviewed. Stage 2 information is strictly internal and is never shared
+                        with customers.
+                      </p>
+                    </div>
+                  </div>
+
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">Equipment Supply Model</h2>
                     <p className="text-sm text-muted-foreground">How do you typically want to work with Procura ESS on equipment?</p>
@@ -1105,38 +1119,55 @@ export default function InstallerRegisterPage() {
               )}
 
               {/* Navigation */}
-              <div className="flex justify-between items-center pt-4 border-t border-border gap-2">
+              <div className="flex justify-between items-center pt-4 border-t border-border gap-2 flex-wrap">
                 <Button variant="outline" onClick={() => setStep(s => s - 1)} disabled={step === 0}>
                   <ArrowLeft className="w-4 h-4 mr-2" />Previous
                 </Button>
-                {step > 0 && step < STEPS.length - 1 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      try {
-                        localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, uploadedDocs, step }));
-                      } catch {}
-                      setDraftSaved(true);
-                      setTimeout(() => setDraftSaved(false), 2000);
-                    }}
-                  >
-                    {draftSaved ? "Saved ✓" : "Save Draft"}
-                  </Button>
-                )}
-                {step < STEPS.length - 1 ? (
-                  <Button onClick={() => setStep(s => s + 1)}>
-                    Next<ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={handleSubmit}
-                    disabled={submitting || !form.companyName || !form.contactName || !form.email || !form.phone || !form.municipality}>
-                    {submitting
-                      ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting…</>
-                      : "Submit Application"}
-                  </Button>
-                )}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {step > 0 && step < STEPS.length - 1 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        try {
+                          localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, uploadedDocs, step }));
+                        } catch {}
+                        setDraftSaved(true);
+                        setTimeout(() => setDraftSaved(false), 2000);
+                      }}
+                    >
+                      {draftSaved ? "Saved ✓" : "Save Draft"}
+                    </Button>
+                  )}
+                  {/* Allow early Stage 1 submission — Stage 2 pricing steps are optional */}
+                  {step === 5 && (
+                    <Button
+                      variant="outline"
+                      onClick={handleSubmit}
+                      disabled={submitting || !form.companyName || !form.contactName || !form.email || !form.phone || !form.municipality}
+                      title="Submit your Stage 1 application now — you can add pricing information later if approved."
+                    >
+                      {submitting
+                        ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting…</>
+                        : "Submit Stage 1 now"}
+                    </Button>
+                  )}
+                  {step < STEPS.length - 1 ? (
+                    <Button onClick={() => setStep(s => s + 1)}>
+                      {step === 5
+                        ? <>Continue to Stage 2 <ArrowRight className="w-4 h-4 ml-2" /></>
+                        : <>Next<ArrowRight className="w-4 h-4 ml-2" /></>}
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={handleSubmit}
+                      disabled={submitting || !form.companyName || !form.contactName || !form.email || !form.phone || !form.municipality}>
+                      {submitting
+                        ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting…</>
+                        : "Submit Application"}
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
           </div>

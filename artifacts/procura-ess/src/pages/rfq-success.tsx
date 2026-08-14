@@ -19,7 +19,7 @@ const STEPS = [
     bg: "bg-blue-100 dark:bg-blue-950/40",
     title: "Specification review",
     desc: "Our team reviews your requirements and may reach out with any questions.",
-    timing: "1–2 business days",
+    timing: "Within 5 business days",
   },
   {
     icon: Send,
@@ -130,6 +130,11 @@ export default function RfqSuccessPage() {
                 );
               })}
             </div>
+            <p className="text-xs text-muted-foreground mt-5 pt-4 border-t border-border leading-relaxed">
+              Timings above are indicative. Commercial and industrial projects may require additional review
+              time depending on complexity and project scope. If we need further information before proceeding,
+              we will contact you directly at the email address you provided.
+            </p>
           </div>
 
           <p className="text-center text-xs text-muted-foreground mt-6">

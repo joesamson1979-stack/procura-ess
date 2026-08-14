@@ -1113,6 +1113,32 @@ export default function IndustrialCalculatorPage() {
                   </tbody>
                 </table>
               </div>
+              {/* FCR-N 2026 market-structure warning — shown when FCR-N is enabled */}
+              {revenue.reserveServices.some(s => s.product === "FCR-N" && s.enabled) && (
+                <div className="mt-3 flex items-start gap-2.5 bg-amber-50 border border-amber-300 dark:bg-amber-950/30 dark:border-amber-700 rounded-lg px-4 py-3">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-semibold text-amber-800 dark:text-amber-300 mb-0.5">
+                      FCR-N 2026 market-structure change
+                    </p>
+                    <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
+                      Fingrid conducted <strong>no yearly-market tender for FCR-N in 2026</strong>. FCR-N capacity is
+                      currently procured via the hourly market and through imports — not via the annual capacity
+                      auction used in prior years. Historical annual-market prices (2025 and earlier) should{" "}
+                      <strong>not</strong> be assumed as guaranteed forward revenue without first confirming current
+                      Fingrid procurement volumes and clearing prices.{" "}
+                      <a
+                        href="https://www.fingrid.fi/en/electricity-market/grid-services/frequency-containment-reserves/"
+                        target="_blank" rel="noopener noreferrer"
+                        className="underline hover:text-amber-900 dark:hover:text-amber-200"
+                      >
+                        Fingrid FCR documentation →
+                      </a>
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Activation energy for enabled services */}
               {revenue.reserveServices.filter(s => s.enabled).length > 0 && (
                 <div className="mt-4 border-t pt-4">
@@ -1682,14 +1708,33 @@ export default function IndustrialCalculatorPage() {
         {/* ── CTA ──────────────────────────────────────────────────────────── */}
         <div className="bg-primary text-primary-foreground rounded-2xl p-8 text-center">
           <Building2 className="w-10 h-10 mx-auto mb-3 opacity-80" />
-          <h2 className="text-2xl font-bold mb-2">Ready for a Project-Specific Assessment?</h2>
+          <h2 className="text-2xl font-bold mb-2">Ready for a Project-Specific Proposal?</h2>
+
+          {/* Session-derived context — safe public fields only; no benchmark/internal data */}
+          {(archetypeId !== "none" || battery.ratedPowerMW > 0) && (
+            <div className="inline-flex flex-wrap justify-center gap-x-6 gap-y-1 bg-primary-foreground/10 border border-primary-foreground/20 rounded-xl px-5 py-3 mb-5 text-sm text-primary-foreground/90">
+              {archetypeId !== "none" && (
+                <span>Site type: <strong className="text-primary-foreground">{getArchetype(archetypeId).label}</strong></span>
+              )}
+              {battery.ratedPowerMW > 0 && (
+                <span>System: <strong className="text-primary-foreground">{battery.ratedPowerMW} MW / {battery.ratedEnergyMWh} MWh</strong></span>
+              )}
+              {base.npvEur !== 0 && (
+                <span>Indicative NPV: <strong className={base.npvEur >= 0 ? "text-green-300" : "text-red-300"}>{eurApprox(base.npvEur)}</strong></span>
+              )}
+            </div>
+          )}
+
           <p className="text-primary-foreground/80 max-w-lg mx-auto mb-6">
-            Request a competitive industrial BESS tender through Procura ESS. Verified installers and EPC contractors
-            submit sealed proposals against your specification — so you get comparable, competitive pricing.
+            Request a competitive industrial BESS tender through Procura ESS. Individually verified installers
+            and EPC contractors submit sealed proposals against your specification — so you receive comparable,
+            competitive pricing without bidders seeing each other's figures.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild size="lg" className="bg-white text-primary hover:bg-white/90 font-semibold">
-              <Link href={`${BASE}/quote-request?type=commercial`}>Request Industrial BESS Proposal</Link>
+              <Link href={`${BASE}/quote-request?type=commercial${archetypeId !== "none" ? `&archetype=${encodeURIComponent(archetypeId)}` : ""}${battery.ratedPowerMW > 0 ? `&kw=${Math.round(battery.ratedPowerMW * 1000)}&kwh=${Math.round(battery.ratedEnergyMWh * 1000)}` : ""}`}>
+                Request Industrial BESS Proposal
+              </Link>
             </Button>
             <Button asChild variant="outline" size="lg" className="border-white/40 text-white hover:bg-white/10 font-semibold">
               <Link href={`${BASE}/calculators/commercial`}>Commercial Calculator (≤1 MW)</Link>
