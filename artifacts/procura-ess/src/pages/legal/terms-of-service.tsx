@@ -1,15 +1,15 @@
-import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
 import { AlertTriangle } from "lucide-react";
 
 export default function TermsOfServicePage() {
-  useEffect(() => {
-    document.title = "Terms of Service — Procura ESS™";
-  }, []);
+  const { t } = useTranslation();
 
   return (
     <PublicLayout>
+      <PageMeta title={t("meta.legal.terms.title")} description={t("meta.legal.terms.description")} />
       <div className="container mx-auto max-w-3xl px-4 md:px-8 py-12">
 
         {/* Beta preview notice */}

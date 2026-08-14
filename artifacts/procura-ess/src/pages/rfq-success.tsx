@@ -1,5 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, ArrowRight, Clock, Search, Send, MailCheck, BarChart2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -48,6 +50,7 @@ const STEPS = [
 ];
 
 export default function RfqSuccessPage() {
+  const { t } = useTranslation();
   const [rfqNumber, setRfqNumber] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,6 +60,7 @@ export default function RfqSuccessPage() {
 
   return (
     <PublicLayout>
+      <PageMeta title={t("meta.rfqSuccess.title")} description={t("meta.rfqSuccess.description")} noindex />
       <div className="bg-muted/30 min-h-[calc(100vh-4rem)] py-12 md:py-16">
         <div className="container mx-auto max-w-2xl px-4">
           {/* Success header */}

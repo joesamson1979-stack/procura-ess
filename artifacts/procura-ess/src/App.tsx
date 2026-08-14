@@ -6,6 +6,11 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { useAuth } from '@workspace/replit-auth-web';
 
+// i18n must be initialised before any component that calls useTranslation()
+import '@/lib/i18n';
+import { LocaleProvider } from '@/lib/locale-context';
+import type { Locale } from '@/lib/locale';
+
 import HomePage from './pages/home';
 import RfqFormPage from './pages/rfq-form';
 import RfqSuccessPage from './pages/rfq-success';
@@ -77,12 +82,14 @@ function RoutedErrorBoundary({ children }: { children: React.ReactNode }) {
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
 }
 
+/** All public + private routes. Locale context is injected by the parent. */
 function AppRouter() {
   return (
     <QueryClientProvider client={queryClient}>
       <RoutedErrorBoundary>
         <Switch>
           <Route path="/" component={HomePage} />
+
           {/* Quote request — two paths for same form */}
           <Route path="/rfq" component={RfqFormPage} />
           <Route path="/quote-request" component={RfqFormPage} />
@@ -110,6 +117,7 @@ function AppRouter() {
           <Route path="/terms-of-service" component={TermsOfServicePage} />
           <Route path="/cookie-policy" component={CookiePolicyPage} />
 
+          {/* Admin — all behind AdminGuard */}
           <Route path="/admin">
             <AdminGuard><AdminDashboard /></AdminGuard>
           </Route>
@@ -164,11 +172,57 @@ function AppRouter() {
   );
 }
 
+/** Wraps AppRouter with the given locale context. */
+function AppWithLocale({ locale }: { locale: Locale }) {
+  return (
+    <LocaleProvider locale={locale}>
+      <AppRouter />
+    </LocaleProvider>
+  );
+}
+
 function App() {
   return (
     <TooltipProvider>
+      {/*
+        Outer router: bare base path (e.g. "" in prod, "/procura-ess" in Replit dev).
+        Locale sub-routers strip the locale prefix so inner routes see clean paths.
+      */}
       <WouterRouter base={basePath}>
-        <AppRouter />
+        <Switch>
+          {/* Finnish */}
+          <Route path="/fi/:rest*">
+            <WouterRouter base={`${basePath}/fi`}>
+              <AppWithLocale locale="fi" />
+            </WouterRouter>
+          </Route>
+
+          {/* Swedish */}
+          <Route path="/sv/:rest*">
+            <WouterRouter base={`${basePath}/sv`}>
+              <AppWithLocale locale="sv" />
+            </WouterRouter>
+          </Route>
+
+          {/* Estonian */}
+          <Route path="/et/:rest*">
+            <WouterRouter base={`${basePath}/et`}>
+              <AppWithLocale locale="et" />
+            </WouterRouter>
+          </Route>
+
+          {/* Danish */}
+          <Route path="/da/:rest*">
+            <WouterRouter base={`${basePath}/da`}>
+              <AppWithLocale locale="da" />
+            </WouterRouter>
+          </Route>
+
+          {/* English — default, catches everything else */}
+          <Route>
+            <AppWithLocale locale="en" />
+          </Route>
+        </Switch>
       </WouterRouter>
     </TooltipProvider>
   );

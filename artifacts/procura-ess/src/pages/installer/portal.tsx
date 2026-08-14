@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -710,6 +712,11 @@ export default function InstallerPortalPage() {
   // Main portal view
   return (
     <PublicLayout>
+      <PageMeta
+        title="Installer Portal — Procura ESS™"
+        description="Manage your tender invitations and submit quotes for battery storage projects."
+        noindex
+      />
       <div className="bg-muted/30 min-h-[calc(100vh-4rem)] py-12">
         <div className="container mx-auto max-w-4xl px-4">
           {/* Header */}

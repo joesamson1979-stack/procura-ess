@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
 import { Button } from "@/components/ui/button";
 import { BookOpen, Calculator, Zap, Shield, BarChart3, BookMarked, Globe, TrendingUp, Sun, Wrench } from "lucide-react";
 
@@ -98,29 +99,14 @@ const ARTICLES = [
 const CATEGORIES = ["All", "Revenue & Grid", "Buying Guide", "Safety & Standards", "Reference", "Market Data", "Finance", "Technology"];
 
 export default function KnowledgeCentrePage() {
-  useEffect(() => {
-    document.title = "Making Sense of ESS — Procura ESS™ Knowledge Centre";
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "Finland's most complete guide to battery energy storage — VPP revenue, battery sizing, Tier 1 ratings, EU standards, ESS glossary, and Finnish market data.");
-    // JSON-LD
-    const schema = {
-      "@context": "https://schema.org",
-      "@type": "CollectionPage",
-      "name": "Making Sense of ESS — Procura ESS™ Knowledge Centre",
-      "description": "Guides, comparisons, and data for Finnish battery energy storage",
-      "publisher": { "@type": "Organization", "name": "Procura ESS™", "url": window.location.origin }
-    };
-    let ld = document.getElementById('knowledge-ld');
-    if (!ld) { ld = document.createElement('script'); ld.id = 'knowledge-ld'; ld.setAttribute('type','application/ld+json'); document.head.appendChild(ld); }
-    ld.textContent = JSON.stringify(schema);
-    return () => { document.title = "Procura ESS™"; ld?.remove(); };
-  }, []);
+  const { t } = useTranslation();
 
   const featured = ARTICLES.filter(a => a.featured);
   const rest = ARTICLES.filter(a => !a.featured);
 
   return (
     <PublicLayout>
+      <PageMeta title={t("meta.knowledge.title")} description={t("meta.knowledge.description")} />
       {/* Hero */}
       <section className="bg-primary text-primary-foreground py-16 md:py-24">
         <div className="container mx-auto max-w-4xl px-4 md:px-8 text-center">

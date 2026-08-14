@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -141,14 +143,11 @@ export default function CommercialCalculatorPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  useEffect(() => {
-    document.title = "Commercial ESS Payback Calculator — Procura ESS™";
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "Estimate commercial battery storage payback in Finland. Includes demand charge savings, peak shaving, VPP revenue, and grid upgrade avoidance.");
-  }, []);
+  const { t } = useTranslation();
 
   return (
     <PublicLayout>
+      <PageMeta title={t("meta.calculators.commercial.title")} description={t("meta.calculators.commercial.description")} />
       <section className="bg-primary text-primary-foreground py-12">
         <div className="container mx-auto max-w-5xl px-4 md:px-8">
           <div className="flex items-center gap-3 mb-3">

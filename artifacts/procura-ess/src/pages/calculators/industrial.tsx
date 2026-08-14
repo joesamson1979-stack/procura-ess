@@ -1,6 +1,8 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { Link } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -315,9 +317,7 @@ function BankabilityMeter({ b }: { b: ReturnType<typeof calculateIndustrial>["ba
 type Def = typeof INDUSTRIAL_DEFAULTS;
 
 export default function IndustrialCalculatorPage() {
-  useEffect(() => {
-    document.title = "Industrial BESS Feasibility Engine — Procura ESS™";
-  }, []);
+  const { t } = useTranslation();
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [site, setSite] = useState<SiteInputs>({ ...INDUSTRIAL_DEFAULTS.site });
@@ -467,6 +467,7 @@ export default function IndustrialCalculatorPage() {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <PublicLayout>
+      <PageMeta title={t("meta.calculators.industrial.title")} description={t("meta.calculators.industrial.description")} />
       {/* Header */}
       <section className="bg-primary text-primary-foreground py-12">
         <div className="container mx-auto max-w-7xl px-4 md:px-8">

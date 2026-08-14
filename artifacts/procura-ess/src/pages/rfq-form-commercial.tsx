@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -221,6 +223,7 @@ function resolveContentType(file: File): string {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function CommercialRfqForm() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
 
   // ─── Calculator prefill context ─────────────────────────────────────────────
@@ -461,6 +464,7 @@ export default function CommercialRfqForm() {
 
   return (
     <PublicLayout>
+      <PageMeta title={t("meta.rfq.title")} description={t("meta.rfq.description")} />
       <div className="bg-muted/30 min-h-[calc(100vh-4rem)] py-12 md:py-16">
         <div className="container mx-auto max-w-3xl px-4">
           <Button variant="ghost" asChild className="mb-6 -ml-4 text-muted-foreground hover:text-foreground">

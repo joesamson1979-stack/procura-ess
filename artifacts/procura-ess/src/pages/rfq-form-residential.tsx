@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -219,6 +221,7 @@ const SNAP_KEY = 'procura_calc_snap';
 const BASE = import.meta.env.BASE_URL.replace(/\/$/g, '');
 
 export default function ResidentialRfqForm() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [stepIndex, setStepIndex] = useState(0);
   const [survey, setSurvey] = useState<Survey>(INIT);
@@ -502,6 +505,7 @@ export default function ResidentialRfqForm() {
 
   return (
     <PublicLayout>
+      <PageMeta title={t("meta.rfq.title")} description={t("meta.rfq.description")} />
       <div className="bg-muted/30 min-h-[calc(100vh-4rem)] py-12 md:py-16">
         <div className="container mx-auto max-w-3xl px-4">
           <Button variant="ghost" asChild className="mb-6 -ml-4 text-muted-foreground hover:text-foreground">

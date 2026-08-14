@@ -1,6 +1,7 @@
-import { useEffect, ReactNode } from "react";
+import { ReactNode } from "react";
 import { Link, useParams } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta, breadcrumbLd } from "@/components/seo/page-meta";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Clock, Calendar, ExternalLink } from "lucide-react";
 import { MARKET_DATA } from "@/lib/calculator-data";
@@ -754,35 +755,6 @@ export default function KnowledgeArticlePage() {
   const slug = params.slug ?? "";
   const article = ARTICLES[slug];
 
-  useEffect(() => {
-    if (!article) { document.title = "Article not found — Procura ESS™"; return; }
-    document.title = `${article.title} — Procura ESS™ Knowledge Centre`;
-    // Meta description
-    let meta = document.querySelector('meta[name="description"]');
-    if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name','description'); document.head.appendChild(meta); }
-    meta.setAttribute('content', article.description);
-    // JSON-LD Article schema
-    const schema = {
-      "@context": "https://schema.org",
-      "@type": "Article",
-      "headline": article.title,
-      "description": article.description,
-      "dateModified": "2025-01-15",
-      "publisher": { "@type": "Organization", "name": "Procura ESS™", "url": window.location.origin },
-      "breadcrumb": {
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Home", "item": window.location.origin },
-          { "@type": "ListItem", "position": 2, "name": "Knowledge Centre", "item": window.location.origin + "/knowledge" },
-          { "@type": "ListItem", "position": 3, "name": article.title },
-        ]
-      }
-    };
-    let ld = document.getElementById('article-ld');
-    if (!ld) { ld = document.createElement('script'); ld.id = 'article-ld'; ld.setAttribute('type','application/ld+json'); document.head.appendChild(ld); }
-    ld.textContent = JSON.stringify(schema);
-    return () => { document.title = "Procura ESS™"; ld?.remove(); };
-  }, [slug, article]);
 
   if (!article) {
     return (
@@ -798,6 +770,26 @@ export default function KnowledgeArticlePage() {
 
   return (
     <PublicLayout>
+      <PageMeta
+        title={`${article.title} — Procura ESS™ Knowledge Centre`}
+        description={article.description}
+        ogType="article"
+        jsonLd={[
+          {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: article.title,
+            description: article.description,
+            dateModified: "2025-01-15",
+            publisher: { "@type": "Organization", name: "Procura ESS™", url: "https://procuraess.fi" },
+          },
+          breadcrumbLd([
+            { name: "Home", href: "/" },
+            { name: "Knowledge Centre", href: "/knowledge" },
+            { name: article.title },
+          ]),
+        ]}
+      />
       {/* Breadcrumb */}
       <div className="border-b bg-muted/20">
         <div className="container mx-auto max-w-4xl px-4 md:px-8 py-3">

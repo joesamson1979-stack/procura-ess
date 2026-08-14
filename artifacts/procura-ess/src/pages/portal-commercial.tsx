@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Link } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, ArrowRight, FileText, Calendar, MapPin, Zap, PlusCircle, Building2 } from "lucide-react";
@@ -162,6 +163,11 @@ export default function CommercialPortalPage() {
 
   return (
     <PublicLayout>
+      <PageMeta
+        title="Commercial Projects — Procura ESS™"
+        description="Manage your commercial battery storage quote requests and project status."
+        noindex
+      />
       <div className="bg-muted/30 min-h-[calc(100vh-4rem)] py-12">
         <div className="container mx-auto max-w-3xl px-4">
           {/* Header */}

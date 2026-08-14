@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +28,7 @@ function bandText(b: StreamBand) {
 }
 
 export default function ResidentialCalculatorPage() {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<"quick" | "advanced">("quick");
   const [showFaq, setShowFaq] = useState(false);
   const [showFinancials, setShowFinancials] = useState(false);
@@ -89,6 +92,7 @@ export default function ResidentialCalculatorPage() {
 
   return (
     <PublicLayout>
+      <PageMeta title={t("meta.calculators.residential.title")} description={t("meta.calculators.residential.description")} />
       {/* Header */}
       <section className="bg-primary text-primary-foreground py-12">
         <div className="container mx-auto max-w-5xl px-4 md:px-8">

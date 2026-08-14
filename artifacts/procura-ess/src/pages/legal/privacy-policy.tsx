@@ -1,15 +1,15 @@
-import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
+import { PageMeta } from "@/components/seo/page-meta";
 import { AlertTriangle } from "lucide-react";
 
 export default function PrivacyPolicyPage() {
-  useEffect(() => {
-    document.title = "Privacy Policy — Procura ESS™";
-  }, []);
+  const { t } = useTranslation();
 
   return (
     <PublicLayout>
+      <PageMeta title={t("meta.legal.privacy.title")} description={t("meta.legal.privacy.description")} />
       <div className="container mx-auto max-w-3xl px-4 md:px-8 py-12">
 
         {/* Beta preview notice */}

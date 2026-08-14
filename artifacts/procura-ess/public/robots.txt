@@ -1,2 +1,40 @@
 User-agent: *
 Allow: /
+
+# Admin panel
+Disallow: /admin/
+Disallow: /fi/admin/
+Disallow: /sv/admin/
+Disallow: /et/admin/
+Disallow: /da/admin/
+
+# Customer portals (auth-gated)
+Disallow: /portal
+Disallow: /portal/commercial
+Disallow: /fi/portal
+Disallow: /fi/portal/commercial
+Disallow: /sv/portal
+Disallow: /sv/portal/commercial
+Disallow: /et/portal
+Disallow: /et/portal/commercial
+Disallow: /da/portal
+Disallow: /da/portal/commercial
+
+# Installer portal (auth-gated)
+Disallow: /installer/portal
+Disallow: /fi/installer/portal
+Disallow: /sv/installer/portal
+Disallow: /et/installer/portal
+Disallow: /da/installer/portal
+
+# Thank-you / confirmation pages
+Disallow: /rfq/success
+Disallow: /fi/rfq/success
+Disallow: /sv/rfq/success
+Disallow: /et/rfq/success
+Disallow: /da/rfq/success
+
+# API
+Disallow: /api/
+
+Sitemap: https://procuraess.fi/sitemap.xml

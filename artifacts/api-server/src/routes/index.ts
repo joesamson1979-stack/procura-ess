@@ -15,6 +15,7 @@ import storageRouter from "./storage";
 import customerPortalRouter from "./customer-portal";
 import marketDataRouter from "./market-data";
 import feeRouter from "./fee";
+import sitemapRouter from "./sitemap";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(installerPortalRouter);
 router.use(customerPortalRouter);
 router.use(marketDataRouter);
 router.use(feeRouter);
+router.use(sitemapRouter);
 
 export default router;
