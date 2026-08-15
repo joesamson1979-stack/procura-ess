@@ -195,91 +195,91 @@ function App() {
       <WouterRouter base={basePath}>
         <Switch>
           {/* Finnish */}
-          <Route path="/fi/:rest*">
+          <Route path="/fi/*">
             <WouterRouter base={`${basePath}/fi`}>
               <AppWithLocale locale="fi" />
             </WouterRouter>
           </Route>
 
           {/* Swedish */}
-          <Route path="/sv/:rest*">
+          <Route path="/sv/*">
             <WouterRouter base={`${basePath}/sv`}>
               <AppWithLocale locale="sv" />
             </WouterRouter>
           </Route>
 
           {/* Estonian */}
-          <Route path="/et/:rest*">
+          <Route path="/et/*">
             <WouterRouter base={`${basePath}/et`}>
               <AppWithLocale locale="et" />
             </WouterRouter>
           </Route>
 
           {/* Danish */}
-          <Route path="/da/:rest*">
+          <Route path="/da/*">
             <WouterRouter base={`${basePath}/da`}>
               <AppWithLocale locale="da" />
             </WouterRouter>
           </Route>
 
           {/* German */}
-          <Route path="/de/:rest*">
+          <Route path="/de/*">
             <WouterRouter base={`${basePath}/de`}>
               <AppWithLocale locale="de" />
             </WouterRouter>
           </Route>
 
           {/* French */}
-          <Route path="/fr/:rest*">
+          <Route path="/fr/*">
             <WouterRouter base={`${basePath}/fr`}>
               <AppWithLocale locale="fr" />
             </WouterRouter>
           </Route>
 
           {/* Italian */}
-          <Route path="/it/:rest*">
+          <Route path="/it/*">
             <WouterRouter base={`${basePath}/it`}>
               <AppWithLocale locale="it" />
             </WouterRouter>
           </Route>
 
           {/* Spanish */}
-          <Route path="/es/:rest*">
+          <Route path="/es/*">
             <WouterRouter base={`${basePath}/es`}>
               <AppWithLocale locale="es" />
             </WouterRouter>
           </Route>
 
           {/* Polish */}
-          <Route path="/pl/:rest*">
+          <Route path="/pl/*">
             <WouterRouter base={`${basePath}/pl`}>
               <AppWithLocale locale="pl" />
             </WouterRouter>
           </Route>
 
           {/* Romanian */}
-          <Route path="/ro/:rest*">
+          <Route path="/ro/*">
             <WouterRouter base={`${basePath}/ro`}>
               <AppWithLocale locale="ro" />
             </WouterRouter>
           </Route>
 
           {/* Dutch */}
-          <Route path="/nl/:rest*">
+          <Route path="/nl/*">
             <WouterRouter base={`${basePath}/nl`}>
               <AppWithLocale locale="nl" />
             </WouterRouter>
           </Route>
 
           {/* Czech */}
-          <Route path="/cs/:rest*">
+          <Route path="/cs/*">
             <WouterRouter base={`${basePath}/cs`}>
               <AppWithLocale locale="cs" />
             </WouterRouter>
           </Route>
 
           {/* European Portuguese */}
-          <Route path="/pt/:rest*">
+          <Route path="/pt/*">
             <WouterRouter base={`${basePath}/pt`}>
               <AppWithLocale locale="pt" />
             </WouterRouter>
