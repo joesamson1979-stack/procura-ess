@@ -8,6 +8,7 @@
 - [Object storage for installer docs](installer-doc-storage.md) — private GCS bucket provisioned; /api/storage/objects/* requires requireAdminAuth; upload-url endpoint is open (registration is public); objectPath format is /objects/uploads/<uuid>
 - [Customer account & draft architecture](customer-draft-arch.md) — RFQ forms public to start; auth gate at final submit step; localStorage for anon drafts, server rfq_drafts table for signed-in; tender has is_draft/submitted_at lifecycle
 - [Stale lib/db dist masks schema drift](db-dist-staleness.md) — DB columns must be mapped in drizzle schema or data silently drops; rebuild lib/db dist before trusting typechecks
+- [Stale lib/api-zod dist breaks API TSC](api-zod-dist-rebuild.md) — api-zod has no build script; run `cd lib/api-zod && npx tsc -p tsconfig.json` after any source change to regenerate dist/*.d.ts
 - [Residential calc honesty constraints](residential-calc-honesty.md) — benefit streams share one daily cycle and inverter kW; never sum full independent values
 - [Residential cost baseline](residential-cost-baseline.md) — Onninen ex-VAT baseline (20 kWh = €7,450 ex VAT); VAT 25.5% only on consumer-facing figures; derive all price copy from helpers
 - [Industrial engine honesty](industrial-engine-honesty.md) — every value stream must claim from power/demand-charge/cycle budgets; Finnish CSV `;`+decimal-comma parsing; archetypes rescale capex
