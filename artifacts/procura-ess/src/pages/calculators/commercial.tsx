@@ -152,7 +152,7 @@ export default function CommercialCalculatorPage() {
         <div className="container mx-auto max-w-5xl px-4 md:px-8">
           <div className="flex items-center gap-3 mb-3">
             <div className="bg-white/20 p-2 rounded-lg"><Calculator className="w-5 h-5" /></div>
-            <span className="text-primary-foreground/80 text-sm font-medium">Commercial ESS Payback Calculator</span>
+            <span className="text-primary-foreground/80 text-sm font-medium">Commercial Battery Storage Payback Calculator</span>
           </div>
           <h1 className="text-3xl font-bold mb-2">Commercial Battery Storage ROI</h1>
           <p className="text-primary-foreground/80 leading-relaxed max-w-2xl">

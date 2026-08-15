@@ -767,7 +767,7 @@ export default function ResidentialRfqForm() {
                   </div>
                   <div className="bg-muted/30 border border-border rounded-lg px-4 py-3 text-xs text-muted-foreground">
                     <Info className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />
-                    Your details are only shared with invited, vetted installers to enable accurate quote preparation.
+                    Your details are only shared with invited, verified installers to enable accurate quote preparation.
                   </div>
                 </div>
               )}
@@ -950,7 +950,7 @@ export default function ResidentialRfqForm() {
                   <div>
                     <h2 className="text-lg font-semibold mb-1">Documents &amp; Photos</h2>
                     <p className="text-sm text-muted-foreground">
-                      All files are stored securely and shared only with invited, vetted installers. Uploading photos helps installers quote accurately without a site visit — but everything here is optional.
+                      All files are stored securely and shared only with invited, verified installers. Uploading photos helps installers quote accurately without a site visit — but everything here is optional.
                     </p>
                   </div>
 
@@ -1112,7 +1112,7 @@ export default function ResidentialRfqForm() {
                     <div className="flex items-start gap-3 p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300">
                       <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
                       <p>
-                        <strong>Indicative estimates only — not a quote.</strong> These figures are for planning purposes based on your inputs and published Finnish market data. Actual results will vary. Installers will provide binding prices in their sealed quotes.
+                        <strong>Indicative estimates only — not a quote.</strong> These figures are for planning purposes based on your inputs and published Finnish market data. Actual results will vary. Installers will provide formal pricing in their sealed installation quotes.
                       </p>
                     </div>
 
@@ -1194,7 +1194,7 @@ export default function ResidentialRfqForm() {
 
                     <div className="bg-muted/30 border border-border rounded-xl p-4 text-sm text-muted-foreground">
                       <p className="font-medium text-foreground mb-1">What happens after you submit?</p>
-                      <p>Our team reviews your specification, then invites vetted local installers to prepare sealed, competitive quotes. You'll be notified by email when quotes are ready to view in your portal.</p>
+                      <p>Our team reviews your specification, then invites verified local installers to prepare sealed, competitive installation quotes. You'll be notified by email when quotes are ready to view in your portal.</p>
                     </div>
                   </div>
                 );
@@ -1312,7 +1312,7 @@ export default function ResidentialRfqForm() {
                     <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">{error}</div>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    By submitting you agree to Procura ESS sharing these details with invited, vetted installers for the purpose of preparing quotes for this project.
+                    By submitting you agree to Procura ESS sharing these details with invited, verified installers for the purpose of preparing quotes for this project.
                   </p>
                 </div>
               )}

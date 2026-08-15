@@ -1,12 +1,19 @@
 /**
  * PageMeta — declarative head management for a CSR Vite app.
- * Sets title, description, canonical, hreflang, OG, Twitter, and optional JSON-LD.
- * Idempotent: updates existing tags in-place rather than duplicating them.
+ * Sets title, description, canonical, hreflang (ACTIVE_LOCALES only),
+ * Open Graph, Twitter card, and optional JSON-LD structured data.
+ *
+ * Rules:
+ * - Idempotent: updates existing tags in-place rather than duplicating them.
+ * - JSON-LD is cleaned up when the component unmounts (prevents stale schema
+ *   persisting across SPA route changes).
+ * - hreflang only emitted for ACTIVE_LOCALES to avoid duplicate-content
+ *   signals from untranslated locale paths.
  */
 import { useEffect } from 'react';
 import { useLocale } from '@/lib/locale-context';
 import {
-  LOCALES, HREFLANG_VALUES, OG_LOCALES,
+  ACTIVE_LOCALES, HREFLANG_VALUES, OG_LOCALES,
   canonicalUrl as buildCanonical, hreflangAlternates,
 } from '@/lib/locale';
 
@@ -49,6 +56,11 @@ function setLink(rel: string, href: string, extra?: Record<string, string>) {
   el.href = href;
 }
 
+/** Remove all hreflang alternate links — called before writing fresh ones. */
+function clearHreflangLinks() {
+  document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(el => el.remove());
+}
+
 function upsertJsonLd(data: object | object[]) {
   let el = document.querySelector<HTMLScriptElement>('script[data-procura-ld]');
   if (!el) {
@@ -59,6 +71,10 @@ function upsertJsonLd(data: object | object[]) {
   }
   const arr = Array.isArray(data) ? data : [data];
   el.textContent = JSON.stringify(arr.length === 1 ? arr[0] : arr);
+}
+
+function removeJsonLd() {
+  document.querySelector('script[data-procura-ld]')?.remove();
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -82,8 +98,12 @@ export function PageMeta({
 }: PageMetaProps) {
   const { locale } = useLocale();
 
+  // Stringify jsonLd for stable dep comparison — prevents stale schema when
+  // navigating between articles or pages with dynamic schema objects.
+  const jsonLdString = jsonLd ? JSON.stringify(jsonLd) : null;
+
   useEffect(() => {
-    // Resolve canonical path (strip basePath + locale prefix)
+    // ── Canonical path ────────────────────────────────────────────────────────
     const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
     const raw = window.location.pathname;
     const stripped = basePath ? raw.slice(basePath.length) || '/' : raw;
@@ -104,27 +124,38 @@ export function PageMeta({
     setOg('og:locale', OG_LOCALES[locale]);
 
     // ── Twitter / X card ─────────────────────────────────────────────────────
-    setMeta('twitter:card', 'summary_large_image');
+    setMeta('twitter:card', 'summary');
     setMeta('twitter:title', title);
     setMeta('twitter:description', description);
 
     // ── Canonical ────────────────────────────────────────────────────────────
     setLink('canonical', canonical);
 
-    // ── Hreflang alternates ───────────────────────────────────────────────────
-    alts.forEach(({ hreflang, href }) =>
-      setLink('alternate', href, { hreflang }),
-    );
+    // ── Hreflang alternates (ACTIVE_LOCALES only) ─────────────────────────────
+    // Clear stale links before writing fresh ones to prevent accumulation.
+    clearHreflangLinks();
+    alts.forEach(({ hreflang, href }) => setLink('alternate', href, { hreflang }));
 
-    // ── JSON-LD ───────────────────────────────────────────────────────────────
-    if (jsonLd) upsertJsonLd(jsonLd);
-  }, [title, description, locale, noindex, ogType]);
+    // ── JSON-LD structured data ───────────────────────────────────────────────
+    if (jsonLdString) {
+      upsertJsonLd(JSON.parse(jsonLdString));
+    } else {
+      // Remove stale schema from a previous page that provided JSON-LD.
+      removeJsonLd();
+    }
+
+    // Cleanup: remove JSON-LD when this PageMeta unmounts (SPA navigation).
+    return () => { removeJsonLd(); };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title, description, locale, noindex, ogType, jsonLdString]);
 
   return null;
 }
 
 // ── Reusable structured-data builders ────────────────────────────────────────
 
+/** schema.org Organization for Procura ESS™. */
 export function organizationLd() {
   return {
     '@context': 'https://schema.org',
@@ -134,25 +165,29 @@ export function organizationLd() {
     logo: `${SITE_URL}/logo.svg`,
     description:
       "Finland's independent battery energy storage procurement and feasibility platform.",
-    areaServed: 'FI',
+    areaServed: { '@type': 'Country', name: 'Finland' },
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer support',
+      // Customer support languages (operational) — separate from UI locales
       availableLanguage: ['English', 'Finnish'],
     },
   };
 }
 
+/** schema.org WebSite for Procura ESS™. inLanguage reflects ACTIVE_LOCALES. */
 export function websiteLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: SITE_NAME,
     url: SITE_URL,
-    inLanguage: ['en', 'fi', 'sv', 'et', 'da'],
+    // BCP-47 tags for all actively translated locales
+    inLanguage: ACTIVE_LOCALES.map(l => HREFLANG_VALUES[l]),
   };
 }
 
+/** schema.org BreadcrumbList for article and section pages. */
 export function breadcrumbLd(
   items: Array<{ name: string; href?: string }>,
 ) {

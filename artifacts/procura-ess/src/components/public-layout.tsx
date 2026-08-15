@@ -49,7 +49,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <div className="container mx-auto h-16 max-w-6xl px-4 md:px-8 flex items-center justify-between">
 
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 group outline-none flex-shrink-0" aria-label="Procura ESS™ — home">
+          <Link href="/" className="flex items-center gap-2 group outline-none flex-shrink-0" aria-label={t("layout.ariaLabels.home")}>
             <div className="bg-primary text-primary-foreground p-1.5 rounded-md" aria-hidden>
               <Battery className="w-5 h-5" />
             </div>
@@ -57,7 +57,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </Link>
 
           {/* Desktop nav */}
-          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
+          <nav aria-label={t("layout.ariaLabels.mainNav")} className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
             {navLinks.map(({ href, label }) => (
               <Link key={href} href={href} className="hover:text-foreground transition-colors">
                 {label}
@@ -96,7 +96,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <button
-                  aria-label="Open navigation menu"
+                  aria-label={t("layout.ariaLabels.openMenu")}
                   className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
                 >
                   <Menu className="w-5 h-5" />
@@ -111,7 +111,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                       href="/"
                       className="flex items-center gap-2"
                       onClick={() => setMobileOpen(false)}
-                      aria-label="Procura ESS™ — home"
+                      aria-label={t("layout.ariaLabels.home")}
                     >
                       <div className="bg-primary text-primary-foreground p-1.5 rounded-md" aria-hidden>
                         <Battery className="w-4 h-4" />
@@ -119,14 +119,14 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                       <span className="font-bold tracking-tight">Procura ESS™</span>
                     </Link>
                     <SheetClose asChild>
-                      <button aria-label="Close menu" className="p-1 text-muted-foreground hover:text-foreground">
+                      <button aria-label={t("layout.ariaLabels.closeMenu")} className="p-1 text-muted-foreground hover:text-foreground">
                         <X className="w-5 h-5" />
                       </button>
                     </SheetClose>
                   </div>
 
                   {/* Nav links */}
-                  <nav aria-label="Mobile navigation" className="flex flex-col p-4 gap-1 flex-1">
+                  <nav aria-label={t("layout.ariaLabels.mobileNav")} className="flex flex-col p-4 gap-1 flex-1">
                     {navLinks.map(({ href, label }) => (
                       <Link
                         key={href}
@@ -203,11 +203,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       )}
 
       {/* ── Footer ─────────────────────────────────────────────────── */}
-      <footer className="border-t bg-muted/40 py-12 md:py-16" aria-label="Site footer">
+      <footer className="border-t bg-muted/40 py-12 md:py-16" aria-label={t("layout.ariaLabels.footer")}>
         <div className="container mx-auto max-w-6xl px-4 md:px-8">
           <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
             <div className="col-span-1 md:col-span-2">
-              <Link href="/" className="flex items-center gap-2 mb-4" aria-label="Procura ESS™ — home">
+              <Link href="/" className="flex items-center gap-2 mb-4" aria-label={t("layout.ariaLabels.home")}>
                 <div className="bg-foreground text-background p-1.5 rounded-md" aria-hidden>
                   <Battery className="w-5 h-5" />
                 </div>
@@ -248,11 +248,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="mt-12 pt-8 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
-            <p>© {new Date().getFullYear()} Procura ESS™ · Business ID 3469684-3. All rights reserved.</p>
-            <nav aria-label="Legal links" className="flex gap-4">
-              <Link href="/privacy-policy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
-              <Link href="/terms-of-service" className="hover:text-foreground transition-colors">Terms of Service</Link>
-              <Link href="/cookie-policy" className="hover:text-foreground transition-colors">Cookie Policy</Link>
+            <p>{t("layout.footer.copyright", { year: new Date().getFullYear() })}</p>
+            <nav aria-label={t("layout.ariaLabels.legalNav")} className="flex gap-4">
+              <Link href="/privacy-policy" className="hover:text-foreground transition-colors">{t("layout.footer.privacyPolicy")}</Link>
+              <Link href="/terms-of-service" className="hover:text-foreground transition-colors">{t("layout.footer.termsOfService")}</Link>
+              <Link href="/cookie-policy" className="hover:text-foreground transition-colors">{t("layout.footer.cookiePolicy")}</Link>
             </nav>
           </div>
         </div>

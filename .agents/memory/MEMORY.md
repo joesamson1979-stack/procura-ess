@@ -23,4 +23,4 @@
 - [Award notification architecture](award-notifications.md) — fire-and-forget post-commit emails; strict data isolation per recipient type; only submitted-tender installers get unsuccessful emails
 - [Industrial→commercial RFQ prefill](rfq-prefill-handoff.md) — calculator CTA emits ?archetype=&kw=&kwh=&npv=; rfq-prefill.ts maps to CommercialSurvey patch; draft restore still overwrites prefill (correct priority); vitest added to procura-ess
 - [V1 Monetisation Architecture](monetisation-arch.md) — opportunity fee tables, trigger at invite dispatch, lib/db rebuild requirement, data isolation rules, test patterns
-- [i18n + SEO Foundation](i18n-seo-foundation.md) — locale routing, PageMeta, sitemap, robots.txt, translation coverage; new pages must add meta keys + SITEMAP_PATHS entry
+- [i18n + SEO Foundation](i18n-seo-foundation.md) — LOCALES=14 (ALL), ACTIVE_LOCALES=5 (switcher/hreflang/sitemap); PageMeta JSON-LD cleaned on unmount; GLOSSARY.md is canonical English; new pages must add meta keys + SITEMAP_PATHS

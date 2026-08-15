@@ -70,11 +70,7 @@ export default function ResidentialCalculatorPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  useEffect(() => {
-    document.title = "Battery Opportunity Calculator — Procura ESS™";
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "See what a home battery could do for you in Finland: recommended size, annual electricity optimisation, flexibility value, and indicative price range. Uses real Fingrid market data.");
-  }, []);
+  // Title and meta are managed by <PageMeta> below.
 
   // Quote CTA with calculator snapshot pre-fill
   let quoteHref = "/quote-request";
@@ -103,7 +99,7 @@ export default function ResidentialCalculatorPage() {
           <h1 className="text-3xl font-bold mb-2">What Could a Battery Do for Your Home?</h1>
           <p className="text-primary-foreground/80 leading-relaxed max-w-2xl">
             See the recommended battery size for your household, your estimated annual electricity optimisation,
-            potential flexibility revenue, and an indicative installed price range — all based on published Finnish market data, compiled January 2025 and intended for periodic refresh.
+            potential flexibility revenue, and an indicative installed price range — based on published Finnish market data (see source date below).
           </p>
         </div>
       </section>
@@ -156,7 +152,7 @@ export default function ResidentialCalculatorPage() {
                     <span className="text-primary font-bold">{batteryKw} kW</span>
                   </div>
                   <Slider min={3} max={15} step={1} value={[batteryKw]} onValueChange={([v]) => setBatteryKw(v)} />
-                  <p className="text-xs text-muted-foreground">Flexibility/VPP revenue scales with inverter power.</p>
+                  <p className="text-xs text-muted-foreground">Flexibility / VPP revenue scales with inverter power.</p>
                 </div>
               )}
 
@@ -188,7 +184,7 @@ export default function ResidentialCalculatorPage() {
                 </div>
                 {tariff === "fixed" && (
                   <p className="text-xs text-amber-700 dark:text-amber-400">
-                    Fixed-price contracts have no hourly price variation, so battery price-shifting savings do not apply. A spot contract unlocks the full optimisation value.
+                    Fixed-price contracts have no hourly price variation, so battery price-shifting savings are not modelled. A spot contract unlocks the full optimisation value.
                   </p>
                 )}
                 {tariff === "fixed" && mode === "advanced" && (
@@ -483,7 +479,7 @@ export default function ResidentialCalculatorPage() {
                     <div className="bg-muted/40 rounded-xl p-3 text-center">
                       <div className="text-sm text-muted-foreground mb-0.5">10-yr extra electricity cost without battery</div>
                       <div className="text-lg font-bold">{currency(F.costOfDoingNothingEur10yr)}</div>
-                      <div className="text-xs text-muted-foreground">assumes 3%/yr price escalation</div>
+                      <div className="text-xs text-muted-foreground">assumes 3% per year price escalation</div>
                     </div>
                   </div>
 
@@ -514,7 +510,7 @@ export default function ResidentialCalculatorPage() {
               <p><strong>Solar self-consumption savings</strong> depend on how much of your daily solar surplus the battery can actually store. We estimate the surplus from your system size and location, compare it with the battery's usable capacity, apply a seasonal utilisation factor of 75% (Finnish solar is heavily summer-weighted — the annual average overstates what a battery can actually capture), and account for round-trip losses: export revenue is foregone on every kWh charged ({currency(D.tariff.solarExportRate_EUR_kWh, 3)}/kWh), while avoided grid purchases apply only to the {(D.battery.roundTripEfficiency * 100).toFixed(1)}% that comes back out. A small battery paired with large solar captures proportionally less.</p>
               <p><strong>Flexibility / VPP revenue</strong> scales with your inverter's power rating (kW) — not battery energy — because Fingrid reserve products procure power capacity. The expected estimate uses the volume-weighted FCR-D price from Fingrid's official 2025 yearly-market results; the upper estimate blends in partial FCR-N participation. All figures are net of a {D.vpp.aggregatorSharePct}% aggregator share and scaled by an 80% availability factor — a home battery cannot offer reserve capacity during the hours it is charging or discharging for the household, so full-year reserve duty is never assumed. Eligibility is a separate, real barrier: your battery model and area must qualify — this is stated alongside the estimate, not hidden inside it.</p>
               <p><strong>Battery degradation</strong> is modelled per revenue type: energy-dependent savings (price-shifting, solar) decline with energy capacity at {(D.battery.annualCapacityDegradation * 100).toFixed(1)}%/yr (floored at 70%); power-dependent revenue (flexibility) declines with power capability at {(D.battery.annualPowerDegradation * 100).toFixed(1)}%/yr (floored at 95%).</p>
-              <p><strong>All benefit figures are in today's euros</strong> — no electricity-price inflation is applied to savings. The separate "cost of doing nothing" figure assumes 3%/yr price escalation and is labelled accordingly.</p>
+              <p><strong>All benefit figures are in today's euros</strong> — no electricity-price inflation is applied to savings. The separate "cost of doing nothing" figure assumes 3% per year price escalation and is labelled accordingly.</p>
               <p><strong>Kotitalousvähennys</strong> (if selected) estimates 40% of the installation-labour component, anchored to the standard-installation baseline (€{D.residentialCostBaseline.installationExVat_EUR.toLocaleString("fi-FI")} ex VAT) and capped at {currency(D.kotitalousvahennys.maxCreditPerPerson_EUR)} per person per year, per 2024 Finnish Tax Administration rules. It reduces the effective investment, never the displayed benefit streams.</p>
               <p><strong>Data currency:</strong> tariff structure and spot statistics are {D.meta.tariffDataYear} Finnish market data; FCR reserve prices are official Fingrid {D.meta.fcrDataYear} yearly-market results. Source: {D.meta.primarySource}. Spot price data: {D.meta.spotDataSource}.</p>
               <p><strong>Licensing note:</strong> {D.meta.licenceNote}</p>

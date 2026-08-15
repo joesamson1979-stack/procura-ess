@@ -218,6 +218,69 @@ function App() {
             </WouterRouter>
           </Route>
 
+          {/* German */}
+          <Route path="/de/:rest*">
+            <WouterRouter base={`${basePath}/de`}>
+              <AppWithLocale locale="de" />
+            </WouterRouter>
+          </Route>
+
+          {/* French */}
+          <Route path="/fr/:rest*">
+            <WouterRouter base={`${basePath}/fr`}>
+              <AppWithLocale locale="fr" />
+            </WouterRouter>
+          </Route>
+
+          {/* Italian */}
+          <Route path="/it/:rest*">
+            <WouterRouter base={`${basePath}/it`}>
+              <AppWithLocale locale="it" />
+            </WouterRouter>
+          </Route>
+
+          {/* Spanish */}
+          <Route path="/es/:rest*">
+            <WouterRouter base={`${basePath}/es`}>
+              <AppWithLocale locale="es" />
+            </WouterRouter>
+          </Route>
+
+          {/* Polish */}
+          <Route path="/pl/:rest*">
+            <WouterRouter base={`${basePath}/pl`}>
+              <AppWithLocale locale="pl" />
+            </WouterRouter>
+          </Route>
+
+          {/* Romanian */}
+          <Route path="/ro/:rest*">
+            <WouterRouter base={`${basePath}/ro`}>
+              <AppWithLocale locale="ro" />
+            </WouterRouter>
+          </Route>
+
+          {/* Dutch */}
+          <Route path="/nl/:rest*">
+            <WouterRouter base={`${basePath}/nl`}>
+              <AppWithLocale locale="nl" />
+            </WouterRouter>
+          </Route>
+
+          {/* Czech */}
+          <Route path="/cs/:rest*">
+            <WouterRouter base={`${basePath}/cs`}>
+              <AppWithLocale locale="cs" />
+            </WouterRouter>
+          </Route>
+
+          {/* European Portuguese */}
+          <Route path="/pt/:rest*">
+            <WouterRouter base={`${basePath}/pt`}>
+              <AppWithLocale locale="pt" />
+            </WouterRouter>
+          </Route>
+
           {/* English — default, catches everything else */}
           <Route>
             <AppWithLocale locale="en" />

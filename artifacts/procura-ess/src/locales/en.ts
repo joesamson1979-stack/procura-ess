@@ -1,5 +1,7 @@
-/** English (default) — source of truth. All other locales extend this. */
+/** English (default) — source of truth for all localisations. */
 const en = {
+
+  // ── Navigation ─────────────────────────────────────────────────────────────
   nav: {
     solutions:      'Solutions',
     howItWorks:     'How It Works',
@@ -12,35 +14,59 @@ const en = {
     getAQuote:      'Get a Quote',
   },
 
+  // ── Cookie notice ──────────────────────────────────────────────────────────
   cookie: {
-    notice: 'This site uses essential session cookies for authentication and core functionality. No analytics or marketing cookies are used.',
+    notice:     'This site uses essential session cookies for authentication and core functionality. No analytics or marketing cookies are used.',
     policyLink: 'Cookie Policy',
-    ok: 'OK',
+    ok:         'OK',
   },
 
+  // ── Layout aria-labels and footer legal copy ───────────────────────────────
+  layout: {
+    ariaLabels: {
+      home:       'Procura ESS™ — home',
+      mainNav:    'Main navigation',
+      mobileNav:  'Mobile navigation',
+      openMenu:   'Open navigation menu',
+      closeMenu:  'Close navigation menu',
+      footer:     'Site footer',
+      legalNav:   'Legal links',
+      ciFeatures: 'C&I feasibility engine capabilities',
+    },
+    footer: {
+      privacyPolicy:  'Privacy Policy',
+      termsOfService: 'Terms of Service',
+      cookiePolicy:   'Cookie Policy',
+      // {{year}} is replaced at runtime with the current year.
+      copyright: '© {{year}} Procura ESS™ · Business ID 3469684-3. All rights reserved.',
+    },
+  },
+
+  // ── Footer ─────────────────────────────────────────────────────────────────
   footer: {
-    tagline: "Finland's independent battery storage marketplace. Compare energy storage solutions and qualified installation quotes — for homeowners, housing companies, and commercial sites.",
+    tagline: "Finland's independent battery storage marketplace. Compare energy storage solutions and verified installation quotes — for homeowners, housing companies, and commercial sites.",
     getQuotes: {
-      heading: 'Get Quotes',
+      heading:      'Get Quotes',
       installation: 'Get Installation Quotes',
       bess:         'Request a BESS Proposal',
       howItWorks:   'How It Works',
     },
     learn: {
-      heading:      'Learn & Calculate',
-      making:       'Making Sense of ESS',
-      residential:  'Residential Payback Calculator',
-      commercial:   'Commercial Payback Calculator',
-      ci:           'C&I Feasibility Screening',
-      glossary:     'ESS Glossary',
+      heading:     'Learn & Calculate',
+      making:      'Making Sense of ESS',
+      residential: 'Residential Payback Calculator',
+      commercial:  'Commercial Payback Calculator',
+      ci:          'C&I Feasibility Screening',
+      glossary:    'ESS Glossary',
     },
     installers: {
-      heading: 'Installers',
+      heading:  'Installers',
       register: 'Register as an Installer',
       portal:   'Installer Portal Login',
     },
   },
 
+  // ── Home page ──────────────────────────────────────────────────────────────
   home: {
     hero: {
       badge:       "Finland's independent BESS procurement platform",
@@ -55,7 +81,7 @@ const en = {
       ci: {
         badge:       'Commercial & Industrial',
         title:       'Independent BESS procurement',
-        description: 'Screen the investment case using our Fingrid-referenced feasibility engine, then run a competitive sealed tender. Verified installers submit confidential proposals against your specification — no bidder sees another\'s price.',
+        description: "Screen the investment case using our Fingrid-referenced feasibility engine, then run a competitive sealed tender. Verified installers submit confidential proposals against your specification — no bidder sees another's price.",
         cta:         'Run C&I Feasibility Screen',
         primary:     '★ Primary use case',
       },
@@ -79,7 +105,7 @@ const en = {
       bullets: [
         'NPV, IRR, and simple payback across Conservative / Base / Upside scenarios',
         'Fingrid reserve-service revenue stack with honesty constraints on shared power budgets',
-        'Upload 12 months of metered interval data for investment-grade accuracy',
+        'Upload 12 months of metered interval data for site-specific modelling accuracy',
         'All outputs clearly labelled as indicative screening estimates — not bankable figures',
       ],
       stats: [
@@ -92,12 +118,12 @@ const en = {
     },
     process: {
       heading:     'How the Procurement Process Works',
-      description: 'From your first feasibility screen to a completed, certified installation.',
+      description: 'From your first feasibility screen to a completed, commissioned installation.',
       steps: [
-        { number: '01', title: 'Screen the Economics',        description: 'Use our public feasibility engine to model your site before committing to anything. For residential projects, complete a short quote request form. No account required at this stage.' },
-        { number: '02', title: 'Submit Your Specification',   description: 'Describe your project in detail — site, objectives, timeline, and any relevant interval or tariff data. Our team reviews and packages the brief for installers.' },
-        { number: '03', title: 'Verified Installers Tender',  description: 'Individually verified installers are selected and invited to quote. Each submits a sealed, confidential proposal — no installer sees another\'s pricing or identity during the tender.' },
-        { number: '04', title: 'Compare, Choose & Install',   description: 'Review comparable proposals and select your preferred installer. We coordinate right through to your completed, certified installation.' },
+        { number: '01', title: 'Screen the Economics',                       description: 'Use our public feasibility engine to model your site before committing to anything. For residential projects, complete a short quote request form. No account required at this stage.' },
+        { number: '02', title: 'Submit Your Specification',                  description: 'Describe your project in detail — site, objectives, timeline, and any relevant interval or tariff data. Our team reviews and packages the brief for installers.' },
+        { number: '03', title: 'Verified Installers Submit Sealed Proposals', description: 'Individually verified installers are selected and invited to tender. Each submits a sealed, confidential proposal — no installer sees another\'s pricing or identity during the process.' },
+        { number: '04', title: 'Compare, Choose & Install',                  description: 'Review comparable proposals and select your preferred installer. We coordinate right through to your completed, commissioned installation.' },
       ],
     },
     standards: {
@@ -106,11 +132,11 @@ const en = {
       pillars: [
         { title: 'Individual credential verification', description: 'Each installer application is reviewed individually for a valid Finnish electrical contractor licence, Tukes registration, demonstrated ESS installation experience, and adequate professional indemnity insurance. We do not auto-approve applications.' },
         { title: 'Independent of all manufacturers',  description: 'Procura ESS is not affiliated with, owned by, or financially incentivised by any battery manufacturer, equipment supplier, or installation company. Our feasibility tooling uses publicly available Fingrid market data under CC-BY 4.0.' },
-        { title: 'Sealed competitive procurement',    description: 'Invited installers submit proposals independently. No installer sees any other installer\'s bid, price, or identity during the tender process. Pricing confidentiality is enforced by the platform, not by honour.' },
+        { title: 'Sealed competitive procurement',    description: "Invited installers submit proposals independently. No installer sees any other installer's bid, price, or identity during the tender process. Pricing confidentiality is enforced by the platform, not by honour." },
       ],
     },
     installerCta: {
-      heading:     'Are You a Qualified ESS Installer?',
+      heading:     'Are You a Verified ESS Installer?',
       description: 'Apply to join our verified network and receive invitation-only BESS project opportunities across Finland. We manage customer acquisition and qualification — you focus on high-quality installation work.',
       note:        'Applications individually reviewed for electrical contractor licence, Tukes registration, ESS experience, and professional indemnity insurance.',
       cta1:        'Register as an Installer',
@@ -118,6 +144,33 @@ const en = {
     },
   },
 
+  // ── Knowledge hub page ─────────────────────────────────────────────────────
+  knowledge: {
+    hero: {
+      badge:          'Knowledge Centre',
+      h1:             'Making Sense of ESS',
+      description:    'Unbiased guides, real Finnish market data, and plain-English explanations — so you can evaluate quotes and proposals with confidence.',
+      ctaResidential: 'Residential Payback Calculator',
+      ctaQuotes:      'Get Installation Quotes',
+    },
+    featuredSection: {
+      heading:    'Start Here',
+      subheading: 'The three articles most customers read first.',
+    },
+    allSection: {
+      heading:    'All Articles',
+      // {{count}} is replaced at runtime with the article count.
+      subheading: '{{count}} articles covering every aspect of battery storage in Finland.',
+    },
+    calcsCta: {
+      heading:        'Ready to run the numbers?',
+      description:    'Use our free calculators — built on live Finnish market data — to estimate payback, revenue, and ROI for your site.',
+      ctaResidential: 'Residential Calculator',
+      ctaCommercial:  'Commercial Calculator',
+    },
+  },
+
+  // ── Metadata ───────────────────────────────────────────────────────────────
   meta: {
     home: {
       title:       'Procura ESS™ — Battery Storage Marketplace · Finland',
@@ -174,6 +227,7 @@ const en = {
       },
     },
   },
+
 } as const;
 
 // Deep partial type used by locale files to declare partial translations.

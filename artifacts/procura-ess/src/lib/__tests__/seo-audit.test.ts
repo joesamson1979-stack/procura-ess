@@ -12,6 +12,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   LOCALES,
+  ACTIVE_LOCALES,
   HREFLANG_VALUES,
   canonicalPath,
   canonicalUrl,
@@ -75,8 +76,9 @@ describe('canonicalUrl()', () => {
 describe('hreflangAlternates()', () => {
   const alts = hreflangAlternates('/fi/calculators/industrial', SITE);
 
-  it('includes all 5 locales + x-default', () => {
-    expect(alts).toHaveLength(6);
+  it('includes all ACTIVE_LOCALES + x-default', () => {
+    // hreflangAlternates uses ACTIVE_LOCALES (not all configured locales)
+    expect(alts).toHaveLength(ACTIVE_LOCALES.length + 1);
   });
 
   it('English alternate points to path without locale prefix', () => {
@@ -109,14 +111,24 @@ describe('hreflangAlternates()', () => {
 });
 
 describe('HREFLANG_VALUES', () => {
-  it('covers all locales', () => {
+  it('covers all configured locales (including pending-translation ones)', () => {
     for (const locale of LOCALES) {
       expect(HREFLANG_VALUES[locale]).toBeTruthy();
     }
   });
 
-  it('Swedish uses sv-FI', () => {
+  it('Swedish uses sv-FI (Finnish-Swedish BCP-47)', () => {
     expect(HREFLANG_VALUES['sv']).toBe('sv-FI');
+  });
+
+  it('European Portuguese uses pt-PT (not pt-BR)', () => {
+    expect(HREFLANG_VALUES['pt']).toBe('pt-PT');
+  });
+
+  it('ACTIVE_LOCALES is a subset of LOCALES', () => {
+    for (const locale of ACTIVE_LOCALES) {
+      expect(LOCALES).toContain(locale);
+    }
   });
 });
 
@@ -263,6 +275,7 @@ import da from '@/locales/da';
 describe('Translation coverage — nav keys', () => {
   const navKeys = ['solutions', 'howItWorks', 'learn', 'calculate', 'ciFeasibility', 'forInstallers', 'installerLogin', 'myQuotes', 'getAQuote'] as const;
 
+  // Phase-1 locales with at least partial nav translations
   for (const locale of ['fi', 'sv', 'et', 'da'] as const) {
     const translation = { fi, sv, et, da }[locale];
     it(`${locale} has all nav keys`, () => {

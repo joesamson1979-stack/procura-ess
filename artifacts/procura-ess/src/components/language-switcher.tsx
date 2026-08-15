@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LOCALES, LOCALE_LABELS, LOCALE_FLAGS, type Locale } from '@/lib/locale';
+import { ACTIVE_LOCALES, LOCALE_LABELS, LOCALE_FLAGS, type Locale } from '@/lib/locale';
 import { useLocale } from '@/lib/locale-context';
 
 interface LanguageSwitcherProps {
@@ -47,7 +47,7 @@ export function LanguageSwitcher({ compact = false, onSwitch }: LanguageSwitcher
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="min-w-[160px]">
-        {LOCALES.map((loc) => (
+        {ACTIVE_LOCALES.map((loc) => (
           <DropdownMenuItem
             key={loc}
             onClick={() => handleSwitch(loc)}

@@ -9,6 +9,12 @@ const router = Router();
 
 const SITE_URL = 'https://procuraess.fi';
 
+/**
+ * Active locales only — hreflang points to pages with actual translated content.
+ * Pending-translation locales (de, fr, it, es, pl, ro, nl, cs, pt) are routed
+ * but excluded here to avoid duplicate-content signals until translations ship.
+ * To activate a locale: add it here AND promote it in src/lib/locale.ts ACTIVE_LOCALES.
+ */
 const LOCALES = ['en', 'fi', 'sv', 'et', 'da'] as const;
 type Locale = (typeof LOCALES)[number];
 

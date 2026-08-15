@@ -118,7 +118,7 @@ export default function HomePage() {
               <p className="text-muted-foreground leading-relaxed mb-5">
                 {t("home.ciCallout.description")}
               </p>
-              <ul className="space-y-2.5 mb-7" aria-label="Features">
+              <ul className="space-y-2.5 mb-7" aria-label={t("layout.ariaLabels.ciFeatures")}>
                 {(t("home.ciCallout.bullets", { returnObjects: true }) as string[]).map((item, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm text-muted-foreground">
                     <ChevronRight className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" aria-hidden />

@@ -610,6 +610,7 @@ function TField({ label, children }: { label: string; children: React.ReactNode 
 export default function InstallerPortalPage() {
   const { isLoading: authLoading, isAuthenticated, user, login } = useAuth();
   const qc = useQueryClient();
+  const { t } = useTranslation();
   const [activeInvite, setActiveInvite] = useState<Invitation | null>(null);
 
   useEffect(() => {
@@ -713,8 +714,8 @@ export default function InstallerPortalPage() {
   return (
     <PublicLayout>
       <PageMeta
-        title="Installer Portal — Procura ESS™"
-        description="Manage your tender invitations and submit quotes for battery storage projects."
+        title={t("meta.installer.portal.title")}
+        description={t("meta.installer.portal.description")}
         noindex
       />
       <div className="bg-muted/30 min-h-[calc(100vh-4rem)] py-12">

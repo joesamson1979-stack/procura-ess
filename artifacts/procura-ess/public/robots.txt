@@ -3,38 +3,99 @@ Allow: /
 
 # Admin panel
 Disallow: /admin/
-Disallow: /fi/admin/
-Disallow: /sv/admin/
-Disallow: /et/admin/
-Disallow: /da/admin/
 
 # Customer portals (auth-gated)
 Disallow: /portal
 Disallow: /portal/commercial
-Disallow: /fi/portal
-Disallow: /fi/portal/commercial
-Disallow: /sv/portal
-Disallow: /sv/portal/commercial
-Disallow: /et/portal
-Disallow: /et/portal/commercial
-Disallow: /da/portal
-Disallow: /da/portal/commercial
 
 # Installer portal (auth-gated)
 Disallow: /installer/portal
-Disallow: /fi/installer/portal
-Disallow: /sv/installer/portal
-Disallow: /et/installer/portal
-Disallow: /da/installer/portal
 
 # Thank-you / confirmation pages
 Disallow: /rfq/success
-Disallow: /fi/rfq/success
-Disallow: /sv/rfq/success
-Disallow: /et/rfq/success
-Disallow: /da/rfq/success
 
 # API
 Disallow: /api/
+
+# ── Locale variants (same rules for all locale prefixes) ──────────────────────
+# Nordic locales (phase 1)
+Disallow: /fi/admin/
+Disallow: /fi/portal
+Disallow: /fi/portal/commercial
+Disallow: /fi/installer/portal
+Disallow: /fi/rfq/success
+
+Disallow: /sv/admin/
+Disallow: /sv/portal
+Disallow: /sv/portal/commercial
+Disallow: /sv/installer/portal
+Disallow: /sv/rfq/success
+
+Disallow: /et/admin/
+Disallow: /et/portal
+Disallow: /et/portal/commercial
+Disallow: /et/installer/portal
+Disallow: /et/rfq/success
+
+Disallow: /da/admin/
+Disallow: /da/portal
+Disallow: /da/portal/commercial
+Disallow: /da/installer/portal
+Disallow: /da/rfq/success
+
+# Major EU locales (phase 2)
+Disallow: /de/admin/
+Disallow: /de/portal
+Disallow: /de/portal/commercial
+Disallow: /de/installer/portal
+Disallow: /de/rfq/success
+
+Disallow: /fr/admin/
+Disallow: /fr/portal
+Disallow: /fr/portal/commercial
+Disallow: /fr/installer/portal
+Disallow: /fr/rfq/success
+
+Disallow: /it/admin/
+Disallow: /it/portal
+Disallow: /it/portal/commercial
+Disallow: /it/installer/portal
+Disallow: /it/rfq/success
+
+Disallow: /es/admin/
+Disallow: /es/portal
+Disallow: /es/portal/commercial
+Disallow: /es/installer/portal
+Disallow: /es/rfq/success
+
+Disallow: /pl/admin/
+Disallow: /pl/portal
+Disallow: /pl/portal/commercial
+Disallow: /pl/installer/portal
+Disallow: /pl/rfq/success
+
+Disallow: /ro/admin/
+Disallow: /ro/portal
+Disallow: /ro/portal/commercial
+Disallow: /ro/installer/portal
+Disallow: /ro/rfq/success
+
+Disallow: /nl/admin/
+Disallow: /nl/portal
+Disallow: /nl/portal/commercial
+Disallow: /nl/installer/portal
+Disallow: /nl/rfq/success
+
+Disallow: /cs/admin/
+Disallow: /cs/portal
+Disallow: /cs/portal/commercial
+Disallow: /cs/installer/portal
+Disallow: /cs/rfq/success
+
+Disallow: /pt/admin/
+Disallow: /pt/portal
+Disallow: /pt/portal/commercial
+Disallow: /pt/installer/portal
+Disallow: /pt/rfq/success
 
 Sitemap: https://procuraess.fi/sitemap.xml

@@ -709,7 +709,7 @@ const ARTICLES: Record<string, ArticleMeta> = {
         <p>Verify any installer's licence at <a href="https://sahkourakoitsijat.tukes.fi" target="_blank" rel="noopener noreferrer" className="text-primary">sahkourakoitsijat.tukes.fi</a> before signing any contract. Unregistered contractors operate illegally.</p>
 
         <h2>The Procura ESS™ verification process</h2>
-        <p>Every installer on our network has been vetted for:</p>
+        <p>Every installer on our network is individually verified against the following criteria:</p>
         <ul>
           <li>Valid Tukes electrical contractor registration</li>
           <li>Current public liability insurance (minimum €1M coverage)</li>
@@ -732,8 +732,8 @@ const ARTICLES: Record<string, ArticleMeta> = {
         <h2>Red flags to watch for</h2>
         <ul>
           <li>Cannot or will not provide a Tukes registration number</li>
-          <li>Quotes a single price without itemising equipment vs. labour</li>
-          <li>Proposes brands you cannot find independently reviewed or certified</li>
+          <li>Offers a single price without itemising equipment and labour separately</li>
+          <li>Proposes brands you cannot find independently reviewed</li>
           <li>Cannot provide references from previous battery storage customers in Finland</li>
           <li>Requests full payment before installation begins</li>
           <li>Offers unusually large discounts contingent on signing immediately</li>
@@ -844,7 +844,7 @@ export default function KnowledgeArticlePage() {
           {/* CTAs */}
           <div className="mt-12 bg-primary/5 border border-primary/20 rounded-2xl p-8 text-center">
             <h2 className="text-xl font-bold mb-2">Ready to get quotes?</h2>
-            <p className="text-muted-foreground mb-6">Compare verified installers and receive standardised, like-for-like proposals.</p>
+            <p className="text-muted-foreground mb-6">Compare verified installers and receive standardised, like-for-like installation quotes.</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Button asChild size="lg" className="font-semibold">
                 <Link href="/quote-request">Get Installation Quotes</Link>

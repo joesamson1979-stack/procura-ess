@@ -996,7 +996,7 @@ export default function CommercialRfqForm() {
                 <div className="space-y-6">
                   <h2 className="text-lg font-semibold">Project Documents</h2>
                   <p className="text-sm text-muted-foreground">
-                    Upload any remaining project documents. All files are stored securely and shared only with invited, vetted installers.
+                    Upload any remaining project documents. All files are stored securely and shared only with invited, verified installers.
                     Accepted: PDF, images, XLS, XLSX, CSV.
                   </p>
                   <div className="space-y-2">
@@ -1119,7 +1119,7 @@ export default function CommercialRfqForm() {
                     <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">{error}</div>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    By submitting you agree to Procura ESS sharing this specification with invited, vetted commercial installers for the purpose of preparing proposals.
+                    By submitting you agree to Procura ESS sharing this specification with invited, verified commercial installers for the purpose of preparing proposals.
                   </p>
                 </div>
               )}
