@@ -503,7 +503,7 @@ export default function IndustrialCalculatorPage() {
           </div>
           <p className="text-xs text-muted-foreground mb-4">
             {ARCHETYPE_ASSUMPTIONS_NOTE} Assumption set <span className="font-mono">{ARCHETYPE_ASSUMPTIONS_VERSION}</span>.
-            Selecting an archetype pre-fills typical load, tariff and revenue-stream defaults for an Indicative Opportunity screen —
+            Selecting an archetype pre-fills typical load, tariff and revenue-stream defaults for an Indicative Screening —
             it never substitutes for actual interval data, which is required for a Procurement-Grade Assessment.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
@@ -1180,7 +1180,7 @@ export default function IndustrialCalculatorPage() {
               {[
                 "Ring-fenced power/energy values are derived from user-declared inputs — not a validated site engineering study.",
                 "UPS topology interactions (2N / N+1 / N) and generator tie-in auto-transfer logic must be confirmed by a critical-facilities engineer.",
-                "Financial results on this page are Indicative Opportunity screens only — regardless of interval data quality.",
+                "Financial results on this page are Indicative Screening results only — regardless of interval data quality.",
                 "Do not make procurement or investment decisions on the basis of these results without specialist engineering review.",
               ].map((w, i) => (
                 <li key={i} className="flex gap-1.5"><span className="flex-shrink-0">→</span><span>{w}</span></li>
@@ -1666,7 +1666,7 @@ export default function IndustrialCalculatorPage() {
                 {csvReport.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
                 {csvReport.ok
                   ? `Validation passed — ${csvReport.resolution === "15min" ? "15-minute" : "hourly"} data, Procurement-Grade Assessment eligible`
-                  : "Validation issues found — data usable for Detailed Feasibility only"}
+                  : "Validation issues found — data usable for a Site-Specific Assessment only"}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
                 {[
@@ -1715,8 +1715,8 @@ export default function IndustrialCalculatorPage() {
               <p className="text-sm font-medium">Tariff & project assumptions confirmed</p>
               <p className="text-xs text-muted-foreground">
                 Confirm that the energy tariff, demand charge, CAPEX and OPEX entered above are taken from actual bills,
-                contracts or supplier quotes — not estimates. Required (together with validated interval data) for an
-                Investment-Grade Analysis label.
+                contracts or supplier quotes — not estimates. Required (together with validated interval data) for a
+                Procurement-Grade Assessment.
               </p>
             </div>
           </div>
