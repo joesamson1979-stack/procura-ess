@@ -44,7 +44,7 @@ const en = {
 
   // ── Footer ─────────────────────────────────────────────────────────────────
   footer: {
-    tagline: "Finland's independent battery storage marketplace. Compare energy storage solutions and verified installation quotes — for homeowners, housing companies, and commercial sites.",
+    tagline: "Finland's independent battery storage procurement platform. Free feasibility tools and competitive sealed tenders from individually verified Finnish installers — for homeowners, housing companies, and commercial sites.",
     getQuotes: {
       heading:      'Get Quotes',
       installation: 'Get Installation Quotes',
@@ -173,8 +173,8 @@ const en = {
   // ── Metadata ───────────────────────────────────────────────────────────────
   meta: {
     home: {
-      title:       'Procura ESS™ — Battery Storage Marketplace · Finland',
-      description: "Finland's independent marketplace for battery energy storage. Verified installer quotes, free BESS calculators, and competitive procurement — for homeowners, housing companies, and commercial sites.",
+      title:       'Procura ESS™ — Battery Storage Procurement · Finland',
+      description: "Finland's independent BESS procurement platform. Free feasibility tools, verified installer quotes, and competitive sealed tenders — for homeowners, housing companies, and commercial sites.",
     },
     calculators: {
       industrial: {
@@ -250,6 +250,36 @@ const en = {
         subheading: 'A structured, documented analysis of your project — not a generic template.',
       },
     },
+  },
+
+  // ── 404 not-found page ────────────────────────────────────────────────────
+  notFound: {
+    heading:     'Page not found',
+    description: "The page you're looking for doesn't exist or may have been moved. Check the URL, or return to the homepage to continue.",
+    goHome:      'Go to Homepage',
+    goBack:      'Go Back',
+    helpText:    'Need help?',
+    contactUs:   'Contact us',
+  },
+
+  // ── RFQ success page ──────────────────────────────────────────────────────
+  rfqSuccess: {
+    heading:        'Quote Request Submitted',
+    description:    "Your project specification is in. Verified installers will be matched and invited to submit their best prices — no back-and-forth needed.",
+    referenceLabel: 'Your reference number',
+    referenceNote:  'Keep this for your records',
+    viewQuotes:     'View in My Quotes',
+    submitAnother:  'Submit another',
+    whatsNext:      'What happens next',
+    footerNote:     'Timings above are indicative. Commercial and industrial projects may require additional review time depending on complexity and project scope. If we need further information before proceeding, we will contact you directly at the email address you provided.',
+    questions:      'Questions? Email us at',
+    steps: [
+      { title: 'Request received',            desc: 'Your project specification is securely saved and confirmed.',                                         timing: 'Right now'              },
+      { title: 'Specification review',        desc: 'Our team reviews your requirements and may reach out with any questions.',                            timing: 'Within 5 business days' },
+      { title: 'Verified installers invited', desc: 'Qualified local installers are matched to your project and invited to quote.',                       timing: '2–5 business days'      },
+      { title: 'Sealed quotes collected',     desc: "Installers submit their best prices independently — they never see each other's bids.",               timing: 'During tender window'   },
+      { title: 'You receive your quotes',     desc: "You'll be notified by email when all quotes are ready to review in your portal.",                     timing: 'Tender closing date'    },
+    ],
   },
 
 } as const;

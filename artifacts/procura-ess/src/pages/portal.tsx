@@ -37,7 +37,7 @@ const STATUS_BADGE: Record<string, { color: string; label: string; description: 
   Active: {
     color: "bg-amber-100 text-amber-700",
     label: "Active",
-    description: "Vetted installers have been invited to quote. You'll be notified by email when quotes are ready to view.",
+    description: "Verified installers have been invited to quote. You'll be notified by email when quotes are ready to view.",
   },
   Completed: {
     color: "bg-emerald-100 text-emerald-700",
@@ -59,7 +59,7 @@ function StatusBadge({ status }: { status: string }) {
 
 function RfqCard({ rfq }: { rfq: Rfq }) {
   const cfg = STATUS_BADGE[rfq.status];
-  const formattedDate = new Date(rfq.createdAt).toLocaleDateString("en-IE", {
+  const formattedDate = new Date(rfq.createdAt).toLocaleDateString("fi-FI", {
     year: "numeric",
     month: "short",
     day: "numeric",

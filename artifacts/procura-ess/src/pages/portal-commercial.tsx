@@ -59,7 +59,7 @@ function StatusBadge({ status }: { status: string }) {
 
 function RfqCard({ rfq }: { rfq: Rfq }) {
   const cfg = STATUS_BADGE[rfq.status];
-  const formattedDate = new Date(rfq.createdAt).toLocaleDateString("en-IE", {
+  const formattedDate = new Date(rfq.createdAt).toLocaleDateString("fi-FI", {
     year: "numeric",
     month: "short",
     day: "numeric",
