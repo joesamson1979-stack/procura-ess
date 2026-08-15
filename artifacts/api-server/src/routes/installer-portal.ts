@@ -299,6 +299,11 @@ router.post("/installer-portal/invitations/:inviteId/tender/submit", requireAuth
     ));
   if (!invite) { res.status(404).json({ error: "Invitation not found" }); return; }
 
+  if (invite.status === "Submitted") {
+    // Tender already sealed — idempotent 409 prevents accidental double-submission
+    res.status(409).json({ error: "Tender already submitted" });
+    return;
+  }
   if (!["Accepted"].includes(invite.status)) {
     res.status(400).json({
       error: `Cannot submit: invitation must be Accepted (current: ${invite.status})`,
@@ -312,7 +317,7 @@ router.post("/installer-portal/invitations/:inviteId/tender/submit", requireAuth
   }
 
   // totalAmountExclVat required for final submission
-  const { totalAmountExclVat } = req.body;
+  const totalAmountExclVat = (req.body as Record<string, unknown> | undefined)?.totalAmountExclVat;
   if (totalAmountExclVat === undefined || isNaN(parseFloat(String(totalAmountExclVat)))) {
     res.status(400).json({ error: "totalAmountExclVat is required to submit a tender" });
     return;
