@@ -248,6 +248,35 @@ export default function CommercialRfqForm() {
 
   const { isAuthenticated } = useAuth();
 
+  // ── Locale display labels (English values stored in state; locale labels shown in UI) ──
+  const tSteps          = t("rfq.commercial.steps",                         { returnObjects: true }) as readonly string[];
+  const tProjectStages  = t("rfq.commercial.options.projectStages",         { returnObjects: true }) as readonly string[];
+  const tOwnership      = t("rfq.commercial.options.ownership",             { returnObjects: true }) as readonly string[];
+  const tScope          = t("rfq.commercial.options.scope",                 { returnObjects: true }) as readonly { label: string; desc: string }[];
+  const tEssPowerBands  = t("rfq.commercial.options.essPowerBands",         { returnObjects: true }) as readonly string[];
+  const tEssEnergyBands = t("rfq.commercial.options.essEnergyBands",        { returnObjects: true }) as readonly string[];
+  const tSolarKwp       = t("rfq.commercial.options.solarKwp",              { returnObjects: true }) as readonly string[];
+  const tOperatingHours = t("rfq.commercial.options.operatingHours",        { returnObjects: true }) as readonly string[];
+  const tSupplyVoltage  = t("rfq.commercial.options.supplyVoltage",         { returnObjects: true }) as readonly string[];
+  const tNetworkLevel   = t("rfq.commercial.options.networkLevel",          { returnObjects: true }) as readonly string[];
+  const tSpareCapacity  = t("rfq.commercial.options.spareCapacity",         { returnObjects: true }) as readonly string[];
+  const tEssSiteTypes   = t("rfq.commercial.options.essSiteTypes",          { returnObjects: true }) as readonly string[];
+  const tVehicleAccess  = t("rfq.commercial.options.vehicleAccess",         { returnObjects: true }) as readonly string[];
+  const tGroundTypes    = t("rfq.commercial.options.groundTypes",           { returnObjects: true }) as readonly string[];
+  const tSolarInstLocs  = t("rfq.commercial.options.solarInstallLocations", { returnObjects: true }) as readonly string[];
+  const tSolarRoofTypes = t("rfq.commercial.options.solarRoofTypes",        { returnObjects: true }) as readonly string[];
+  const tBuildingHeights= t("rfq.commercial.options.buildingHeights",       { returnObjects: true }) as readonly string[];
+  const tRoofLoading    = t("rfq.commercial.options.roofLoading",           { returnObjects: true }) as readonly string[];
+  const tEssDistances   = t("rfq.commercial.options.essDistances",          { returnObjects: true }) as readonly string[];
+  const tTrenching      = t("rfq.commercial.options.trenching",             { returnObjects: true }) as readonly string[];
+  const tCableTrays     = t("rfq.commercial.options.cableTrays",            { returnObjects: true }) as readonly string[];
+  const tBackupDurations= t("rfq.commercial.options.backupDurations",       { returnObjects: true }) as readonly string[];
+  const tBackupScopes   = t("rfq.commercial.options.backupScopes",          { returnObjects: true }) as readonly string[];
+  const tExistingBackup = t("rfq.commercial.options.existingBackup",        { returnObjects: true }) as readonly string[];
+  const tAtsOptions     = t("rfq.commercial.options.atsOptions",            { returnObjects: true }) as readonly string[];
+  const tBudgetRanges   = t("rfq.commercial.options.budgetRanges",          { returnObjects: true }) as readonly string[];
+  const tObjectives     = t("rfq.commercial.options.objectives",            { returnObjects: true }) as readonly string[];
+
   const activeIndices = getActiveIndices(survey.scope);
   const currentStep = activeIndices[stepIndex];
   const totalVisible = activeIndices.length;
@@ -484,7 +513,7 @@ export default function CommercialRfqForm() {
               {/* Progress */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-foreground">{ALL_STEPS[activeIndices[stepIndex]]}</span>
+                  <span className="font-semibold text-foreground">{tSteps[activeIndices[stepIndex]] ?? ALL_STEPS[activeIndices[stepIndex]]}</span>
                   <span className="text-muted-foreground text-xs">Step {stepIndex + 1} of {totalVisible}</span>
                 </div>
                 <Progress value={Math.round(((stepIndex + 1) / totalVisible) * 100)} className="h-2" />
@@ -601,13 +630,13 @@ export default function CommercialRfqForm() {
                       </Field>
                     </div>
                     <Field label="Site Ownership">
-                      <RadioGrid name="ownership" value={survey.siteOwnership} onChange={v => set("siteOwnership", v)} options={OWNERSHIP} cols={3} />
+                      <RadioGrid name="ownership" value={survey.siteOwnership} onChange={v => set("siteOwnership", v)} options={OWNERSHIP} labels={tOwnership as string[]} cols={3} />
                     </Field>
                   </section>
 
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">Project Stage</h2>
-                    <RadioGrid name="stage" value={survey.projectStage} onChange={v => set("projectStage", v)} options={PROJECT_STAGES} cols={1} />
+                    <RadioGrid name="stage" value={survey.projectStage} onChange={v => set("projectStage", v)} options={PROJECT_STAGES} labels={tProjectStages as string[]} cols={1} />
                   </section>
                 </div>
               )}
@@ -629,7 +658,7 @@ export default function CommercialRfqForm() {
                   <h2 className="text-lg font-semibold">What does this project include?</h2>
                   <p className="text-sm text-muted-foreground">Select all that apply. Your answers determine which sections follow.</p>
                   <div className="space-y-2">
-                    {SCOPE_OPTIONS.map(opt => (
+                    {SCOPE_OPTIONS.map((opt, i) => (
                       <div key={opt.id}
                         className={`p-4 border rounded-xl cursor-pointer transition-all ${survey.scope.includes(opt.id) ? "border-primary bg-primary/5" : "border-border hover:border-primary/40 hover:bg-muted/30"}`}
                         onClick={() => toggleScope(opt.id)}>
@@ -639,8 +668,8 @@ export default function CommercialRfqForm() {
                             {survey.scope.includes(opt.id) && <CheckCircle2 className="w-3 h-3 text-primary-foreground" />}
                           </div>
                           <div>
-                            <p className="font-medium text-sm">{opt.label}</p>
-                            {opt.desc && <p className="text-xs text-muted-foreground mt-0.5">{opt.desc}</p>}
+                            <p className="font-medium text-sm">{tScope[i]?.label ?? opt.label}</p>
+                            {opt.desc && <p className="text-xs text-muted-foreground mt-0.5">{tScope[i]?.desc ?? opt.desc}</p>}
                           </div>
                         </div>
                       </div>
@@ -668,7 +697,7 @@ export default function CommercialRfqForm() {
                     <p className="text-sm text-muted-foreground">
                       Select the power band that best describes your requirement. This covers modular / pallet-transportable commercial systems (50–1,000 kW).
                     </p>
-                    <RadioGrid name="essPower" value={survey.essPowerBand} onChange={v => set("essPowerBand", v)} options={ESS_POWER_BANDS} cols={1} />
+                    <RadioGrid name="essPower" value={survey.essPowerBand} onChange={v => set("essPowerBand", v)} options={ESS_POWER_BANDS} labels={tEssPowerBands as string[]} cols={1} />
                     {!survey.essPowerBand && (
                       <p className="text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
                         Please select a power band to continue.
@@ -681,7 +710,7 @@ export default function CommercialRfqForm() {
                     <p className="text-sm text-muted-foreground">
                       Select the target energy storage capacity. Note: kWh (kilowatt-hours) measures stored energy; kW (kilowatts) above measures power output — these are different specifications.
                     </p>
-                    <RadioGrid name="essEnergy" value={survey.essEnergyBand} onChange={v => set("essEnergyBand", v)} options={ESS_ENERGY_BANDS} cols={1} />
+                    <RadioGrid name="essEnergy" value={survey.essEnergyBand} onChange={v => set("essEnergyBand", v)} options={ESS_ENERGY_BANDS} labels={tEssEnergyBands as string[]} cols={1} />
                   </section>
 
                   <Field label="Additional ESS requirements or preferences" hint="optional">
@@ -698,7 +727,7 @@ export default function CommercialRfqForm() {
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">Solar PV Requirement</h2>
                     <Field label="Estimated solar PV capacity needed">
-                      <RadioGrid name="solarKwp" value={survey.solarKwp} onChange={v => set("solarKwp", v)} options={SOLAR_KWP} cols={1} />
+                      <RadioGrid name="solarKwp" value={survey.solarKwp} onChange={v => set("solarKwp", v)} options={SOLAR_KWP} labels={tSolarKwp as string[]} cols={1} />
                     </Field>
                   </section>
 
@@ -733,7 +762,7 @@ export default function CommercialRfqForm() {
                       </Field>
                     </div>
                     <Field label="Operational hours">
-                      <RadioGrid name="opHours" value={survey.operatingHours} onChange={v => set("operatingHours", v)} options={OPERATING_HOURS} cols={2} />
+                      <RadioGrid name="opHours" value={survey.operatingHours} onChange={v => set("operatingHours", v)} options={OPERATING_HOURS} labels={tOperatingHours as string[]} cols={2} />
                     </Field>
                     <Field label="Load profile notes" hint="optional">
                       <Textarea value={survey.energyNotes} onChange={e => set("energyNotes", e.target.value)}
@@ -772,10 +801,10 @@ export default function CommercialRfqForm() {
                     <h2 className="text-lg font-semibold">Electrical Infrastructure</h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <Field label="Supply voltage">
-                        <RadioGrid name="supplyVolt" value={survey.supplyVoltage} onChange={v => set("supplyVoltage", v)} options={SUPPLY_VOLTAGE} cols={1} />
+                        <RadioGrid name="supplyVolt" value={survey.supplyVoltage} onChange={v => set("supplyVoltage", v)} options={SUPPLY_VOLTAGE} labels={tSupplyVoltage as string[]} cols={1} />
                       </Field>
                       <Field label="Network level">
-                        <RadioGrid name="netLevel" value={survey.networkLevel} onChange={v => set("networkLevel", v)} options={NETWORK_LEVEL} cols={1} />
+                        <RadioGrid name="netLevel" value={survey.networkLevel} onChange={v => set("networkLevel", v)} options={NETWORK_LEVEL} labels={tNetworkLevel as string[]} cols={1} />
                       </Field>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -790,7 +819,7 @@ export default function CommercialRfqForm() {
                       <Input value={survey.mainSwitchboard} onChange={e => set("mainSwitchboard", e.target.value)} placeholder="e.g. ABB Emax, 2010, in good condition" />
                     </Field>
                     <Field label="Estimated spare grid capacity">
-                      <RadioGrid name="spareCapacity" value={survey.spareCapacity} onChange={v => set("spareCapacity", v)} options={SPARE_CAPACITY} cols={1} />
+                      <RadioGrid name="spareCapacity" value={survey.spareCapacity} onChange={v => set("spareCapacity", v)} options={SPARE_CAPACITY} labels={tSpareCapacity as string[]} cols={1} />
                     </Field>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -821,20 +850,20 @@ export default function CommercialRfqForm() {
                     <p className="text-sm text-muted-foreground">Approximate cable distances between key points on site.</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <Field label="ESS to main switchboard">
-                        <RadioGrid name="d1" value={survey.essToSwitchboardM} onChange={v => set("essToSwitchboardM", v)} options={ESS_DISTANCES} cols={1} />
+                        <RadioGrid name="d1" value={survey.essToSwitchboardM} onChange={v => set("essToSwitchboardM", v)} options={ESS_DISTANCES} labels={tEssDistances as string[]} cols={1} />
                       </Field>
                       <Field label="ESS to nearest transformer">
-                        <RadioGrid name="d2" value={survey.essToTransformerM} onChange={v => set("essToTransformerM", v)} options={ESS_DISTANCES} cols={1} />
+                        <RadioGrid name="d2" value={survey.essToTransformerM} onChange={v => set("essToTransformerM", v)} options={ESS_DISTANCES} labels={tEssDistances as string[]} cols={1} />
                       </Field>
                       {survey.scope.includes("solar") && (
                         <Field label="ESS to solar AC board">
-                          <RadioGrid name="d3" value={survey.essToSolarBoardM} onChange={v => set("essToSolarBoardM", v)} options={ESS_DISTANCES} cols={1} />
+                          <RadioGrid name="d3" value={survey.essToSolarBoardM} onChange={v => set("essToSolarBoardM", v)} options={ESS_DISTANCES} labels={tEssDistances as string[]} cols={1} />
                         </Field>
                       )}
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <Field label="Trenching required?">
-                        <RadioGrid name="trenching" value={survey.trenchingRequired} onChange={v => set("trenchingRequired", v)} options={TRENCHING} cols={2} />
+                        <RadioGrid name="trenching" value={survey.trenchingRequired} onChange={v => set("trenchingRequired", v)} options={TRENCHING} labels={tTrenching as string[]} cols={2} />
                       </Field>
                       {(survey.trenchingRequired === "Yes" || survey.trenchingRequired === "Likely needed") && (
                         <Field label="Estimated trench length (m)">
@@ -845,7 +874,7 @@ export default function CommercialRfqForm() {
                         <Input value={survey.penetrationsCount} onChange={e => set("penetrationsCount", e.target.value)} placeholder="e.g. 3 or Not sure" />
                       </Field>
                       <Field label="Cable trays / containment">
-                        <RadioGrid name="cableTrays" value={survey.cableTrays} onChange={v => set("cableTrays", v)} options={CABLE_TRAYS} cols={1} />
+                        <RadioGrid name="cableTrays" value={survey.cableTrays} onChange={v => set("cableTrays", v)} options={CABLE_TRAYS} labels={tCableTrays as string[]} cols={1} />
                       </Field>
                     </div>
                   </section>
@@ -853,7 +882,7 @@ export default function CommercialRfqForm() {
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">ESS Installation Site</h2>
                     <Field label="ESS location type">
-                      <RadioGrid name="essSite" value={survey.essSiteType} onChange={v => set("essSiteType", v)} options={ESS_SITE_TYPES} cols={1} />
+                      <RadioGrid name="essSite" value={survey.essSiteType} onChange={v => set("essSiteType", v)} options={ESS_SITE_TYPES} labels={tEssSiteTypes as string[]} cols={1} />
                     </Field>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <Field label="Available floor area (m²)" hint="for ESS equipment">
@@ -861,10 +890,10 @@ export default function CommercialRfqForm() {
                       </Field>
                     </div>
                     <Field label="Vehicle / crane access">
-                      <RadioGrid name="vehicleAccess" value={survey.vehicleAccess} onChange={v => set("vehicleAccess", v)} options={VEHICLE_ACCESS} cols={1} />
+                      <RadioGrid name="vehicleAccess" value={survey.vehicleAccess} onChange={v => set("vehicleAccess", v)} options={VEHICLE_ACCESS} labels={tVehicleAccess as string[]} cols={1} />
                     </Field>
                     <Field label="Ground / foundation type">
-                      <RadioGrid name="ground" value={survey.groundType} onChange={v => set("groundType", v)} options={GROUND_TYPES} cols={1} />
+                      <RadioGrid name="ground" value={survey.groundType} onChange={v => set("groundType", v)} options={GROUND_TYPES} labels={tGroundTypes as string[]} cols={1} />
                     </Field>
                     <Field label="Known site restrictions" hint="optional">
                       <Textarea value={survey.siteRestrictions} onChange={e => set("siteRestrictions", e.target.value)}
@@ -878,10 +907,10 @@ export default function CommercialRfqForm() {
                       <h2 className="text-lg font-semibold">Solar Installation Site</h2>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <Field label="Install location">
-                          <RadioGrid name="solarLoc" value={survey.solarInstallLocation} onChange={v => set("solarInstallLocation", v)} options={SOLAR_INSTALL_LOCATIONS} cols={1} />
+                          <RadioGrid name="solarLoc" value={survey.solarInstallLocation} onChange={v => set("solarInstallLocation", v)} options={SOLAR_INSTALL_LOCATIONS} labels={tSolarInstLocs as string[]} cols={1} />
                         </Field>
                         <Field label="Roof / surface type">
-                          <RadioGrid name="solarRoof" value={survey.solarRoofType} onChange={v => set("solarRoofType", v)} options={SOLAR_ROOF_TYPES} cols={1} />
+                          <RadioGrid name="solarRoof" value={survey.solarRoofType} onChange={v => set("solarRoofType", v)} options={SOLAR_ROOF_TYPES} labels={tSolarRoofTypes as string[]} cols={1} />
                         </Field>
                         <Field label="Available area (m²)">
                           <Input value={survey.solarAreaM2} onChange={e => set("solarAreaM2", e.target.value)} placeholder="e.g. 2,000 m² or Not sure" />
@@ -893,11 +922,11 @@ export default function CommercialRfqForm() {
                           <Input value={survey.solarShading} onChange={e => set("solarShading", e.target.value)} placeholder="e.g. Minor, Significant, None, Not sure" />
                         </Field>
                         <Field label="Building height">
-                          <RadioGrid name="bldgHeight" value={survey.buildingHeight} onChange={v => set("buildingHeight", v)} options={BUILDING_HEIGHTS} cols={1} />
+                          <RadioGrid name="bldgHeight" value={survey.buildingHeight} onChange={v => set("buildingHeight", v)} options={BUILDING_HEIGHTS} labels={tBuildingHeights as string[]} cols={1} />
                         </Field>
                       </div>
                       <Field label="Roof loading information">
-                        <RadioGrid name="roofLoad" value={survey.roofLoading} onChange={v => set("roofLoading", v)} options={ROOF_LOADING} cols={1} />
+                        <RadioGrid name="roofLoad" value={survey.roofLoading} onChange={v => set("roofLoading", v)} options={ROOF_LOADING} labels={tRoofLoading as string[]} cols={1} />
                       </Field>
                     </section>
                   )}
@@ -940,16 +969,16 @@ export default function CommercialRfqForm() {
                         </Field>
                       </div>
                       <Field label="Required backup duration">
-                        <RadioGrid name="backupDur" value={survey.backupDurationHours} onChange={v => set("backupDurationHours", v)} options={BACKUP_DURATIONS} cols={2} />
+                        <RadioGrid name="backupDur" value={survey.backupDurationHours} onChange={v => set("backupDurationHours", v)} options={BACKUP_DURATIONS} labels={tBackupDurations as string[]} cols={2} />
                       </Field>
                       <Field label="Backup scope">
-                        <RadioGrid name="backupScope" value={survey.backupScope} onChange={v => set("backupScope", v)} options={BACKUP_SCOPES} cols={1} />
+                        <RadioGrid name="backupScope" value={survey.backupScope} onChange={v => set("backupScope", v)} options={BACKUP_SCOPES} labels={tBackupScopes as string[]} cols={1} />
                       </Field>
                       <Field label="Existing backup equipment">
-                        <RadioGrid name="existBackup" value={survey.existingBackup} onChange={v => set("existingBackup", v)} options={EXISTING_BACKUP} cols={2} />
+                        <RadioGrid name="existBackup" value={survey.existingBackup} onChange={v => set("existingBackup", v)} options={EXISTING_BACKUP} labels={tExistingBackup as string[]} cols={2} />
                       </Field>
                       <Field label="Automatic Transfer Switch (ATS)">
-                        <RadioGrid name="ats" value={survey.ats} onChange={v => set("ats", v)} options={ATS_OPTIONS} cols={1} />
+                        <RadioGrid name="ats" value={survey.ats} onChange={v => set("ats", v)} options={ATS_OPTIONS} labels={tAtsOptions as string[]} cols={1} />
                       </Field>
                     </section>
                   )}
@@ -958,12 +987,12 @@ export default function CommercialRfqForm() {
                     <h2 className="text-lg font-semibold">Commercial Objectives</h2>
                     <p className="text-sm text-muted-foreground">Select all objectives that apply to this project.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {OBJECTIVES.map(obj => (
+                      {OBJECTIVES.map((obj, i) => (
                         <label key={obj} className={`flex items-center gap-2.5 p-3 border rounded-lg cursor-pointer text-sm transition-colors
                           ${survey.objectives.includes(obj) ? "border-primary bg-primary/5" : "border-border hover:bg-muted/30"}`}>
                           <input type="checkbox" checked={survey.objectives.includes(obj)}
                             onChange={() => toggleObjective(obj)} className="accent-primary flex-shrink-0" />
-                          {obj}
+                          {tObjectives[i] ?? obj}
                         </label>
                       ))}
                     </div>
@@ -977,7 +1006,7 @@ export default function CommercialRfqForm() {
                       </Field>
                     </div>
                     <Field label="Indicative budget range" hint="optional — helps installers scope appropriately">
-                      <RadioGrid name="budget" value={survey.budgetRange} onChange={v => set("budgetRange", v)} options={BUDGET_RANGES} cols={1} />
+                      <RadioGrid name="budget" value={survey.budgetRange} onChange={v => set("budgetRange", v)} options={BUDGET_RANGES} labels={tBudgetRanges as string[]} cols={1} />
                     </Field>
                   </section>
 
@@ -1172,18 +1201,19 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function RadioGrid({ name, value, onChange, options, cols = 2 }: {
-  name: string; value: string; onChange: (v: string) => void; options: string[]; cols?: number;
+function RadioGrid({ name, value, onChange, options, labels, cols = 2 }: {
+  name: string; value: string; onChange: (v: string) => void;
+  options: string[]; labels?: string[]; cols?: number;
 }) {
   const colClass = { 1: "grid-cols-1", 2: "grid-cols-1 sm:grid-cols-2", 3: "grid-cols-1 sm:grid-cols-3" }[cols] ?? "grid-cols-1 sm:grid-cols-2";
   return (
     <div className={`grid ${colClass} gap-2 pt-1`}>
-      {options.map(opt => (
+      {options.map((opt, i) => (
         <label key={opt} className={`flex items-center gap-2.5 p-2.5 border rounded-lg cursor-pointer transition-colors text-sm select-none
           ${value === opt ? "border-primary bg-primary/5 text-foreground font-medium" : "border-border hover:bg-muted/30 text-foreground"}`}>
           <input type="radio" name={name} value={opt} checked={value === opt}
             onChange={() => onChange(opt)} className="accent-primary flex-shrink-0" />
-          <span>{opt}</span>
+          <span>{labels?.[i] ?? opt}</span>
         </label>
       ))}
     </div>

@@ -6,113 +6,46 @@ import { Button } from "@/components/ui/button";
 import { BookOpen, Calculator, Zap, Shield, BarChart3, BookMarked, Globe, TrendingUp, Sun, Wrench } from "lucide-react";
 
 /**
- * Article metadata — English source of truth.
+ * Non-translatable article metadata — slug (canonical URL), icon component,
+ * and featured flag. These are structural, not content.
  *
- * i18n-todo: For each target locale, create a matching ARTICLES_<locale>
- * array in a locale-specific content file and swap it in based on the
- * active locale. Article slugs must remain the same across locales (they
- * are part of the canonical URL); only title/description/category strings
- * should differ.
+ * Title, description, and category come from the i18n `knowledge.articles`
+ * array (same order as this list) so they render in the active locale.
  */
-const ARTICLES = [
-  {
-    slug:        "vpp-demand-response",
-    title:       "VPP, Demand Response & Fingrid Grid Services",
-    description: "How Virtual Power Plants work, what Fingrid's FCR-D and FCR-N reserve markets pay, and what your battery could realistically earn in Finland.",
-    category:    "Revenue & Grid",
-    icon:        Zap,
-    featured:    true,
-  },
-  {
-    slug:        "battery-sizing-guide",
-    title:       "How to Size Your Battery Storage System",
-    description: "From daily energy needs to peak-demand shaving — a practical guide to choosing the right kWh and kW rating for your home or business.",
-    category:    "Buying Guide",
-    icon:        BarChart3,
-    featured:    true,
-  },
-  {
-    slug:        "battery-quality-tier-1",
-    title:       "Understanding Battery Quality & 'Tier 1' Ratings",
-    description: "What Tier 1 actually means, how BloombergNEF rates manufacturers, and why quality goes beyond the rating system.",
-    category:    "Buying Guide",
-    icon:        Shield,
-    featured:    true,
-  },
-  {
-    slug:        "battery-brands-comparison",
-    title:       "ESS Battery Brands: Established vs. Emerging",
-    description: "A manufacturer-neutral look at the brands available in Finland — technology types, warranty structures, and what questions to ask.",
-    category:    "Buying Guide",
-    icon:        BookMarked,
-    featured:    false,
-  },
-  {
-    slug:        "eu-standards-safety",
-    title:       "EU Standards & Safety for Battery Storage",
-    description: "IEC 62619, CE marking, the Low Voltage Directive, and what installation compliance means in the Finnish regulatory environment.",
-    category:    "Safety & Standards",
-    icon:        Shield,
-    featured:    false,
-  },
-  {
-    slug:        "ess-glossary",
-    title:       "Complete ESS Glossary",
-    description: "Plain-English definitions for every term you'll encounter: DoD, C-rate, BMS, SoC, inverter types, VPP, FCR, aFRR, and more.",
-    category:    "Reference",
-    icon:        BookOpen,
-    featured:    false,
-  },
-  {
-    slug:        "nordic-market-statistics",
-    title:       "Nordic & Global ESS Market Statistics",
-    description: "How Finland, Sweden, and Australia compare on battery adoption — market size, growth rates, and what it means for prices and installer availability.",
-    category:    "Market Data",
-    icon:        Globe,
-    featured:    false,
-  },
-  {
-    slug:        "payback-roi-explained",
-    title:       "ESS Payback Period & ROI Explained",
-    description: "How to read a payback calculation, what assumptions matter most, and why scenario ranges beat single-number promises.",
-    category:    "Finance",
-    icon:        TrendingUp,
-    featured:    false,
-  },
-  {
-    slug:        "spot-price-arbitrage",
-    title:       "How Spot Price Arbitrage Works",
-    description: "Buy cheap at night, sell or avoid buying at peak — the mechanics of price arbitrage and when it makes economic sense.",
-    category:    "Revenue & Grid",
-    icon:        TrendingUp,
-    featured:    false,
-  },
-  {
-    slug:        "solar-battery-combo",
-    title:       "Solar + Battery: How They Work Together",
-    description: "AC coupling vs DC coupling, self-consumption rates with and without storage, and how to size the battery for your solar array.",
-    category:    "Technology",
-    icon:        Sun,
-    featured:    false,
-  },
-  {
-    slug:        "choosing-installer",
-    title:       "How to Choose a Battery Storage Installer",
-    description: "Tukes registration, Sähköurakoitsijalupa, insurance requirements, and the questions every customer should ask before signing.",
-    category:    "Buying Guide",
-    icon:        Wrench,
-    featured:    false,
-  },
-];
-
-// i18n-todo: Move CATEGORIES to locale content file for translation.
-const CATEGORIES = ["All", "Revenue & Grid", "Buying Guide", "Safety & Standards", "Reference", "Market Data", "Finance", "Technology"];
+const ARTICLE_META = [
+  { slug: "vpp-demand-response",       icon: Zap,       featured: true  },
+  { slug: "battery-sizing-guide",      icon: BarChart3,  featured: true  },
+  { slug: "battery-quality-tier-1",    icon: Shield,    featured: true  },
+  { slug: "battery-brands-comparison", icon: BookMarked, featured: false },
+  { slug: "eu-standards-safety",       icon: Shield,    featured: false },
+  { slug: "ess-glossary",              icon: BookOpen,  featured: false },
+  { slug: "nordic-market-statistics",  icon: Globe,     featured: false },
+  { slug: "payback-roi-explained",     icon: TrendingUp, featured: false },
+  { slug: "spot-price-arbitrage",      icon: TrendingUp, featured: false },
+  { slug: "solar-battery-combo",       icon: Sun,       featured: false },
+  { slug: "choosing-installer",        icon: Wrench,    featured: false },
+] as const;
 
 export default function KnowledgeCentrePage() {
   const { t } = useTranslation();
 
-  const featured = ARTICLES.filter(a => a.featured);
-  const rest = ARTICLES.filter(a => !a.featured);
+  // ── Locale content arrays (same indices as ARTICLE_META) ──────────────────
+  const tArticles   = t("knowledge.articles",   { returnObjects: true }) as readonly {
+    title: string; description: string; category: string;
+  }[];
+  const tCategories = t("knowledge.categories", { returnObjects: true }) as readonly string[];
+
+  // ── Merged article list ────────────────────────────────────────────────────
+  const articles = ARTICLE_META.map((meta, i) => ({
+    ...meta,
+    title:       tArticles[i]?.title       ?? "",
+    description: tArticles[i]?.description ?? "",
+    category:    tArticles[i]?.category    ?? "",
+  }));
+
+  const allCategory = tCategories[0] ?? "All";  // index 0 is always "All" equivalent
+  const featured = articles.filter(a => a.featured);
+  const rest     = articles.filter(a => !a.featured);
 
   return (
     <PublicLayout>
@@ -170,7 +103,7 @@ export default function KnowledgeCentrePage() {
 
           <h2 className="text-2xl font-bold mb-2">{t("knowledge.allSection.heading")}</h2>
           <p className="text-muted-foreground mb-8">
-            {t("knowledge.allSection.subheading", { count: ARTICLES.length })}
+            {t("knowledge.allSection.subheading", { count: articles.length })}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {rest.map(article => (

@@ -37,7 +37,7 @@ export default function TermsOfServicePage() {
             <h2 className="text-xl font-semibold mb-3">1. About This Service</h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Procura ESS™ (Business ID 3469684-3, "we", "us", "Procura") operates an independent
-              battery energy storage system (BESS) marketplace connecting property owners and
+              battery energy storage system (BESS) procurement platform connecting property owners and
               commercial organisations in Finland with verified installation companies.
               We are a procurement platform — we facilitate quotations but we are not a party
               to any installation contract between a customer and an installer.

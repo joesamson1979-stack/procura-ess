@@ -94,12 +94,11 @@ export default function ResidentialCalculatorPage() {
         <div className="container mx-auto max-w-5xl px-4 md:px-8">
           <div className="flex items-center gap-3 mb-3">
             <div className="bg-white/20 p-2 rounded-lg"><Calculator className="w-5 h-5" /></div>
-            <span className="text-primary-foreground/80 text-sm font-medium">Battery Opportunity Calculator</span>
+            <span className="text-primary-foreground/80 text-sm font-medium">{t("calc.residential.eyebrow")}</span>
           </div>
-          <h1 className="text-3xl font-bold mb-2">What Could a Battery Do for Your Home?</h1>
+          <h1 className="text-3xl font-bold mb-2">{t("calc.residential.h1")}</h1>
           <p className="text-primary-foreground/80 leading-relaxed max-w-2xl">
-            See the recommended battery size for your household, your estimated annual electricity optimisation,
-            potential flexibility revenue, and an indicative installed price range — based on published Finnish market data (see source date below).
+            {t("calc.residential.description")}
           </p>
         </div>
       </section>
@@ -122,11 +121,11 @@ export default function ResidentialCalculatorPage() {
         <div className="flex gap-2 mb-8">
           <button onClick={() => setMode("quick")}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${mode === "quick" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"}`}>
-            Quick Estimate
+            {t("calc.residential.tabs.quick")}
           </button>
           <button onClick={() => setMode("advanced")}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${mode === "advanced" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"}`}>
-            Advanced
+            {t("calc.residential.tabs.advanced")}
           </button>
         </div>
 
@@ -134,7 +133,7 @@ export default function ResidentialCalculatorPage() {
           {/* ═══ Inputs ═══ */}
           <div className="lg:col-span-2 space-y-6">
             <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
-              <h2 className="font-semibold text-lg">Your System</h2>
+              <h2 className="font-semibold text-lg">{t("calc.residential.sections.yourSystem")}</h2>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">

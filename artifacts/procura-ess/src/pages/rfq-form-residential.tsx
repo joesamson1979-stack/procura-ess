@@ -246,6 +246,27 @@ export default function ResidentialRfqForm() {
 
   const { isAuthenticated } = useAuth();
 
+  // ── Locale display labels (English values stored in state; locale labels shown in UI) ──
+  const tSteps           = t("rfq.residential.steps",                   { returnObjects: true }) as readonly string[];
+  const tPropertyTypes   = t("rfq.residential.options.propertyTypes",   { returnObjects: true }) as readonly string[];
+  const tBuildDecades    = t("rfq.residential.options.buildDecades",    { returnObjects: true }) as readonly string[];
+  const tPhaseOptions    = t("rfq.residential.options.phaseOptions",    { returnObjects: true }) as readonly string[];
+  const tFuseOptions     = t("rfq.residential.options.fuseOptions",     { returnObjects: true }) as readonly string[];
+  const tAnnualKwh       = t("rfq.residential.options.annualKwh",       { returnObjects: true }) as readonly string[];
+  const tEssCapacity     = t("rfq.residential.options.essCapacity",     { returnObjects: true }) as readonly string[];
+  const tBackupOptions   = t("rfq.residential.options.backupOptions",   { returnObjects: true }) as readonly string[];
+  const tEssLocations    = t("rfq.residential.options.essLocations",    { returnObjects: true }) as readonly string[];
+  const tRoofTypes       = t("rfq.residential.options.roofTypes",       { returnObjects: true }) as readonly string[];
+  const tRoofStoreys     = t("rfq.residential.options.roofStoreys",     { returnObjects: true }) as readonly string[];
+  const tOrientations    = t("rfq.residential.options.orientations",    { returnObjects: true }) as readonly string[];
+  const tShading         = t("rfq.residential.options.shading",         { returnObjects: true }) as readonly string[];
+  const tObstructions    = t("rfq.residential.options.obstructions",    { returnObjects: true }) as readonly string[];
+  const tInverterDecs    = t("rfq.residential.options.inverterDecisions",{ returnObjects: true }) as readonly string[];
+  const tCableDistances  = t("rfq.residential.options.cableDistances",  { returnObjects: true }) as readonly string[];
+  const tCableRoutes     = t("rfq.residential.options.cableRoutes",     { returnObjects: true }) as readonly string[];
+  const tEvOptions       = t("rfq.residential.options.evOptions",       { returnObjects: true }) as readonly string[];
+  const tVppOptions      = t("rfq.residential.options.vppOptions",      { returnObjects: true }) as readonly string[];
+
   const activeIndices = getActiveIndices(survey.goals);
   const currentStep = activeIndices[stepIndex];
   const totalVisible = activeIndices.length;
@@ -526,7 +547,7 @@ export default function ResidentialRfqForm() {
               {/* Progress bar (mobile-primary) */}
               <div className="space-y-2 mb-0">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-foreground">{ALL_STEPS[activeIndices[stepIndex]]}</span>
+                  <span className="font-semibold text-foreground">{tSteps[activeIndices[stepIndex]] ?? ALL_STEPS[activeIndices[stepIndex]]}</span>
                   <span className="text-muted-foreground text-xs">Step {stepIndex + 1} of {totalVisible}</span>
                 </div>
                 <Progress value={Math.round(((stepIndex + 1) / totalVisible) * 100)} className="h-2" />
@@ -541,7 +562,7 @@ export default function ResidentialRfqForm() {
                     <button
                       key={logicalStep}
                       onClick={() => { if (isCompleted) setStepIndex(pos); }}
-                      title={ALL_STEPS[logicalStep]}
+                      title={tSteps[logicalStep] ?? ALL_STEPS[logicalStep]}
                       disabled={!isCompleted}
                       className={`w-7 h-7 rounded-full text-xs font-medium flex items-center justify-center transition-all
                         ${isCurrent ? "bg-primary text-primary-foreground" : ""}
@@ -554,7 +575,7 @@ export default function ResidentialRfqForm() {
                   );
                 })}
                 <span className="ml-2 text-xs text-muted-foreground">
-                  {ALL_STEPS[activeIndices[stepIndex]]}
+                  {tSteps[activeIndices[stepIndex]] ?? ALL_STEPS[activeIndices[stepIndex]]}
                 </span>
               </div>
             </div>
@@ -612,25 +633,25 @@ export default function ResidentialRfqForm() {
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">Property Details <span className="text-sm font-normal text-muted-foreground">(optional — helps installers quote accurately)</span></h2>
                     <Field label="Property Type">
-                      <RadioGrid name="propType" value={survey.propertyType} onChange={v => set("propertyType", v)} options={PROPERTY_TYPES} cols={2} />
+                      <RadioGrid name="propType" value={survey.propertyType} onChange={v => set("propertyType", v)} options={PROPERTY_TYPES} labels={tPropertyTypes as string[]} cols={2} />
                     </Field>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <Field label="Build Decade">
-                        <RadioGrid name="buildDecade" value={survey.buildDecade} onChange={v => set("buildDecade", v)} options={BUILD_DECADES} cols={1} />
+                        <RadioGrid name="buildDecade" value={survey.buildDecade} onChange={v => set("buildDecade", v)} options={BUILD_DECADES} labels={tBuildDecades as string[]} cols={1} />
                       </Field>
                       <Field label="Electrical Supply">
-                        <RadioGrid name="phase" value={survey.phase} onChange={v => set("phase", v)} options={PHASE_OPTIONS} cols={1} />
+                        <RadioGrid name="phase" value={survey.phase} onChange={v => set("phase", v)} options={PHASE_OPTIONS} labels={tPhaseOptions as string[]} cols={1} />
                       </Field>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <Field label="Main Fuse Size" hint="usually labelled on your fuse board">
-                        <RadioGrid name="fuse" value={survey.mainFuseA} onChange={v => set("mainFuseA", v)} options={FUSE_OPTIONS} cols={2} />
+                        <RadioGrid name="fuse" value={survey.mainFuseA} onChange={v => set("mainFuseA", v)} options={FUSE_OPTIONS} labels={tFuseOptions as string[]} cols={2} />
                       </Field>
                       <Field label="Annual Electricity Consumption">
                         {snapPrefilled.includes("annualKwh") && survey.annualKwh && (
                           <PrefilledChip field="annualKwh" prefilled={snapPrefilled} />
                         )}
-                        <RadioGrid name="annualKwh" value={survey.annualKwh} onChange={v => set("annualKwh", v)} options={ANNUAL_KWH} cols={1} />
+                        <RadioGrid name="annualKwh" value={survey.annualKwh} onChange={v => set("annualKwh", v)} options={ANNUAL_KWH} labels={tAnnualKwh as string[]} cols={1} />
                       </Field>
                     </div>
                   </section>
@@ -781,13 +802,13 @@ export default function ResidentialRfqForm() {
                     {snapPrefilled.includes("essCapacityKwh") && survey.essCapacityKwh && (
                       <PrefilledChip field="essCapacityKwh" prefilled={snapPrefilled} />
                     )}
-                    <RadioGrid name="essKwh" value={survey.essCapacityKwh} onChange={v => set("essCapacityKwh", v)} options={ESS_CAPACITY} cols={1} />
+                    <RadioGrid name="essKwh" value={survey.essCapacityKwh} onChange={v => set("essCapacityKwh", v)} options={ESS_CAPACITY} labels={tEssCapacity as string[]} cols={1} />
                   </section>
 
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">Grid-Outage Backup</h2>
                     <p className="text-sm text-muted-foreground">Do you want the battery to keep essential loads running during a power cut?</p>
-                    <RadioGrid name="backup" value={survey.backupWanted} onChange={v => set("backupWanted", v)} options={BACKUP_OPTIONS} cols={1} />
+                    <RadioGrid name="backup" value={survey.backupWanted} onChange={v => set("backupWanted", v)} options={BACKUP_OPTIONS} labels={tBackupOptions as string[]} cols={1} />
                     {survey.backupWanted === "Yes — I want backup power" && (
                       <div className="space-y-4 mt-2 p-4 bg-muted/20 border border-border/50 rounded-xl">
                         <Field label="What do you want to back up?">
@@ -805,7 +826,7 @@ export default function ResidentialRfqForm() {
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">Preferred ESS Location</h2>
                     <p className="text-sm text-muted-foreground">Where in or around your property do you envisage the battery system being installed?</p>
-                    <RadioGrid name="essLoc" value={survey.essLocation} onChange={v => set("essLocation", v)} options={ESS_LOCATIONS} cols={2} />
+                    <RadioGrid name="essLoc" value={survey.essLocation} onChange={v => set("essLocation", v)} options={ESS_LOCATIONS} labels={tEssLocations as string[]} cols={2} />
                   </section>
                 </div>
               )}
@@ -837,7 +858,7 @@ export default function ResidentialRfqForm() {
                         </Field>
                       </div>
                       <Field label="Existing inverter preference">
-                        <RadioGrid name="inverterDec" value={survey.existingInverterDecision} onChange={v => set("existingInverterDecision", v)} options={INVERTER_DECISIONS} cols={1} />
+                        <RadioGrid name="inverterDec" value={survey.existingInverterDecision} onChange={v => set("existingInverterDecision", v)} options={INVERTER_DECISIONS} labels={tInverterDecs as string[]} cols={1} />
                       </Field>
                     </section>
                   )}
@@ -852,26 +873,26 @@ export default function ResidentialRfqForm() {
                       </section>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <Field label="Roof type">
-                          <RadioGrid name="roofType" value={survey.roofType} onChange={v => set("roofType", v)} options={ROOF_TYPES} cols={1} />
+                          <RadioGrid name="roofType" value={survey.roofType} onChange={v => set("roofType", v)} options={ROOF_TYPES} labels={tRoofTypes as string[]} cols={1} />
                         </Field>
                         <Field label="Number of storeys">
-                          <RadioGrid name="storeys" value={survey.roofStoreys} onChange={v => set("roofStoreys", v)} options={ROOF_STOREYS} cols={1} />
+                          <RadioGrid name="storeys" value={survey.roofStoreys} onChange={v => set("roofStoreys", v)} options={ROOF_STOREYS} labels={tRoofStoreys as string[]} cols={1} />
                         </Field>
                         <Field label="Primary roof orientation">
-                          <RadioGrid name="orient" value={survey.roofOrientation} onChange={v => set("roofOrientation", v)} options={ORIENTATIONS} cols={1} />
+                          <RadioGrid name="orient" value={survey.roofOrientation} onChange={v => set("roofOrientation", v)} options={ORIENTATIONS} labels={tOrientations as string[]} cols={1} />
                         </Field>
                         <Field label="Shading">
-                          <RadioGrid name="shading" value={survey.roofShading} onChange={v => set("roofShading", v)} options={SHADING} cols={1} />
+                          <RadioGrid name="shading" value={survey.roofShading} onChange={v => set("roofShading", v)} options={SHADING} labels={tShading as string[]} cols={1} />
                         </Field>
                       </div>
                       <Field label="Roof obstructions" hint="select all that apply">
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-                          {OBSTRUCTIONS.map(obs => (
+                          {OBSTRUCTIONS.map((obs, i) => (
                             <label key={obs} className={`flex items-center gap-2 p-2.5 border rounded-lg cursor-pointer text-sm transition-colors
                               ${survey.roofObstructions.includes(obs) ? "border-primary bg-primary/5" : "border-border hover:bg-muted/30"}`}>
                               <input type="checkbox" checked={survey.roofObstructions.includes(obs)}
                                 onChange={() => toggleObstruction(obs)} className="accent-primary" />
-                              {obs}
+                              {tObstructions[i] ?? obs}
                             </label>
                           ))}
                         </div>
@@ -888,20 +909,20 @@ export default function ResidentialRfqForm() {
                     <section className="space-y-4">
                       <h2 className="text-lg font-semibold">ESS to Main Fuse Board Distance</h2>
                       <p className="text-sm text-muted-foreground">Approximate cable distance from where the battery will be installed to your main fuse board.</p>
-                      <RadioGrid name="essDist" value={survey.essToBoardDistance} onChange={v => set("essToBoardDistance", v)} options={CABLE_DISTANCES} cols={3} />
+                      <RadioGrid name="essDist" value={survey.essToBoardDistance} onChange={v => set("essToBoardDistance", v)} options={CABLE_DISTANCES} labels={tCableDistances as string[]} cols={3} />
                     </section>
                   )}
                   {survey.goals.includes("solar") && (
                     <section className="space-y-4">
                       <h2 className="text-lg font-semibold">ESS to Solar Fuse Board Distance</h2>
                       <p className="text-sm text-muted-foreground">If your solar system has a separate fuse board or AC isolator, approximate distance from the battery to that board.</p>
-                      <RadioGrid name="solarDist" value={survey.essToSolarBoardDistance} onChange={v => set("essToSolarBoardDistance", v)} options={CABLE_DISTANCES} cols={3} />
+                      <RadioGrid name="solarDist" value={survey.essToSolarBoardDistance} onChange={v => set("essToSolarBoardDistance", v)} options={CABLE_DISTANCES} labels={tCableDistances as string[]} cols={3} />
                     </section>
                   )}
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">Cable Route Complexity</h2>
                     <p className="text-sm text-muted-foreground">Describe the likely path cables will need to follow.</p>
-                    <RadioGrid name="cableRoute" value={survey.cableRouteComplexity} onChange={v => set("cableRouteComplexity", v)} options={CABLE_ROUTES} cols={1} />
+                    <RadioGrid name="cableRoute" value={survey.cableRouteComplexity} onChange={v => set("cableRouteComplexity", v)} options={CABLE_ROUTES} labels={tCableRoutes as string[]} cols={1} />
                   </section>
                 </div>
               )}
@@ -911,7 +932,7 @@ export default function ResidentialRfqForm() {
                 <div className="space-y-8">
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">EV Charging</h2>
-                    <RadioGrid name="ev" value={survey.evCharging} onChange={v => set("evCharging", v)} options={EV_OPTIONS} cols={1} />
+                    <RadioGrid name="ev" value={survey.evCharging} onChange={v => set("evCharging", v)} options={EV_OPTIONS} labels={tEvOptions as string[]} cols={1} />
                   </section>
                   <section className="space-y-4">
                     <div className="flex items-center gap-2">
@@ -926,7 +947,7 @@ export default function ResidentialRfqForm() {
                     {snapPrefilled.includes("vppInterest") && survey.vppInterest && (
                       <PrefilledChip field="vppInterest" prefilled={snapPrefilled} />
                     )}
-                    <RadioGrid name="vpp" value={survey.vppInterest} onChange={v => set("vppInterest", v)} options={VPP_OPTIONS} cols={1} />
+                    <RadioGrid name="vpp" value={survey.vppInterest} onChange={v => set("vppInterest", v)} options={VPP_OPTIONS} labels={tVppOptions as string[]} cols={1} />
                   </section>
                   <section className="space-y-4">
                     <h2 className="text-lg font-semibold">Access &amp; Constraints</h2>
@@ -1384,18 +1405,19 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function RadioGrid({ name, value, onChange, options, cols = 2 }: {
-  name: string; value: string; onChange: (v: string) => void; options: string[]; cols?: number;
+function RadioGrid({ name, value, onChange, options, labels, cols = 2 }: {
+  name: string; value: string; onChange: (v: string) => void;
+  options: string[]; labels?: string[]; cols?: number;
 }) {
   const colClass = { 1: "grid-cols-1", 2: "grid-cols-1 sm:grid-cols-2", 3: "grid-cols-2 sm:grid-cols-3", 4: "grid-cols-2 sm:grid-cols-4" }[cols] ?? "grid-cols-1 sm:grid-cols-2";
   return (
     <div className={`grid ${colClass} gap-2 pt-1`}>
-      {options.map(opt => (
+      {options.map((opt, i) => (
         <label key={opt} className={`flex items-center gap-2.5 p-2.5 border rounded-lg cursor-pointer transition-colors text-sm select-none
           ${value === opt ? "border-primary bg-primary/5 text-foreground font-medium" : "border-border hover:bg-muted/30 text-foreground"}`}>
           <input type="radio" name={name} value={opt} checked={value === opt}
             onChange={() => onChange(opt)} className="accent-primary flex-shrink-0" />
-          <span>{opt}</span>
+          <span>{labels?.[i] ?? opt}</span>
         </label>
       ))}
     </div>

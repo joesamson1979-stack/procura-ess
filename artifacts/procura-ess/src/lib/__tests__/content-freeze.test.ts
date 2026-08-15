@@ -129,6 +129,58 @@ describe("Meta title convention — must contain 'Procura ESS™'", () => {
   }
 });
 
+// ── i18n key completeness ────────────────────────────────────────────────────
+
+describe("i18n key completeness — active locale arrays", () => {
+  it("rfq.commercial.steps is a non-empty array", () => {
+    const arr = en.rfq?.commercial?.steps as unknown;
+    expect(Array.isArray(arr)).toBe(true);
+    expect((arr as unknown[]).length).toBeGreaterThan(0);
+  });
+
+  it("rfq.residential.steps is a non-empty array", () => {
+    const arr = en.rfq?.residential?.steps as unknown;
+    expect(Array.isArray(arr)).toBe(true);
+    expect((arr as unknown[]).length).toBeGreaterThan(0);
+  });
+
+  it("calc.commercial.h1 is a non-empty string", () => {
+    const v = en.calc?.commercial?.h1 as unknown;
+    expect(typeof v).toBe("string");
+    expect((v as string).length).toBeGreaterThan(0);
+  });
+
+  it("calc.residential.h1 is a non-empty string", () => {
+    const v = en.calc?.residential?.h1 as unknown;
+    expect(typeof v).toBe("string");
+    expect((v as string).length).toBeGreaterThan(0);
+  });
+
+  it("calc.industrial.h1 is a non-empty string", () => {
+    const v = en.calc?.industrial?.h1 as unknown;
+    expect(typeof v).toBe("string");
+    expect((v as string).length).toBeGreaterThan(0);
+  });
+
+  it("feasibility.report.tiers is a non-empty array", () => {
+    const arr = en.feasibility?.report?.tiers as unknown;
+    expect(Array.isArray(arr)).toBe(true);
+    expect((arr as unknown[]).length).toBeGreaterThan(0);
+  });
+
+  it("knowledge.articles is a non-empty array", () => {
+    const arr = en.knowledge?.articles as unknown;
+    expect(Array.isArray(arr)).toBe(true);
+    expect((arr as unknown[]).length).toBeGreaterThan(0);
+  });
+
+  it("knowledge.categories is a non-empty array", () => {
+    const arr = en.knowledge?.categories as unknown;
+    expect(Array.isArray(arr)).toBe(true);
+    expect((arr as unknown[]).length).toBeGreaterThan(0);
+  });
+});
+
 // ── Procurement journey terminology ─────────────────────────────────────────
 
 describe("Procurement journey terminology", () => {

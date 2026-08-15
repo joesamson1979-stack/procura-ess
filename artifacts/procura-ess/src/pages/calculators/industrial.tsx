@@ -474,21 +474,16 @@ export default function IndustrialCalculatorPage() {
         <div className="container mx-auto max-w-7xl px-4 md:px-8">
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <div className="bg-white/20 p-2 rounded-lg"><Zap className="w-5 h-5" /></div>
-            <span className="text-primary-foreground/80 text-sm font-medium">Industrial BESS Feasibility Engine</span>
-            <Badge variant="outline" className="border-white/40 text-white/80 text-xs">≥1 MW projects</Badge>
-            <Badge variant="outline" className="border-amber-400/60 text-amber-200 text-xs">Investment Screening — Not a Quotation</Badge>
+            <span className="text-primary-foreground/80 text-sm font-medium">{t("calc.industrial.eyebrow")}</span>
+            <Badge variant="outline" className="border-white/40 text-white/80 text-xs">{t("calc.industrial.badge1")}</Badge>
+            <Badge variant="outline" className="border-amber-400/60 text-amber-200 text-xs">{t("calc.industrial.badge2")}</Badge>
           </div>
-          <h1 className="text-3xl font-bold mb-2">Industrial BESS Feasibility Engine</h1>
+          <h1 className="text-3xl font-bold mb-2">{t("calc.industrial.h1")}</h1>
           <p className="text-primary-foreground/80 max-w-3xl leading-relaxed">
-            Full financial feasibility model for grid-scale battery energy storage projects above 1&nbsp;MW.
-            Includes NPV, IRR, discounted payback, multi-scenario revenue stacking, degradation modelling,
-            reserve market analysis and optimal sizing. For projects where precision matters.
+            {t("calc.industrial.description")}
           </p>
           <p className="text-primary-foreground/60 text-xs mt-3 max-w-2xl">
-            All results are indicative screening estimates based on entered assumptions. 
-            Actual project economics depend on market prices, network tariffs, reserve clearing, battery 
-            performance, dispatch strategy, prequalification outcomes and regulatory changes. 
-            Not engineering design or financial advice.
+            {t("calc.industrial.disclaimer")}
           </p>
         </div>
       </section>
@@ -498,13 +493,12 @@ export default function IndustrialCalculatorPage() {
         {/* ── Archetype Selector (screening defaults only) ──────────────── */}
         <div className="bg-card border border-border rounded-2xl p-6">
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <h2 className="font-bold text-lg flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" />Site Archetype (Preliminary Defaults)</h2>
-            <Badge variant="outline" className="text-xs text-amber-700 border-amber-200">Screening only — replaced by your actual data</Badge>
+            <h2 className="font-bold text-lg flex items-center gap-2"><Building2 className="w-5 h-5 text-primary" />{t("calc.industrial.sections.archetype")}</h2>
+            <Badge variant="outline" className="text-xs text-amber-700 border-amber-200">{t("calc.industrial.sections.archetypeBadge")}</Badge>
           </div>
           <p className="text-xs text-muted-foreground mb-4">
             {ARCHETYPE_ASSUMPTIONS_NOTE} Assumption set <span className="font-mono">{ARCHETYPE_ASSUMPTIONS_VERSION}</span>.
-            Selecting an archetype pre-fills typical load, tariff and revenue-stream defaults for an Indicative Screening —
-            it never substitutes for actual interval data, which is required for a Procurement-Grade Assessment.
+            {" "}{t("calc.industrial.sections.archetypeNote")}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             {SITE_ARCHETYPES.map(a => (
@@ -539,14 +533,12 @@ export default function IndustrialCalculatorPage() {
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6">
             <div className="flex flex-wrap items-center gap-2 mb-1">
               <h3 className="font-bold text-base flex items-center gap-2 text-amber-800">
-                <Shield className="w-5 h-5" />Data Centre Engineering Inputs
+                <Shield className="w-5 h-5" />{t("calc.industrial.sections.dcInputs")}
               </h3>
-              <Badge variant="outline" className="border-amber-300 text-amber-800 text-xs">Advanced / Engineering Review Required</Badge>
+              <Badge variant="outline" className="border-amber-300 text-amber-800 text-xs">{t("calc.industrial.sections.dcBadge")}</Badge>
             </div>
             <p className="text-xs text-amber-700 mb-4">
-              These inputs govern the hard ring-fencing of protected UPS/resilience capacity before any commercial dispatch claim.
-              Protected kW and kWh are reserved at a hard boundary — never counted as commercial revenue.
-              All values must be confirmed by a qualified power systems or critical-facilities engineer before any investment decision.
+              {t("calc.industrial.sections.dcWarning")}
             </p>
 
             {/* Facility parameters */}

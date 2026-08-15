@@ -152,15 +152,15 @@ export default function CommercialCalculatorPage() {
         <div className="container mx-auto max-w-5xl px-4 md:px-8">
           <div className="flex items-center gap-3 mb-3">
             <div className="bg-white/20 p-2 rounded-lg"><Calculator className="w-5 h-5" /></div>
-            <span className="text-primary-foreground/80 text-sm font-medium">Commercial Battery Storage Payback Calculator</span>
+            <span className="text-primary-foreground/80 text-sm font-medium">{t("calc.commercial.eyebrow")}</span>
           </div>
-          <h1 className="text-3xl font-bold mb-2">Commercial Battery Storage ROI</h1>
+          <h1 className="text-3xl font-bold mb-2">{t("calc.commercial.h1")}</h1>
           <p className="text-primary-foreground/80 leading-relaxed max-w-2xl">
-            Model payback, demand charge savings, peak shaving, VPP revenue, and grid upgrade avoidance for commercial energy storage projects in Finland.
+            {t("calc.commercial.description")}
           </p>
           <p className="text-primary-foreground/60 text-sm mt-3">
-            For systems above 1,000 kW, contact us for a custom analysis.{" "}
-            <Link href="/quote-request?type=commercial" className="underline">Request a BESS Proposal →</Link>
+            {t("calc.commercial.note")}{" "}
+            <Link href="/quote-request?type=commercial" className="underline">{t("calc.commercial.ctaProposal")}</Link>
           </p>
         </div>
       </section>
@@ -180,7 +180,7 @@ export default function CommercialCalculatorPage() {
           {/* Inputs */}
           <div className="lg:col-span-2 space-y-6">
             <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
-              <h2 className="font-semibold text-lg">System Parameters</h2>
+              <h2 className="font-semibold text-lg">{t("calc.commercial.sections.systemParams")}</h2>
 
               <div className="space-y-2">
                 <div className="flex justify-between"><Label className="text-sm font-medium">Battery capacity</Label><span className="text-primary font-bold">{batteryKwh} kWh</span></div>
@@ -213,7 +213,7 @@ export default function CommercialCalculatorPage() {
             </div>
 
             <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
-              <h2 className="font-semibold text-lg">Demand &amp; Grid</h2>
+              <h2 className="font-semibold text-lg">{t("calc.commercial.sections.demandGrid")}</h2>
 
               <div className="space-y-2">
                 <div className="flex justify-between"><Label className="text-sm font-medium">Current peak demand</Label><span className="text-primary font-bold">{requiredPeak} kW</span></div>
@@ -247,7 +247,7 @@ export default function CommercialCalculatorPage() {
             </div>
 
             <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
-              <h2 className="font-semibold text-lg">Solar PV</h2>
+              <h2 className="font-semibold text-lg">{t("calc.commercial.sections.solar")}</h2>
               <div className="space-y-2">
                 <div className="flex justify-between"><Label className="text-sm font-medium">Solar capacity</Label><span className="text-primary font-bold">{solarKwp > 0 ? `${solarKwp} kWp` : "None"}</span></div>
                 <Slider min={0} max={1000} step={10} value={[solarKwp]} onValueChange={([v]) => setSolarKwp(v)} />
@@ -270,20 +270,20 @@ export default function CommercialCalculatorPage() {
 
           {/* Results */}
           <div className="lg:col-span-3 space-y-5">
-            <h2 className="font-semibold text-lg">Estimated Results</h2>
+            <h2 className="font-semibold text-lg">{t("calc.commercial.sections.results")}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {result.scenarios.map(s => <ScenarioCard key={s.label} s={s} />)}
             </div>
 
             <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
-              <h3 className="font-semibold">Base Case — Benefit Breakdown</h3>
+              <h3 className="font-semibold">{t("calc.commercial.sections.baseCaseBreakdown")}</h3>
               <div className="space-y-2">
                 {[
-                  ["Spot price arbitrage", base.annualBenefit.spotArbitrageEur],
-                  ["Solar self-consumption", base.annualBenefit.solarSelfConsumptionEur],
-                  ["VPP / FCR reserve market", base.annualBenefit.vppRevenueEur],
-                  ["Demand charge reduction", base.annualBenefit.demandChargeEur],
-                  ["Grid upgrade avoided (amortised)", base.annualBenefit.gridUpgradeAvoidedEur],
+                  [t("calc.commercial.labels.spotArbitrage"),       base.annualBenefit.spotArbitrageEur],
+                  [t("calc.commercial.labels.solarSelfConsumption"),base.annualBenefit.solarSelfConsumptionEur],
+                  [t("calc.commercial.labels.vppFcrReserve"),       base.annualBenefit.vppRevenueEur],
+                  [t("calc.commercial.labels.demandChargeReduction"),base.annualBenefit.demandChargeEur],
+                  [t("calc.commercial.labels.gridUpgradeAvoided"),  base.annualBenefit.gridUpgradeAvoidedEur],
                 ].map(([label, value]) => (
                   <div key={label as string} className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="text-muted-foreground min-w-0">{label as string}</span>
@@ -293,7 +293,7 @@ export default function CommercialCalculatorPage() {
                   </div>
                 ))}
                 <div className="border-t pt-2 flex items-baseline justify-between gap-3 font-semibold">
-                  <span className="min-w-0">Total annual benefit</span>
+                  <span className="min-w-0">{t("calc.commercial.labels.totalAnnualBenefit")}</span>
                   <span className="text-primary flex-shrink-0">{currency(base.annualBenefit.totalAnnualBenefitEur)}/yr</span>
                 </div>
               </div>
@@ -302,11 +302,11 @@ export default function CommercialCalculatorPage() {
             {/* Stats — equal-height cards via items-stretch */}
             <div className="grid grid-cols-2 gap-4 items-stretch">
               <div className="bg-muted/40 border border-border rounded-xl p-4 flex flex-col items-center justify-center text-center min-h-[5.5rem]">
-                <div className="text-sm text-muted-foreground mb-1">Capacity at year 10</div>
+                <div className="text-sm text-muted-foreground mb-1">{t("calc.commercial.labels.capacityAtYear10")}</div>
                 <div className="text-xl font-bold">{result.degradedCapacityAtY10Kwh} kWh</div>
               </div>
               <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4 flex flex-col items-center justify-center text-center min-h-[5.5rem]">
-                <div className="text-sm text-muted-foreground mb-1">Cost per kWh installed</div>
+                <div className="text-sm text-muted-foreground mb-1">{t("calc.commercial.labels.costPerKwhInstalled")}</div>
                 <div className="text-xl font-bold whitespace-nowrap">{currency(installedCost / batteryKwh)}/kWh</div>
               </div>
             </div>
@@ -320,10 +320,10 @@ export default function CommercialCalculatorPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Button asChild size="lg" className="font-semibold">
-                <Link href="/quote-request?type=commercial">Request a BESS Proposal</Link>
+                <Link href="/quote-request?type=commercial">{t("calc.commercial.cta1")}</Link>
               </Button>
               <Button asChild variant="outline" size="lg" className="font-semibold">
-                <Link href="/calculators/residential">Residential Calculator</Link>
+                <Link href="/calculators/residential">{t("calc.commercial.cta2")}</Link>
               </Button>
             </div>
           </div>
@@ -332,7 +332,7 @@ export default function CommercialCalculatorPage() {
         <div className="mt-12 border-t pt-10">
           <button onClick={() => setShowFaq(!showFaq)} className="flex items-center gap-2 text-xl font-bold mb-4 hover:text-primary transition-colors">
             {showFaq ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-            How are these calculations made?
+            {t("calc.commercial.faqHeading")}
           </button>
           {showFaq && (
             <div className="space-y-3 text-sm text-muted-foreground max-w-3xl">
