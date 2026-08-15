@@ -269,6 +269,9 @@ export default function ResidentialRfqForm() {
   const tCableRoutes     = t("rfq.residential.options.cableRoutes",     { returnObjects: true }) as readonly string[];
   const tEvOptions       = t("rfq.residential.options.evOptions",       { returnObjects: true }) as readonly string[];
   const tVppOptions      = t("rfq.residential.options.vppOptions",      { returnObjects: true }) as readonly string[];
+  const tScopeOptions    = t("rfq.residential.form.step3.backup.scopeOptions", { returnObjects: true }) as string[];
+  const tSolarOptions    = t("rfq.residential.form.step4.solarOptions",         { returnObjects: true }) as string[];
+  const tGoals           = t("rfq.residential.form.step0.goals",                { returnObjects: true }) as Record<string, { title: string; desc: string }>;
 
   const activeIndices = getActiveIndices(survey.goals);
   const currentStep = activeIndices[stepIndex];
@@ -534,25 +537,25 @@ export default function ResidentialRfqForm() {
       <div className="bg-muted/30 min-h-[calc(100vh-4rem)] py-12 md:py-16">
         <div className="container mx-auto max-w-3xl px-4">
           <Button variant="ghost" asChild className="mb-6 -ml-4 text-muted-foreground hover:text-foreground">
-            <Link href="/"><ArrowLeft className="w-4 h-4 mr-2" />Back to home</Link>
+            <Link href="/"><ArrowLeft className="w-4 h-4 mr-2" />{t("rfq.residential.form.header.backToHome")}</Link>
           </Button>
 
           <div className="bg-card border border-border shadow-sm rounded-xl overflow-hidden">
             {/* Header */}
             <div className="p-8 md:p-10 border-b border-border bg-muted/10">
               <div className="inline-flex items-center gap-2 text-xs font-medium text-primary bg-primary/10 px-3 py-1 rounded-full mb-3">
-                Residential &amp; Small Business
+                {t("rfq.residential.form.header.badge")}
               </div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground mb-2">Get Installation Quotes</h1>
+              <h1 className="text-3xl font-bold tracking-tight text-foreground mb-2">{t("rfq.residential.form.header.h1")}</h1>
               <p className="text-muted-foreground leading-relaxed mb-5">
-                Tell us about your property and energy goals. Verified installers will use this to prepare accurate quotes — no site visit needed for an initial price.
+                {t("rfq.residential.form.header.description")}
               </p>
 
               {/* Progress bar (mobile-primary) */}
               <div className="space-y-2 mb-0">
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-semibold text-foreground">{tSteps[activeIndices[stepIndex]] ?? ALL_STEPS[activeIndices[stepIndex]]}</span>
-                  <span className="text-muted-foreground text-xs">Step {stepIndex + 1} of {totalVisible}</span>
+                  <span className="text-muted-foreground text-xs">{t("rfq.residential.form.header.stepOf", { current: stepIndex + 1, total: totalVisible })}</span>
                 </div>
                 <Progress value={Math.round(((stepIndex + 1) / totalVisible) * 100)} className="h-2" />
               </div>
@@ -594,22 +597,22 @@ export default function ResidentialRfqForm() {
                     <div className="flex items-start gap-3 p-4 bg-primary/5 border border-primary/20 rounded-xl text-sm">
                       <Sparkles className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-medium text-primary">Calculator results carried over</p>
+                        <p className="font-medium text-primary">{t("rfq.residential.form.snap.bannerTitle")}</p>
                         <p className="text-muted-foreground text-xs mt-0.5">
-                          We've pre-filled your goals and capacity from the calculator. You can review and edit everything below.
+                          {t("rfq.residential.form.snap.bannerSubtitle")}
                         </p>
                       </div>
                     </div>
                   )}
 
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">What are you looking to install?</h2>
-                    <p className="text-sm text-muted-foreground">Select all that apply. Your answers shape which questions follow.</p>
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step0.goalsH2")}</h2>
+                    <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step0.goalsSubtitle")}</p>
                     <div className="space-y-3">
                       {[
-                        { id: "ess", title: "Energy Storage System (ESS)", desc: "Store solar or cheap overnight electricity, reduce bills and protect against outages" },
-                        { id: "solar", title: "Solar PV panels", desc: "Generate your own electricity from the sun" },
-                        { id: "ev", title: "EV charging point", desc: "Charge your electric vehicle at home" },
+                        { id: "ess",   title: tGoals["ess"]?.title   ?? "Energy Storage System (ESS)", desc: tGoals["ess"]?.desc   ?? "Store solar or cheap overnight electricity, reduce bills and protect against outages" },
+                        { id: "solar", title: tGoals["solar"]?.title ?? "Solar PV panels",              desc: tGoals["solar"]?.desc ?? "Generate your own electricity from the sun" },
+                        { id: "ev",    title: tGoals["ev"]?.title    ?? "EV charging point",            desc: tGoals["ev"]?.desc    ?? "Charge your electric vehicle at home" },
                       ].map(goal => (
                         <div key={goal.id}
                           className={`p-4 border rounded-xl cursor-pointer transition-all ${survey.goals.includes(goal.id) ? "border-primary bg-primary/5" : "border-border hover:border-primary/40 hover:bg-muted/30"}`}
@@ -629,29 +632,29 @@ export default function ResidentialRfqForm() {
                     </div>
                     {survey.goals.length === 0 && (
                       <p className="text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
-                        Please select at least one goal to continue.
+                        {t("rfq.residential.form.step0.selectPrompt")}
                       </p>
                     )}
                   </section>
 
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Property Details <span className="text-sm font-normal text-muted-foreground">(optional — helps installers quote accurately)</span></h2>
-                    <Field label="Property Type">
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step0.propertyH2")} <span className="text-sm font-normal text-muted-foreground">({t("rfq.residential.form.step0.propertyHint")})</span></h2>
+                    <Field label={t("rfq.residential.form.step0.fields.propertyType")}>
                       <RadioGrid name="propType" value={survey.propertyType} onChange={v => set("propertyType", v)} options={PROPERTY_TYPES} labels={tPropertyTypes as string[]} cols={2} />
                     </Field>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <Field label="Build Decade">
+                      <Field label={t("rfq.residential.form.step0.fields.buildDecade")}>
                         <RadioGrid name="buildDecade" value={survey.buildDecade} onChange={v => set("buildDecade", v)} options={BUILD_DECADES} labels={tBuildDecades as string[]} cols={1} />
                       </Field>
-                      <Field label="Electrical Supply">
+                      <Field label={t("rfq.residential.form.step0.fields.electricalSupply")}>
                         <RadioGrid name="phase" value={survey.phase} onChange={v => set("phase", v)} options={PHASE_OPTIONS} labels={tPhaseOptions as string[]} cols={1} />
                       </Field>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <Field label="Main Fuse Size" hint="usually labelled on your fuse board">
+                      <Field label={t("rfq.residential.form.step0.fields.mainFuse")} hint={t("rfq.residential.form.step0.fields.mainFuseHint")}>
                         <RadioGrid name="fuse" value={survey.mainFuseA} onChange={v => set("mainFuseA", v)} options={FUSE_OPTIONS} labels={tFuseOptions as string[]} cols={2} />
                       </Field>
-                      <Field label="Annual Electricity Consumption">
+                      <Field label={t("rfq.residential.form.step0.fields.annualConsumption")}>
                         {snapPrefilled.includes("annualKwh") && survey.annualKwh && (
                           <PrefilledChip field="annualKwh" prefilled={snapPrefilled} />
                         )}
@@ -666,11 +669,11 @@ export default function ResidentialRfqForm() {
               {currentStep === 1 && (
                 <div className="space-y-6">
                   <div>
-                    <h2 className="text-lg font-semibold mb-1">Your Indicative Estimate</h2>
+                    <h2 className="text-lg font-semibold mb-1">{t("rfq.residential.form.step1.h2")}</h2>
                     <p className="text-sm text-muted-foreground">
                       {calculatorSnap
-                        ? "Based on the settings you tuned in the calculator."
-                        : "A rough estimate based on your goals. Adjust the battery size to explore different scenarios."}
+                        ? t("rfq.residential.form.step1.subtitleSnap")
+                        : t("rfq.residential.form.step1.subtitleDirect")}
                     </p>
                   </div>
 
@@ -690,13 +693,13 @@ export default function ResidentialRfqForm() {
                         {calculatorSnap.solarKwp > 0 && <span className="bg-muted px-2 py-1 rounded">Solar: {calculatorSnap.solarKwp} kWp</span>}
                         <span className="bg-muted px-2 py-1 rounded">Tariff: {calculatorSnap.tariff}</span>
                         {calculatorSnap.vpp && <span className="bg-muted px-2 py-1 rounded">VPP: included</span>}
-                        <span className="bg-primary/10 text-primary px-2 py-1 rounded font-medium">From your calculator</span>
+                        <span className="bg-primary/10 text-primary px-2 py-1 rounded font-medium">{t("rfq.residential.form.snap.fromCalculator")}</span>
                       </div>
                       <div className="border border-primary/30 bg-primary/5 rounded-xl p-4">
-                        <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">Expected annual benefit</p>
+                        <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">{t("rfq.residential.form.step1.expectedBenefit")}</p>
                         <p className="text-2xl font-bold text-primary">{currency(calculatorSnap.expectedAnnualBenefit)}<span className="text-sm ml-0.5 opacity-80">/yr</span></p>
-                        <p className="text-xs mt-1 text-muted-foreground">Estimate range: {currency(calculatorSnap.annualBenefitLower)}–{currency(calculatorSnap.annualBenefitUpper)}/yr</p>
-                        <p className="text-xs mt-1 text-muted-foreground">Expected payback <strong>{calculatorSnap.expectedPaybackYears} yrs</strong> · 10-yr net return <strong>{currency(calculatorSnap.tenYearNetReturn)}</strong></p>
+                        <p className="text-xs mt-1 text-muted-foreground">{t("rfq.residential.form.step1.estimateRange")} {currency(calculatorSnap.annualBenefitLower)}–{currency(calculatorSnap.annualBenefitUpper)}/yr</p>
+                        <p className="text-xs mt-1 text-muted-foreground">{t("rfq.residential.form.step1.expectedPayback")} <strong>{calculatorSnap.expectedPaybackYears} {t("rfq.residential.form.step1.yrs")}</strong> · {t("rfq.residential.form.step1.tenYearReturn")} <strong>{currency(calculatorSnap.tenYearNetReturn)}</strong></p>
                       </div>
                     </div>
                   ) : (
@@ -721,7 +724,7 @@ export default function ResidentialRfqForm() {
                           <div className="bg-muted/30 border border-border rounded-xl p-5 space-y-5">
                             <div className="space-y-3">
                               <div className="flex items-center justify-between">
-                                <Label className="text-sm font-medium">Battery capacity</Label>
+                                <Label className="text-sm font-medium">{t("rfq.residential.form.step1.batteryCapacity")}</Label>
                                 <span className="text-primary font-bold">{miniKwh} kWh</span>
                               </div>
                               <input type="range" min={5} max={30} step={1} value={miniKwh}
@@ -730,33 +733,33 @@ export default function ResidentialRfqForm() {
                               <div className="flex justify-between text-xs text-muted-foreground"><span>5 kWh</span><span>30 kWh</span></div>
                             </div>
                             <div className="space-y-1.5">
-                              <Label className="text-sm font-medium">Estimated installed cost (inc. VAT)</Label>
+                              <Label className="text-sm font-medium">{t("rfq.residential.form.step1.installedCost")}</Label>
                               <div className="relative">
                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
                                 <Input type="number" value={miniCost} onChange={e => setMiniCost(Number(e.target.value))}
                                   className="pl-7" min={3000} max={100000} />
                               </div>
-                              <p className="text-xs text-muted-foreground">Supplier baseline for {miniKwh} kWh: ~{currency(Math.round(baselineInstalledCostInclVat(miniKwh) / 100) * 100)} installed incl. VAT. Complex sites can cost more.</p>
+                              <p className="text-xs text-muted-foreground">{t("rfq.residential.form.step1.baselineCost", { kwh: miniKwh, cost: currency(Math.round(baselineInstalledCostInclVat(miniKwh) / 100) * 100) })}</p>
                             </div>
                           </div>
                           {miniResult && (
                             <div className="border border-primary/30 bg-primary/5 rounded-xl p-4">
-                              <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">Expected annual benefit</p>
+                              <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">{t("rfq.residential.form.step1.expectedBenefit")}</p>
                               <p className="text-2xl font-bold text-primary">{currency(miniResult.benefits.combinedAnnual.expected)}<span className="text-sm ml-0.5 opacity-80">/yr</span></p>
-                              <p className="text-xs mt-1 text-muted-foreground">Estimate range: {currency(miniResult.benefits.combinedAnnual.lower)}–{currency(miniResult.benefits.combinedAnnual.upper)}/yr</p>
-                              <p className="text-xs mt-1 text-muted-foreground">Expected payback <strong>{miniResult.financials.paybackYears.expected} yrs</strong> · 10-yr net return <strong>{currency(miniResult.financials.tenYearNetReturnEur.expected)}</strong></p>
+                              <p className="text-xs mt-1 text-muted-foreground">{t("rfq.residential.form.step1.estimateRange")} {currency(miniResult.benefits.combinedAnnual.lower)}–{currency(miniResult.benefits.combinedAnnual.upper)}/yr</p>
+                              <p className="text-xs mt-1 text-muted-foreground">{t("rfq.residential.form.step1.expectedPayback")} <strong>{miniResult.financials.paybackYears.expected} {t("rfq.residential.form.step1.yrs")}</strong> · {t("rfq.residential.form.step1.tenYearReturn")} <strong>{currency(miniResult.financials.tenYearNetReturnEur.expected)}</strong></p>
                             </div>
                           )}
                           <p className="text-xs text-muted-foreground text-center">
-                            For VPP/FCR revenue, solar, and advanced inputs —{" "}
-                            <a href="/calculators/residential" className="underline text-primary">try the full calculator</a>.
+                            {t("rfq.residential.form.step1.fullCalcLink")}{" "}
+                            <a href="/calculators/residential" className="underline text-primary">{t("rfq.residential.form.step1.fullCalcLinkText")}</a>.
                           </p>
                         </div>
                       );
                     })() : (
                       <div className="text-center py-8 text-muted-foreground text-sm">
-                        <p>You haven't selected battery storage as a goal.</p>
-                        <p className="mt-1">Estimates are shown for ESS installations. Continue to add your contact details.</p>
+                        <p>{t("rfq.residential.form.step1.noEss.line1")}</p>
+                        <p className="mt-1">{t("rfq.residential.form.step1.noEss.line2")}</p>
                       </div>
                     )
                   )}
@@ -767,32 +770,32 @@ export default function ResidentialRfqForm() {
               {currentStep === 2 && (
                 <div className="space-y-6">
                   <div>
-                    <h2 className="text-lg font-semibold mb-1">Your Contact Details</h2>
-                    <p className="text-sm text-muted-foreground">Used to confirm your quote and contact you with any questions. You'll create a free account to submit and track your quotes at the final step.</p>
+                    <h2 className="text-lg font-semibold mb-1">{t("rfq.residential.form.step2.h2")}</h2>
+                    <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step2.subtitle")}</p>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Field label="Name or Company Name *">
-                      <Input value={survey.nameOrCompany} onChange={e => set("nameOrCompany", e.target.value)} placeholder="e.g. Matti Meikäläinen or Kiinteistö Oy" />
+                    <Field label={t("rfq.residential.form.step2.fields.nameOrCompany")}>
+                      <Input value={survey.nameOrCompany} onChange={e => set("nameOrCompany", e.target.value)} placeholder={t("rfq.residential.form.step2.placeholders.nameOrCompany")} />
                     </Field>
-                    <Field label="Contact Name" hint="if different from above">
-                      <Input value={survey.contactName} onChange={e => set("contactName", e.target.value)} placeholder="Contact person" />
+                    <Field label={t("rfq.residential.form.step2.fields.contactName")} hint={t("rfq.residential.form.step2.fields.contactNameHint")}>
+                      <Input value={survey.contactName} onChange={e => set("contactName", e.target.value)} placeholder={t("rfq.residential.form.step2.placeholders.contactName")} />
                     </Field>
-                    <Field label="Email Address *">
-                      <Input type="email" value={survey.email} onChange={e => set("email", e.target.value)} placeholder="email@example.fi" />
+                    <Field label={t("rfq.residential.form.step2.fields.email")}>
+                      <Input type="email" value={survey.email} onChange={e => set("email", e.target.value)} placeholder={t("rfq.residential.form.step2.placeholders.email")} />
                     </Field>
-                    <Field label="Phone *">
-                      <Input type="tel" value={survey.phone} onChange={e => set("phone", e.target.value)} placeholder="+358 40 123 4567" />
+                    <Field label={t("rfq.residential.form.step2.fields.phone")}>
+                      <Input type="tel" value={survey.phone} onChange={e => set("phone", e.target.value)} placeholder={t("rfq.residential.form.step2.placeholders.phone")} />
                     </Field>
-                    <Field label="Postcode">
-                      <Input value={survey.postcode} onChange={e => set("postcode", e.target.value)} placeholder="e.g. 00100" />
+                    <Field label={t("rfq.residential.form.step2.fields.postcode")}>
+                      <Input value={survey.postcode} onChange={e => set("postcode", e.target.value)} placeholder={t("rfq.residential.form.step2.placeholders.postcode")} />
                     </Field>
-                    <Field label="Municipality / Town *">
-                      <Input value={survey.municipality} onChange={e => set("municipality", e.target.value)} placeholder="e.g. Helsinki" />
+                    <Field label={t("rfq.residential.form.step2.fields.municipality")}>
+                      <Input value={survey.municipality} onChange={e => set("municipality", e.target.value)} placeholder={t("rfq.residential.form.step2.placeholders.municipality")} />
                     </Field>
                   </div>
                   <div className="bg-muted/30 border border-border rounded-lg px-4 py-3 text-xs text-muted-foreground">
                     <Info className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />
-                    Your details are only shared with invited, verified installers to enable accurate quote preparation.
+                    {t("rfq.residential.form.step2.privacyNote")}
                   </div>
                 </div>
               )}
@@ -801,8 +804,8 @@ export default function ResidentialRfqForm() {
               {currentStep === 3 && (
                 <div className="space-y-8">
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Battery Storage Capacity</h2>
-                    <p className="text-sm text-muted-foreground">Select the approximate battery capacity you'd like. Installers will confirm sizing based on your usage and site survey.</p>
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step3.capacity.h2")}</h2>
+                    <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step3.capacity.subtitle")}</p>
                     {snapPrefilled.includes("essCapacityKwh") && survey.essCapacityKwh && (
                       <PrefilledChip field="essCapacityKwh" prefilled={snapPrefilled} />
                     )}
@@ -810,26 +813,27 @@ export default function ResidentialRfqForm() {
                   </section>
 
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Grid-Outage Backup</h2>
-                    <p className="text-sm text-muted-foreground">Do you want the battery to keep essential loads running during a power cut?</p>
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step3.backup.h2")}</h2>
+                    <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step3.backup.subtitle")}</p>
                     <RadioGrid name="backup" value={survey.backupWanted} onChange={v => set("backupWanted", v)} options={BACKUP_OPTIONS} labels={tBackupOptions as string[]} cols={1} />
                     {survey.backupWanted === "Yes — I want backup power" && (
                       <div className="space-y-4 mt-2 p-4 bg-muted/20 border border-border/50 rounded-xl">
-                        <Field label="What do you want to back up?">
+                        <Field label={t("rfq.residential.form.step3.backup.scopeLabel")}>
                           <RadioGrid name="backupScope" value={survey.backupScope} onChange={v => set("backupScope", v)}
-                            options={["Essential circuits only (lighting, fridge, sockets)", "Whole home / building"]} cols={1} />
+                            options={["Essential circuits only (lighting, fridge, sockets)", "Whole home / building"]}
+                            labels={tScopeOptions} cols={1} />
                         </Field>
-                        <Field label="Key loads to power during an outage" hint="optional">
+                        <Field label={t("rfq.residential.form.step3.backup.keyLoadsLabel")} hint={t("rfq.residential.form.step3.backup.keyLoadsHint")}>
                           <Input value={survey.backupKeyLoads} onChange={e => set("backupKeyLoads", e.target.value)}
-                            placeholder="e.g. fridge, lights, boiler, home office, medical equipment" />
+                            placeholder={t("rfq.residential.form.step3.backup.keyLoadsPlaceholder")} />
                         </Field>
                       </div>
                     )}
                   </section>
 
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Preferred ESS Location</h2>
-                    <p className="text-sm text-muted-foreground">Where in or around your property do you envisage the battery system being installed?</p>
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step3.location.h2")}</h2>
+                    <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step3.location.subtitle")}</p>
                     <RadioGrid name="essLoc" value={survey.essLocation} onChange={v => set("essLocation", v)} options={ESS_LOCATIONS} labels={tEssLocations as string[]} cols={2} />
                   </section>
                 </div>
@@ -839,29 +843,30 @@ export default function ResidentialRfqForm() {
               {currentStep === 4 && (
                 <div className="space-y-8">
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Do you already have solar panels?</h2>
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step4.questionH2")}</h2>
                     <RadioGrid name="existingSolar" value={survey.hasExistingSolar} onChange={v => set("hasExistingSolar", v)}
-                      options={["Yes — I have an existing system", "No — I want new solar installed"]} cols={1} />
+                      options={["Yes — I have an existing system", "No — I want new solar installed"]}
+                      labels={tSolarOptions} cols={1} />
                   </section>
 
                   {survey.hasExistingSolar === "Yes — I have an existing system" && (
                     <section className="space-y-5 p-5 bg-muted/20 border border-border/50 rounded-xl">
-                      <h3 className="font-semibold">Existing Solar System Details</h3>
-                      <Field label="Panel capacity (kW)" hint="usually on your inverter or system documentation">
+                      <h3 className="font-semibold">{t("rfq.residential.form.step4.existing.h3")}</h3>
+                      <Field label={t("rfq.residential.form.step4.existing.capacityLabel")} hint={t("rfq.residential.form.step4.existing.capacityHint")}>
                         <RadioGrid name="existKw" value={survey.existingSolarKw} onChange={v => set("existingSolarKw", v)} options={SOLAR_KW as unknown as string[]} cols={4} />
                       </Field>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field label="Number of panels" hint="if known">
-                          <Input value={survey.existingPanelCount} onChange={e => set("existingPanelCount", e.target.value)} placeholder="e.g. 20 or Not sure" />
+                        <Field label={t("rfq.residential.form.step4.existing.panelCountLabel")} hint={t("rfq.residential.form.step4.existing.panelCountHint")}>
+                          <Input value={survey.existingPanelCount} onChange={e => set("existingPanelCount", e.target.value)} placeholder={t("rfq.residential.form.step4.existing.placeholders.panelCount")} />
                         </Field>
-                        <Field label="Inverter brand and model" hint="if known">
-                          <Input value={survey.existingInverterModel} onChange={e => set("existingInverterModel", e.target.value)} placeholder="e.g. Fronius Symo 10.0-3-M" />
+                        <Field label={t("rfq.residential.form.step4.existing.inverterLabel")} hint={t("rfq.residential.form.step4.existing.inverterHint")}>
+                          <Input value={survey.existingInverterModel} onChange={e => set("existingInverterModel", e.target.value)} placeholder={t("rfq.residential.form.step4.existing.placeholders.inverter")} />
                         </Field>
-                        <Field label="Year installed">
-                          <Input value={survey.existingInstallYear} onChange={e => set("existingInstallYear", e.target.value)} placeholder="e.g. 2019 or Not sure" />
+                        <Field label={t("rfq.residential.form.step4.existing.yearLabel")}>
+                          <Input value={survey.existingInstallYear} onChange={e => set("existingInstallYear", e.target.value)} placeholder={t("rfq.residential.form.step4.existing.placeholders.year")} />
                         </Field>
                       </div>
-                      <Field label="Existing inverter preference">
+                      <Field label={t("rfq.residential.form.step4.existing.preferenceLabel")}>
                         <RadioGrid name="inverterDec" value={survey.existingInverterDecision} onChange={v => set("existingInverterDecision", v)} options={INVERTER_DECISIONS} labels={tInverterDecs as string[]} cols={1} />
                       </Field>
                     </section>
@@ -869,27 +874,27 @@ export default function ResidentialRfqForm() {
 
                   {survey.hasExistingSolar === "No — I want new solar installed" && (
                     <section className="space-y-5 p-5 bg-muted/20 border border-border/50 rounded-xl">
-                      <h3 className="font-semibold">New Solar — Roof Details</h3>
+                      <h3 className="font-semibold">{t("rfq.residential.form.step4.new.h3")}</h3>
                       <section className="space-y-4">
-                        <h3 className="font-semibold">Preferred Solar Capacity</h3>
-                        <p className="text-sm text-muted-foreground">What solar capacity are you looking for? Installers will confirm sizing based on your roof.</p>
+                        <h3 className="font-semibold">{t("rfq.residential.form.step4.new.capacityH3")}</h3>
+                        <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step4.new.capacitySubtitle")}</p>
                         <RadioGrid name="newSolarKw" value={survey.newSolarDesiredKw} onChange={v => set("newSolarDesiredKw", v)} options={SOLAR_KW as unknown as string[]} cols={4} />
                       </section>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <Field label="Roof type">
+                        <Field label={t("rfq.residential.form.step4.new.roofTypeLabel")}>
                           <RadioGrid name="roofType" value={survey.roofType} onChange={v => set("roofType", v)} options={ROOF_TYPES} labels={tRoofTypes as string[]} cols={1} />
                         </Field>
-                        <Field label="Number of storeys">
+                        <Field label={t("rfq.residential.form.step4.new.storeysLabel")}>
                           <RadioGrid name="storeys" value={survey.roofStoreys} onChange={v => set("roofStoreys", v)} options={ROOF_STOREYS} labels={tRoofStoreys as string[]} cols={1} />
                         </Field>
-                        <Field label="Primary roof orientation">
+                        <Field label={t("rfq.residential.form.step4.new.orientationLabel")}>
                           <RadioGrid name="orient" value={survey.roofOrientation} onChange={v => set("roofOrientation", v)} options={ORIENTATIONS} labels={tOrientations as string[]} cols={1} />
                         </Field>
-                        <Field label="Shading">
+                        <Field label={t("rfq.residential.form.step4.new.shadingLabel")}>
                           <RadioGrid name="shading" value={survey.roofShading} onChange={v => set("roofShading", v)} options={SHADING} labels={tShading as string[]} cols={1} />
                         </Field>
                       </div>
-                      <Field label="Roof obstructions" hint="select all that apply">
+                      <Field label={t("rfq.residential.form.step4.new.obstructionsLabel")} hint={t("rfq.residential.form.step4.new.obstructionsHint")}>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
                           {OBSTRUCTIONS.map((obs, i) => (
                             <label key={obs} className={`flex items-center gap-2 p-2.5 border rounded-lg cursor-pointer text-sm transition-colors
@@ -911,21 +916,21 @@ export default function ResidentialRfqForm() {
                 <div className="space-y-8">
                   {survey.goals.includes("ess") && (
                     <section className="space-y-4">
-                      <h2 className="text-lg font-semibold">ESS to Main Fuse Board Distance</h2>
-                      <p className="text-sm text-muted-foreground">Approximate cable distance from where the battery will be installed to your main fuse board.</p>
+                      <h2 className="text-lg font-semibold">{t("rfq.residential.form.step5.essBoardH2")}</h2>
+                      <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step5.essBoardSubtitle")}</p>
                       <RadioGrid name="essDist" value={survey.essToBoardDistance} onChange={v => set("essToBoardDistance", v)} options={CABLE_DISTANCES} labels={tCableDistances as string[]} cols={3} />
                     </section>
                   )}
                   {survey.goals.includes("solar") && (
                     <section className="space-y-4">
-                      <h2 className="text-lg font-semibold">ESS to Solar Fuse Board Distance</h2>
-                      <p className="text-sm text-muted-foreground">If your solar system has a separate fuse board or AC isolator, approximate distance from the battery to that board.</p>
+                      <h2 className="text-lg font-semibold">{t("rfq.residential.form.step5.solarBoardH2")}</h2>
+                      <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step5.solarBoardSubtitle")}</p>
                       <RadioGrid name="solarDist" value={survey.essToSolarBoardDistance} onChange={v => set("essToSolarBoardDistance", v)} options={CABLE_DISTANCES} labels={tCableDistances as string[]} cols={3} />
                     </section>
                   )}
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Cable Route Complexity</h2>
-                    <p className="text-sm text-muted-foreground">Describe the likely path cables will need to follow.</p>
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step5.cableRouteH2")}</h2>
+                    <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step5.cableRouteSubtitle")}</p>
                     <RadioGrid name="cableRoute" value={survey.cableRouteComplexity} onChange={v => set("cableRouteComplexity", v)} options={CABLE_ROUTES} labels={tCableRoutes as string[]} cols={1} />
                   </section>
                 </div>
@@ -935,35 +940,35 @@ export default function ResidentialRfqForm() {
               {currentStep === 6 && (
                 <div className="space-y-8">
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">EV Charging</h2>
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step6.evH2")}</h2>
                     <RadioGrid name="ev" value={survey.evCharging} onChange={v => set("evCharging", v)} options={EV_OPTIONS} labels={tEvOptions as string[]} cols={1} />
                   </section>
                   <section className="space-y-4">
                     <div className="flex items-center gap-2">
-                      <h2 className="text-lg font-semibold">Earn from Your Battery</h2>
+                      <h2 className="text-lg font-semibold">{t("rfq.residential.form.step6.earnH2")}</h2>
                       <a href="/knowledge/vpp-demand-response" target="_blank" rel="noopener noreferrer"
                         title="Learn about VPP, demand response and Finnish grid services"
                         className="text-muted-foreground hover:text-primary transition-colors flex-shrink-0">
                         <Info className="w-4 h-4" />
                       </a>
                     </div>
-                    <p className="text-sm text-muted-foreground">Your battery can participate in Virtual Power Plant (VPP) programmes, selling stored energy to the grid during peak demand — earning you revenue.</p>
+                    <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step6.earnSubtitle")}</p>
                     {snapPrefilled.includes("vppInterest") && survey.vppInterest && (
                       <PrefilledChip field="vppInterest" prefilled={snapPrefilled} />
                     )}
                     <RadioGrid name="vpp" value={survey.vppInterest} onChange={v => set("vppInterest", v)} options={VPP_OPTIONS} labels={tVppOptions as string[]} cols={1} />
                   </section>
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Access &amp; Constraints</h2>
-                    <p className="text-sm text-muted-foreground">Note anything that might affect installation — parking restrictions, steep stairs, narrow access, building management rules, etc.</p>
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step6.accessH2")}</h2>
+                    <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step6.accessSubtitle")}</p>
                     <Textarea value={survey.accessNotes} onChange={e => set("accessNotes", e.target.value)}
-                      placeholder="e.g. No parking on street — driveway available. Steep internal stairs to utility room. Building requires HOA notification."
+                      placeholder={t("rfq.residential.form.step6.accessPlaceholder")}
                       className="min-h-28 resize-y" />
                   </section>
                   <section className="space-y-4">
-                    <h2 className="text-lg font-semibold">Anything Else? <span className="text-sm font-normal text-muted-foreground">(optional)</span></h2>
+                    <h2 className="text-lg font-semibold">{t("rfq.residential.form.step6.anythingElseH2")} <span className="text-sm font-normal text-muted-foreground">({t("rfq.residential.form.step6.anythingElseHint")})</span></h2>
                     <Textarea value={survey.additionalNotes} onChange={e => set("additionalNotes", e.target.value)}
-                      placeholder="Any other details, preferences, questions, or context for the installers..."
+                      placeholder={t("rfq.residential.form.step6.anythingElsePlaceholder")}
                       className="min-h-24 resize-y" />
                   </section>
                 </div>
@@ -973,9 +978,9 @@ export default function ResidentialRfqForm() {
               {currentStep === 7 && (
                 <div className="space-y-8">
                   <div>
-                    <h2 className="text-lg font-semibold mb-1">Documents &amp; Photos</h2>
+                    <h2 className="text-lg font-semibold mb-1">{t("rfq.residential.form.step7.h2")}</h2>
                     <p className="text-sm text-muted-foreground">
-                      All files are stored securely and shared only with invited, verified installers. Uploading photos helps installers quote accurately without a site visit — but everything here is optional.
+                      {t("rfq.residential.form.step7.subtitle")}
                     </p>
                   </div>
 
@@ -987,8 +992,8 @@ export default function ResidentialRfqForm() {
                       {survey.billsUploadLater && <CheckCircle2 className="w-3 h-3 text-primary-foreground" />}
                     </div>
                     <div>
-                      <p className="font-medium text-sm">I'll upload documents later</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Skip this step now — you can send documents directly to your assigned installer after quotes are received.</p>
+                      <p className="font-medium text-sm">{t("rfq.residential.form.step7.uploadLaterTitle")}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{t("rfq.residential.form.step7.uploadLaterSubtitle")}</p>
                     </div>
                   </div>
 
@@ -996,8 +1001,8 @@ export default function ResidentialRfqForm() {
                     <>
                       {/* Electricity bills */}
                       <section className="space-y-3">
-                        <h3 className="text-base font-semibold">Electricity Bills <span className="text-sm font-normal text-muted-foreground">(optional — up to 12)</span></h3>
-                        <p className="text-sm text-muted-foreground">Upload recent bills so installers can see your tariff, usage history and consumption profile.</p>
+                        <h3 className="text-base font-semibold">{t("rfq.residential.form.step7.bills.h3")} <span className="text-sm font-normal text-muted-foreground">({t("rfq.residential.form.step7.bills.hint")})</span></h3>
+                        <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step7.bills.subtitle")}</p>
                         <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-3 text-sm text-blue-800 dark:text-blue-200">
                           <span className="font-medium">💡 Tip:</span> Have multiple PDF bills?{" "}
                           <a href="https://www.ilovepdf.com/merge_pdf" target="_blank" rel="noopener noreferrer" className="underline font-medium hover:opacity-80">
@@ -1021,7 +1026,7 @@ export default function ResidentialRfqForm() {
                           <button onClick={() => setVisibleBills(v => Math.min(12, v + 1))}
                             className="flex items-center gap-2 text-sm text-primary hover:text-primary/80 transition-colors mt-1">
                             <Plus className="w-4 h-4" />
-                            Add another electricity bill
+                            {t("rfq.residential.form.step7.bills.addAnother")}
                           </button>
                         )}
                       </section>
@@ -1029,8 +1034,8 @@ export default function ResidentialRfqForm() {
                       {/* ESS location photos */}
                       {survey.goals.includes("ess") && (
                         <section className="space-y-3">
-                          <h3 className="text-base font-semibold">ESS Location Photos <span className="text-sm font-normal text-muted-foreground">(optional — up to 6)</span></h3>
-                          <p className="text-sm text-muted-foreground">Include different angles and any space or ventilation constraints.</p>
+                          <h3 className="text-base font-semibold">{t("rfq.residential.form.step7.essPhotos.h3")} <span className="text-sm font-normal text-muted-foreground">({t("rfq.residential.form.step7.essPhotos.hint")})</span></h3>
+                          <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step7.essPhotos.subtitle")}</p>
                           <div className="space-y-2">
                             {Array.from({ length: 6 }, (_, i) => {
                               const slotId = `ess_location_${i + 1}`;
@@ -1049,7 +1054,7 @@ export default function ResidentialRfqForm() {
                       {/* Solar photos */}
                       {survey.goals.includes("solar") && survey.hasExistingSolar === "Yes — I have an existing system" && (
                         <section className="space-y-3">
-                          <h3 className="text-base font-semibold">Solar System Photos <span className="text-sm font-normal text-muted-foreground">(optional but helpful)</span></h3>
+                          <h3 className="text-base font-semibold">{t("rfq.residential.form.step7.solarPhotos.h3")} <span className="text-sm font-normal text-muted-foreground">({t("rfq.residential.form.step7.solarPhotos.hint")})</span></h3>
                           <div className="space-y-2">
                             <UploadSlot slotId="solar_fuseboard" label="Solar fuse board / AC isolator"
                               attached={attachments.find(a => a.slotId === "solar_fuseboard")}
@@ -1069,7 +1074,7 @@ export default function ResidentialRfqForm() {
 
                       {survey.goals.includes("solar") && survey.hasExistingSolar === "No — I want new solar installed" && (
                         <section className="space-y-3">
-                          <h3 className="text-base font-semibold">Roof / Property Photos <span className="text-sm font-normal text-muted-foreground">(optional but very helpful)</span></h3>
+                          <h3 className="text-base font-semibold">{t("rfq.residential.form.step7.roofPhotos.h3")} <span className="text-sm font-normal text-muted-foreground">({t("rfq.residential.form.step7.roofPhotos.hint")})</span></h3>
                           <div className="space-y-2">
                             <UploadSlot slotId="roof_photo" label="Roof / aerial view"
                               attached={attachments.find(a => a.slotId === "roof_photo")}
@@ -1085,7 +1090,7 @@ export default function ResidentialRfqForm() {
 
                       {/* Fuse board & meter */}
                       <section className="space-y-3">
-                        <h3 className="text-base font-semibold">Fuse Board &amp; Meter <span className="text-sm font-normal text-muted-foreground">(optional — helps installers plan cabling)</span></h3>
+                        <h3 className="text-base font-semibold">{t("rfq.residential.form.step7.fuseBoard.h3")} <span className="text-sm font-normal text-muted-foreground">({t("rfq.residential.form.step7.fuseBoard.hint")})</span></h3>
                         <div className="space-y-2">
                           <UploadSlot slotId="fuseboard" label="Main fuse board / consumer unit (inside)"
                             attached={attachments.find(a => a.slotId === "fuseboard")}
@@ -1100,7 +1105,7 @@ export default function ResidentialRfqForm() {
 
                       {/* Extra photos */}
                       <section className="space-y-3">
-                        <h3 className="text-base font-semibold">Additional Photos <span className="text-sm font-normal text-muted-foreground">(optional)</span></h3>
+                        <h3 className="text-base font-semibold">{t("rfq.residential.form.step7.extraPhotos.h3")} <span className="text-sm font-normal text-muted-foreground">({t("rfq.residential.form.step7.extraPhotos.hint")})</span></h3>
                         <div className="space-y-2">
                           <UploadSlot slotId="photo_extra_1" label="Additional photo 1"
                             attached={attachments.find(a => a.slotId === "photo_extra_1")}
@@ -1129,35 +1134,35 @@ export default function ResidentialRfqForm() {
                 return (
                   <div className="space-y-6">
                     <div>
-                      <h2 className="text-lg font-semibold mb-1">Your Project at a Glance</h2>
-                      <p className="text-sm text-muted-foreground">A summary of what you've told us. Installers will refine sizing after reviewing your full specification.</p>
+                      <h2 className="text-lg font-semibold mb-1">{t("rfq.residential.form.step8.h2")}</h2>
+                      <p className="text-sm text-muted-foreground">{t("rfq.residential.form.step8.subtitle")}</p>
                     </div>
 
                     {/* Indicative estimate disclaimer */}
                     <div className="flex items-start gap-3 p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300">
                       <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
                       <p>
-                        <strong>Indicative estimates only — not a quote.</strong> These figures are for planning purposes based on your inputs and published Finnish market data. Actual results will vary. Installers will provide formal pricing in their sealed installation quotes.
+                        <strong>{t("rfq.residential.form.step8.disclaimerLabel")}</strong> {t("rfq.residential.form.step8.disclaimer")}
                       </p>
                     </div>
 
                     {/* Goals summary */}
                     <div className="border border-border rounded-xl overflow-hidden">
                       <div className="px-4 py-2.5 bg-muted/40 border-b border-border">
-                        <p className="text-sm font-semibold">What you're installing</p>
+                        <p className="text-sm font-semibold">{t("rfq.residential.form.step8.installing.h3")}</p>
                       </div>
                       <div className="p-4 space-y-2">
                         {survey.goals.includes("ess") && (
                           <div className="flex items-center gap-2.5 text-sm">
                             <CheckCircle2 className="w-4 h-4 text-primary flex-shrink-0" />
-                            <span>Energy Storage System (ESS)</span>
+                            <span>{tGoals["ess"]?.title ?? "Energy Storage System (ESS)"}</span>
                             {survey.essCapacityKwh && <span className="text-muted-foreground">— {survey.essCapacityKwh.split(" (")[0]}</span>}
                           </div>
                         )}
                         {survey.goals.includes("solar") && (
                           <div className="flex items-center gap-2.5 text-sm">
                             <CheckCircle2 className="w-4 h-4 text-primary flex-shrink-0" />
-                            <span>Solar PV</span>
+                            <span>{tGoals["solar"]?.title ?? "Solar PV"}</span>
                             {(survey.existingSolarKw || survey.newSolarDesiredKw) && (
                               <span className="text-muted-foreground">— {survey.hasExistingSolar === "Yes — I have an existing system" ? `existing ${survey.existingSolarKw}` : `new ${survey.newSolarDesiredKw}`}</span>
                             )}
@@ -1166,11 +1171,11 @@ export default function ResidentialRfqForm() {
                         {survey.goals.includes("ev") && (
                           <div className="flex items-center gap-2.5 text-sm">
                             <CheckCircle2 className="w-4 h-4 text-primary flex-shrink-0" />
-                            <span>EV Charging</span>
+                            <span>{tGoals["ev"]?.title ?? "EV Charging"}</span>
                           </div>
                         )}
                         {survey.municipality && (
-                          <p className="text-xs text-muted-foreground mt-1">Location: {survey.municipality}{survey.postcode ? `, ${survey.postcode}` : ""}</p>
+                          <p className="text-xs text-muted-foreground mt-1">{t("rfq.residential.form.step8.installing.location")}: {survey.municipality}{survey.postcode ? `, ${survey.postcode}` : ""}</p>
                         )}
                       </div>
                     </div>
@@ -1179,25 +1184,25 @@ export default function ResidentialRfqForm() {
                     {hasEstimate && (
                       <div className="border border-border rounded-xl overflow-hidden">
                         <div className="px-4 py-2.5 bg-muted/40 border-b border-border flex items-center justify-between">
-                          <p className="text-sm font-semibold">Indicative financial estimate</p>
-                          <span className="text-xs text-muted-foreground bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded">Estimate — not a quote</span>
+                          <p className="text-sm font-semibold">{t("rfq.residential.form.step8.financials.h3")}</p>
+                          <span className="text-xs text-muted-foreground bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded">{t("rfq.residential.form.step8.financials.badge")}</span>
                         </div>
                         <div className="p-4 space-y-3">
                           {calculatorSnap ? (
                             <div className="border border-primary/30 bg-primary/5 rounded-xl p-4">
-                              <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">Expected annual benefit</p>
+                              <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">{t("rfq.residential.form.step1.expectedBenefit")}</p>
                               <p className="text-xl font-bold text-primary">~{currency(calculatorSnap.expectedAnnualBenefit)}<span className="text-xs ml-0.5 opacity-80">/yr</span></p>
-                              <p className="text-xs mt-0.5 text-muted-foreground">Estimate range: {currency(calculatorSnap.annualBenefitLower)}–{currency(calculatorSnap.annualBenefitUpper)}/yr · Expected payback ~{calculatorSnap.expectedPaybackYears} yrs</p>
+                              <p className="text-xs mt-0.5 text-muted-foreground">{t("rfq.residential.form.step1.estimateRange")} {currency(calculatorSnap.annualBenefitLower)}–{currency(calculatorSnap.annualBenefitUpper)}/yr · Expected payback ~{calculatorSnap.expectedPaybackYears} {t("rfq.residential.form.step1.yrs")}</p>
                             </div>
                           ) : recResult && (
                             <div className="border border-primary/30 bg-primary/5 rounded-xl p-4">
-                              <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">Expected annual benefit</p>
+                              <p className="text-xs font-semibold uppercase tracking-widest mb-1 text-primary">{t("rfq.residential.form.step1.expectedBenefit")}</p>
                               <p className="text-xl font-bold text-primary">~{currency(recResult.benefits.combinedAnnual.expected)}<span className="text-xs ml-0.5 opacity-80">/yr</span></p>
-                              <p className="text-xs mt-0.5 text-muted-foreground">Estimate range: {currency(recResult.benefits.combinedAnnual.lower)}–{currency(recResult.benefits.combinedAnnual.upper)}/yr · Expected payback ~{recResult.financials.paybackYears.expected} yrs</p>
+                              <p className="text-xs mt-0.5 text-muted-foreground">{t("rfq.residential.form.step1.estimateRange")} {currency(recResult.benefits.combinedAnnual.lower)}–{currency(recResult.benefits.combinedAnnual.upper)}/yr · Expected payback ~{recResult.financials.paybackYears.expected} {t("rfq.residential.form.step1.yrs")}</p>
                             </div>
                           )}
                           <p className="text-xs text-muted-foreground">
-                            Based on {calculatorSnap ? "your calculator settings" : `a ${kwh} kWh battery, Fingrid 2024 spot data, and Finnish electricity market assumptions`}. Figures use the existing Procura ESS engine — <a href="/calculators/residential" target="_blank" className="underline">full methodology</a>.
+                            {t("rfq.residential.form.step8.basedOn")} — <a href="/calculators/residential" target="_blank" className="underline">{t("rfq.residential.form.step8.methodology")}</a>.
                           </p>
                         </div>
                       </div>
@@ -1205,21 +1210,21 @@ export default function ResidentialRfqForm() {
 
                     {!hasEstimate && survey.goals.includes("ess") && (
                       <div className="text-center py-6 text-muted-foreground text-sm bg-muted/20 rounded-xl border border-border">
-                        <p>Indicative estimate not available — select a battery capacity in the Battery Storage step to see one.</p>
+                        <p>{t("rfq.residential.form.step8.noEstimate")}</p>
                       </div>
                     )}
 
                     {/* VPP note */}
                     {survey.vppInterest.startsWith("Yes") && (
                       <div className="p-4 bg-primary/5 border border-primary/20 rounded-xl text-sm">
-                        <p className="font-medium text-primary mb-1">VPP / FCR participation noted</p>
-                        <p className="text-muted-foreground text-xs">Your interest in earning from your battery via the Finnish reserve market (FCR/VPP) will be shared with installers. They can advise on eligible aggregator programmes available to you.</p>
+                        <p className="font-medium text-primary mb-1">{t("rfq.residential.form.step8.vpp.title")}</p>
+                        <p className="text-muted-foreground text-xs">{t("rfq.residential.form.step8.vpp.desc")}</p>
                       </div>
                     )}
 
                     <div className="bg-muted/30 border border-border rounded-xl p-4 text-sm text-muted-foreground">
-                      <p className="font-medium text-foreground mb-1">What happens after you submit?</p>
-                      <p>Our team reviews your specification, then invites verified local installers to prepare sealed, competitive installation quotes. You'll be notified by email when quotes are ready to view in your portal.</p>
+                      <p className="font-medium text-foreground mb-1">{t("rfq.residential.form.step8.next.title")}</p>
+                      <p>{t("rfq.residential.form.step8.next.desc")}</p>
                     </div>
                   </div>
                 );
@@ -1228,12 +1233,12 @@ export default function ResidentialRfqForm() {
               {/* ── Step 9: Review & Submit ── */}
               {currentStep === 9 && (
                 <div className="space-y-6">
-                  <h2 className="text-lg font-semibold">Review Your Project Specification</h2>
+                  <h2 className="text-lg font-semibold">{t("rfq.residential.form.step9.h2")}</h2>
                   <p className="text-sm text-muted-foreground">
-                    This summary will be shared with invited installers so they can prepare accurate, like-for-like quotes. Please review before submitting.
+                    {t("rfq.residential.form.step9.subtitle")}
                   </p>
 
-                  <SummarySection title="Contact & Property">
+                  <SummarySection title={t("rfq.residential.form.step9.sections.contact")}>
                     <SR label="Name / Company" value={survey.nameOrCompany} />
                     {survey.contactName && <SR label="Contact" value={survey.contactName} />}
                     <SR label="Email" value={survey.email} />
@@ -1246,12 +1251,12 @@ export default function ResidentialRfqForm() {
                     {survey.annualKwh && <SR label="Annual Use" value={survey.annualKwh} />}
                   </SummarySection>
 
-                  <SummarySection title="Goals">
-                    <SR label="Installing" value={survey.goals.map(g => ({ ess: "Energy Storage System (ESS)", solar: "Solar PV", ev: "EV Charging" }[g]!)).filter(Boolean).join(", ")} />
+                  <SummarySection title={t("rfq.residential.form.step9.sections.goals")}>
+                    <SR label={t("rfq.residential.form.step9.labels.installing")} value={survey.goals.map(g => ({ ess: tGoals["ess"]?.title ?? "Energy Storage System (ESS)", solar: tGoals["solar"]?.title ?? "Solar PV", ev: tGoals["ev"]?.title ?? "EV Charging" }[g]!)).filter(Boolean).join(", ")} />
                   </SummarySection>
 
                   {survey.goals.includes("ess") && (
-                    <SummarySection title="Battery Storage (ESS)">
+                    <SummarySection title={t("rfq.residential.form.step9.sections.battery")}>
                       {survey.essCapacityKwh && <SR label="Capacity" value={survey.essCapacityKwh} />}
                       {survey.backupWanted && <SR label="Grid Backup" value={survey.backupWanted} />}
                       {survey.backupWanted === "Yes — I want backup power" && survey.backupScope && <SR label="Backup Scope" value={survey.backupScope} />}
@@ -1261,7 +1266,7 @@ export default function ResidentialRfqForm() {
                   )}
 
                   {survey.goals.includes("solar") && (
-                    <SummarySection title="Solar PV">
+                    <SummarySection title={t("rfq.residential.form.step9.sections.solar")}>
                       {survey.hasExistingSolar === "Yes — I have an existing system" ? (
                         <>
                           <SR label="Existing Solar" value="Yes" />
@@ -1286,14 +1291,14 @@ export default function ResidentialRfqForm() {
                   )}
 
                   {(survey.goals.includes("ess") || survey.goals.includes("solar")) && (
-                    <SummarySection title="Cabling & Distances">
+                    <SummarySection title={t("rfq.residential.form.step9.sections.cabling")}>
                       {survey.essToBoardDistance && <SR label="ESS → Main Board" value={survey.essToBoardDistance} />}
                       {survey.essToSolarBoardDistance && <SR label="ESS → Solar Board" value={survey.essToSolarBoardDistance} />}
                       {survey.cableRouteComplexity && <SR label="Cable Route" value={survey.cableRouteComplexity} />}
                     </SummarySection>
                   )}
 
-                  <SummarySection title="EV, Revenue & Access">
+                  <SummarySection title={t("rfq.residential.form.step9.sections.evRevenue")}>
                     {survey.evCharging && <SR label="EV Charging" value={survey.evCharging} />}
                     {survey.vppInterest && <SR label="Grid Revenue" value={survey.vppInterest} />}
                     {survey.accessNotes && <SR label="Access Notes" value={survey.accessNotes} />}
@@ -1309,26 +1314,26 @@ export default function ResidentialRfqForm() {
 
                   {survey.billsUploadLater && attachments.length === 0 && (
                     <div className="p-3 bg-muted/30 border border-border rounded-lg text-xs text-muted-foreground">
-                      No documents uploaded — you chose to upload later. You can send documents directly to your installer after receiving quotes.
+                      {t("rfq.residential.form.step9.noDocuments")}
                     </div>
                   )}
 
                   {calculatorSnap && (
-                    <SummarySection title="From Your Calculator">
+                    <SummarySection title={t("rfq.residential.form.step9.sections.calculator")}>
                       <SR label="Battery" value={`${calculatorSnap.batteryKwh} kWh / ${calculatorSnap.batteryKw} kW`} />
                       {calculatorSnap.solarKwp > 0 && <SR label="Solar" value={`${calculatorSnap.solarKwp} kWp`} />}
                       <SR label="VPP" value={calculatorSnap.vpp ? "Yes" : "No"} />
-                      <SR label="Expected annual benefit" value={`~${currency(calculatorSnap.expectedAnnualBenefit)}/yr (indicative only)`} />
+                      <SR label={t("rfq.residential.form.step1.expectedBenefit")} value={`~${currency(calculatorSnap.expectedAnnualBenefit)}/yr (indicative only)`} />
                     </SummarySection>
                   )}
 
                   {/* Auth gate */}
                   {!isAuthenticated && (
                     <div className="border border-border rounded-xl p-6 text-center bg-muted/30">
-                      <p className="font-semibold mb-1">Sign in to submit your quote request</p>
-                      <p className="text-sm text-muted-foreground mb-4">Your progress has been saved. Sign in to continue — we'll bring you right back.</p>
+                      <p className="font-semibold mb-1">{t("rfq.residential.form.step9.auth.title")}</p>
+                      <p className="text-sm text-muted-foreground mb-4">{t("rfq.residential.form.step9.auth.subtitle")}</p>
                       <Button onClick={() => { window.location.href = `/api/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`; }}>
-                        Sign in to continue
+                        {t("rfq.residential.form.step9.auth.cta")}
                       </Button>
                     </div>
                   )}
@@ -1337,7 +1342,7 @@ export default function ResidentialRfqForm() {
                     <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">{error}</div>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    By submitting you agree to Procura ESS sharing these details with invited, verified installers for the purpose of preparing quotes for this project.
+                    {t("rfq.residential.form.step9.disclaimer")}
                   </p>
                 </div>
               )}
@@ -1345,7 +1350,7 @@ export default function ResidentialRfqForm() {
               {/* ── Navigation ── */}
               <div className="flex justify-between pt-4 border-t border-border">
                 <Button variant="outline" onClick={() => setStepIndex(i => Math.max(0, i - 1))} disabled={stepIndex === 0}>
-                  <ArrowLeft className="w-4 h-4 mr-2" />Previous
+                  <ArrowLeft className="w-4 h-4 mr-2" />{t("rfq.residential.form.nav.previous")}
                 </Button>
                 {stepIndex > 0 && stepIndex < totalVisible - 1 && (
                   <Button variant={draftSaveFailed ? "destructive" : "outline"} size="sm" onClick={() => {
@@ -1360,20 +1365,20 @@ export default function ResidentialRfqForm() {
                       setTimeout(() => setDraftSaveFailed(false), 3000);
                     }
                   }}>
-                    {draftSaveFailed ? "Save failed ✗" : draftSaved ? "Saved ✓" : "Save Draft"}
+                    {draftSaveFailed ? t("rfq.residential.form.nav.saveFailed") : draftSaved ? t("rfq.residential.form.nav.saved") : t("rfq.residential.form.nav.saveDraft")}
                   </Button>
                 )}
                 {stepIndex < totalVisible - 1 ? (
                   <Button onClick={() => setStepIndex(i => i + 1)} disabled={!canGoNext()}>
-                    Next<ArrowRight className="w-4 h-4 ml-2" />
+                    {t("rfq.residential.form.nav.next")}<ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 ) : (
                   <Button
                     onClick={handleSubmit}
                     disabled={submitting || !isAuthenticated || !survey.nameOrCompany || !survey.email || !survey.phone || !survey.municipality}>
                     {submitting
-                      ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting…</>
-                      : "Submit Quote Request"}
+                      ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{t("rfq.residential.form.nav.submitting")}</>
+                      : t("rfq.residential.form.nav.submit")}
                   </Button>
                 )}
               </div>
@@ -1388,11 +1393,12 @@ export default function ResidentialRfqForm() {
 // ─── Helper Components ─────────────────────────────────────────────────────────
 
 function PrefilledChip({ field, prefilled }: { field: string; prefilled: string[] }) {
+  const { t } = useTranslation();
   if (!prefilled.includes(field)) return null;
   return (
     <div className="inline-flex items-center gap-1.5 text-xs text-primary bg-primary/10 px-2.5 py-1 rounded-full mb-2">
       <Sparkles className="w-3 h-3" />
-      From your calculator — you can edit this
+      {t("rfq.residential.form.snap.prefillChip")}
     </div>
   );
 }
@@ -1434,6 +1440,7 @@ function UploadSlot({ slotId, label, hint, attached, uploading, error, onFile }:
   uploading?: boolean; error?: string;
   onFile: (f: File) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="p-3.5 border border-dashed border-border rounded-lg bg-muted/10 hover:bg-muted/20 transition-colors">
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1449,7 +1456,7 @@ function UploadSlot({ slotId, label, hint, attached, uploading, error, onFile }:
         </div>
         <label className={`cursor-pointer flex-shrink-0 ${uploading ? "pointer-events-none opacity-50" : ""}`}>
           <span className="text-xs px-3 py-1.5 rounded border border-border bg-background hover:bg-muted/50 transition-colors whitespace-nowrap">
-            {uploading ? <><Loader2 className="w-3 h-3 inline animate-spin mr-1" />Uploading…</> : attached ? "Replace" : "Choose file"}
+            {uploading ? <><Loader2 className="w-3 h-3 inline animate-spin mr-1" />{t("rfq.residential.form.upload.uploading")}</> : attached ? t("rfq.residential.form.upload.replace") : t("rfq.residential.form.upload.chooseFile")}
           </span>
           <input type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png,.heic,.heif"
             disabled={uploading} onChange={e => e.target.files?.[0] && onFile(e.target.files[0])} />

@@ -294,3 +294,29 @@ describe('Translation coverage — meta home', () => {
     });
   }
 });
+
+describe('Translation coverage — portal keys', () => {
+  for (const [locale, translation] of [['fi', fi], ['sv', sv], ['et', et], ['da', da]] as const) {
+    it(`${locale} has portal.header.h1`, () => {
+      const portal = (translation as any).portal;
+      expect(portal?.header?.h1).toBeTruthy();
+    });
+  }
+});
+
+describe('Translation coverage — residential RFQ form keys', () => {
+  for (const [locale, translation] of [['fi', fi], ['sv', sv], ['et', et], ['da', da]] as const) {
+    it(`${locale} has rfq.residential.form.header.h1`, () => {
+      const form = (translation as any).rfq?.residential?.form;
+      expect(form?.header?.h1).toBeTruthy();
+    });
+    it(`${locale} has rfq.residential.form.step8.basedOn`, () => {
+      const form = (translation as any).rfq?.residential?.form;
+      expect(form?.step8?.basedOn).toBeTruthy();
+    });
+    it(`${locale} has rfq.residential.form.step9.noDocuments`, () => {
+      const form = (translation as any).rfq?.residential?.form;
+      expect(form?.step9?.noDocuments).toBeTruthy();
+    });
+  }
+});

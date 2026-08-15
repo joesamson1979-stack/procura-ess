@@ -181,6 +181,24 @@ describe("i18n key completeness — active locale arrays", () => {
   });
 });
 
+// ── index.html static meta — no "marketplace" ───────────────────────────────
+
+describe("index.html static meta — banned terminology", () => {
+  it('does not contain "marketplace" in static meta strings', async () => {
+    // Read the raw index.html and check static meta tags do not use "marketplace"
+    const fs = await import("fs");
+    const path = await import("path");
+    const htmlPath = path.resolve(__dirname, "../../../../index.html");
+    const html = fs.readFileSync(htmlPath, "utf8");
+    // Extract meta content values
+    const metaMatches = [...html.matchAll(/content="([^"]+)"/g)].map(m => m[1]);
+    const titleMatch = html.match(/<title>([^<]+)<\/title>/);
+    const texts = [...metaMatches, ...(titleMatch ? [titleMatch[1]] : [])];
+    const hits = texts.filter(s => s.toLowerCase().includes("marketplace"));
+    expect(hits, `Found "marketplace" in index.html static meta: ${JSON.stringify(hits)}`).toHaveLength(0);
+  });
+});
+
 // ── Procurement journey terminology ─────────────────────────────────────────
 
 describe("Procurement journey terminology", () => {

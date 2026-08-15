@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
 import { PageMeta } from "@/components/seo/page-meta";
@@ -23,42 +24,35 @@ interface Rfq {
   };
 }
 
-const STATUS_BADGE: Record<string, { color: string; label: string; description: string }> = {
-  New: {
-    color: "bg-slate-100 text-slate-700",
-    label: "New",
-    description: "Submitted — our team will review your specification shortly. No action needed from you.",
-  },
-  InReview: {
-    color: "bg-blue-100 text-blue-700",
-    label: "In Review",
-    description: "Your specification is being reviewed. We may reach out if we have questions before inviting installers.",
-  },
-  Active: {
-    color: "bg-amber-100 text-amber-700",
-    label: "Active",
-    description: "Verified installers have been invited to quote. You'll be notified by email when quotes are ready to view.",
-  },
-  Completed: {
-    color: "bg-emerald-100 text-emerald-700",
-    label: "Completed",
-    description: "Your project is complete. Thank you for using Procura ESS™.",
-  },
-  Rejected: {
-    color: "bg-red-100 text-red-700",
-    label: "Not Progressed",
-    description: "We're unable to progress this request at this time. Contact hello@procuraess.fi if you have questions.",
-  },
+/** Status key → Tailwind colour classes (colour is not locale-specific). */
+const STATUS_COLORS: Record<string, string> = {
+  New:       "bg-slate-100 text-slate-700",
+  InReview:  "bg-blue-100 text-blue-700",
+  Active:    "bg-amber-100 text-amber-700",
+  Completed: "bg-emerald-100 text-emerald-700",
+  Rejected:  "bg-red-100 text-red-700",
+};
+
+/** Status API key → i18n sub-key used in portal.status.<key>.{label,description} */
+const STATUS_I18N_KEY: Record<string, string> = {
+  New:       "new",
+  InReview:  "inReview",
+  Active:    "active",
+  Completed: "completed",
+  Rejected:  "rejected",
 };
 
 function StatusBadge({ status }: { status: string }) {
-  const cfg = STATUS_BADGE[status];
-  if (!cfg) return <Badge className="bg-gray-100 text-gray-600">{status}</Badge>;
-  return <Badge className={cfg.color}>{cfg.label}</Badge>;
+  const { t } = useTranslation();
+  const color  = STATUS_COLORS[status];
+  const i18nKey = STATUS_I18N_KEY[status];
+  if (!color || !i18nKey) return <Badge className="bg-gray-100 text-gray-600">{status}</Badge>;
+  return <Badge className={color}>{t(`portal.status.${i18nKey}.label`)}</Badge>;
 }
 
 function RfqCard({ rfq }: { rfq: Rfq }) {
-  const cfg = STATUS_BADGE[rfq.status];
+  const { t } = useTranslation();
+  const i18nKey = STATUS_I18N_KEY[rfq.status];
   const formattedDate = new Date(rfq.createdAt).toLocaleDateString("fi-FI", {
     year: "numeric",
     month: "short",
@@ -69,7 +63,7 @@ function RfqCard({ rfq }: { rfq: Rfq }) {
     <div className="border border-border rounded-xl p-6 bg-card">
       <div className="flex items-start justify-between mb-4 gap-4">
         <div>
-          <p className="text-xs text-muted-foreground mb-1">Reference</p>
+          <p className="text-xs text-muted-foreground mb-1">{t("portal.rfqCard.reference")}</p>
           <p className="font-mono font-bold text-lg tracking-tight">{rfq.rfqNumber}</p>
         </div>
         <StatusBadge status={rfq.status} />
@@ -90,23 +84,23 @@ function RfqCard({ rfq }: { rfq: Rfq }) {
         )}
         <div className="flex items-center gap-2">
           <Calendar className="w-4 h-4 flex-shrink-0" />
-          Submitted {formattedDate}
+          {t("portal.rfqCard.submitted")} {formattedDate}
         </div>
         {rfq.project && (
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 flex-shrink-0" />
-            Project: {rfq.project.projectNumber}
+            {t("portal.rfqCard.project")} {rfq.project.projectNumber}
           </div>
         )}
       </div>
 
-      {cfg && (
-        <p className="text-xs text-muted-foreground">{cfg.description}</p>
+      {i18nKey && (
+        <p className="text-xs text-muted-foreground">{t(`portal.status.${i18nKey}.description`)}</p>
       )}
 
       {rfq.project && (
         <div className="mt-3 pt-3 border-t border-border/50 flex items-center justify-between text-xs text-muted-foreground">
-          <span>Project status</span>
+          <span>{t("portal.rfqCard.projectStatus")}</span>
           <StatusBadge status={rfq.project.status} />
         </div>
       )}
@@ -116,6 +110,7 @@ function RfqCard({ rfq }: { rfq: Rfq }) {
 
 export default function CustomerPortalPage() {
   const { isLoading, isAuthenticated, login } = useAuth();
+  const { t } = useTranslation();
   const [rfqs, setRfqs] = useState<Rfq[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -173,14 +168,14 @@ export default function CustomerPortalPage() {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
             <div>
-              <p className="text-sm text-muted-foreground mb-1">Customer Portal</p>
-              <h1 className="text-3xl font-bold tracking-tight">Your Quotes</h1>
-              <p className="text-muted-foreground mt-1">Residential &amp; Small Business</p>
+              <p className="text-sm text-muted-foreground mb-1">{t("portal.header.eyebrow")}</p>
+              <h1 className="text-3xl font-bold tracking-tight">{t("portal.header.h1")}</h1>
+              <p className="text-muted-foreground mt-1">{t("portal.header.subtitle")}</p>
             </div>
             <Button asChild>
               <Link href="/quote-request">
                 <PlusCircle className="w-4 h-4 mr-2" />
-                Get a new quote
+                {t("portal.header.newQuote")}
               </Link>
             </Button>
           </div>
@@ -189,12 +184,12 @@ export default function CustomerPortalPage() {
           {hasDraft && (
             <div className="mb-6 border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 rounded-xl p-5 flex items-center justify-between gap-4">
               <div>
-                <p className="font-semibold text-sm">You have an unfinished quote</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Pick up where you left off.</p>
+                <p className="font-semibold text-sm">{t("portal.draft.title")}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t("portal.draft.subtitle")}</p>
               </div>
               <Button asChild size="sm" variant="outline">
                 <Link href="/quote-request">
-                  Resume Draft <ArrowRight className="ml-2 w-4 h-4" />
+                  {t("portal.draft.cta")} <ArrowRight className="ml-2 w-4 h-4" />
                 </Link>
               </Button>
             </div>
@@ -210,7 +205,7 @@ export default function CustomerPortalPage() {
           {/* Error state */}
           {error && (
             <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-xl text-sm text-destructive mb-6">
-              Failed to load quotes: {error}
+              {t("portal.error.prefix")} {error}
             </div>
           )}
 
@@ -229,13 +224,13 @@ export default function CustomerPortalPage() {
               <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-5">
                 <FileText className="w-8 h-8 text-primary" />
               </div>
-              <h2 className="text-xl font-bold mb-2">No quotes submitted yet</h2>
+              <h2 className="text-xl font-bold mb-2">{t("portal.empty.title")}</h2>
               <p className="text-muted-foreground mb-6 max-w-xs mx-auto">
-                Request a quote for your home or small business energy storage system.
+                {t("portal.empty.description")}
               </p>
               <Button asChild>
                 <Link href="/quote-request">
-                  Get your first quote <ArrowRight className="ml-2 w-4 h-4" />
+                  {t("portal.empty.cta")} <ArrowRight className="ml-2 w-4 h-4" />
                 </Link>
               </Button>
             </div>
@@ -248,16 +243,15 @@ export default function CustomerPortalPage() {
                 <Building2 className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <p className="font-semibold text-sm">Commercial &amp; Industrial Projects</p>
+                <p className="font-semibold text-sm">{t("portal.commercial.title")}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Large-scale BESS proposals, C&amp;I site assessments, and tender tracking are
-                  managed in your Commercial Portal.
+                  {t("portal.commercial.description")}
                 </p>
               </div>
             </div>
             <Button asChild variant="outline" size="sm" className="flex-shrink-0">
               <Link href="/portal/commercial">
-                Commercial Portal <ArrowRight className="ml-2 w-4 h-4" />
+                {t("portal.commercial.cta")} <ArrowRight className="ml-2 w-4 h-4" />
               </Link>
             </Button>
           </div>
