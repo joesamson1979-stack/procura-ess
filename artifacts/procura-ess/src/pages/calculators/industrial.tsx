@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
 import { PageMeta } from "@/components/seo/page-meta";
 import { useTranslation } from "react-i18next";
+import { trackEvent } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -319,6 +320,8 @@ type Def = typeof INDUSTRIAL_DEFAULTS;
 
 export default function IndustrialCalculatorPage() {
   const { t } = useTranslation();
+  // Fire once on mount — no-op if analytics consent is absent
+  useEffect(() => { trackEvent({ name: "calculator_view", params: { calculator_type: "industrial" } }); }, []);
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [site, setSite] = useState<SiteInputs>({ ...INDUSTRIAL_DEFAULTS.site });

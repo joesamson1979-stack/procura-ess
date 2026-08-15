@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Switch, Route, useLocation, Router as WouterRouter } from 'wouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from '@/components/ui/toaster';
@@ -10,6 +10,11 @@ import { useAuth } from '@workspace/replit-auth-web';
 import '@/lib/i18n';
 import { LocaleProvider } from '@/lib/locale-context';
 import type { Locale } from '@/lib/locale';
+
+// Analytics — initialise consent-mode defaults before first render
+import { initAnalytics, trackPageView } from '@/lib/analytics';
+import { AnalyticsProvider } from '@/lib/analytics-context';
+initAnalytics(); // sets Consent Mode v2 defaults; restores persisted preference
 
 import HomePage from './pages/home';
 import RfqFormPage from './pages/rfq-form';
@@ -83,8 +88,26 @@ function RoutedErrorBoundary({ children }: { children: React.ReactNode }) {
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
 }
 
+/**
+ * Fires a GA4 page_view on every SPA navigation.
+ * Skips the initial render — the initial page_view is handled by
+ * initAnalytics() (returning visitor) or grantAnalytics() (new accept).
+ * Uses window.location.pathname so locale-prefixed routes (/fi/...) are
+ * reported correctly even though wouter strips the prefix internally.
+ */
+function usePageViewTracking() {
+  const [location] = useLocation();
+  const isFirst = useRef(true);
+  useEffect(() => {
+    if (isFirst.current) { isFirst.current = false; return; }
+    const fullPath = typeof window !== 'undefined' ? window.location.pathname : location;
+    trackPageView(fullPath);
+  }, [location]);
+}
+
 /** All public + private routes. Locale context is injected by the parent. */
 function AppRouter() {
+  usePageViewTracking();
   return (
     <QueryClientProvider client={queryClient}>
       <RoutedErrorBoundary>
@@ -187,6 +210,7 @@ function AppWithLocale({ locale }: { locale: Locale }) {
 
 function App() {
   return (
+    <AnalyticsProvider>
     <TooltipProvider>
       {/*
         Outer router: bare base path (e.g. "" in prod, "/procura-ess" in Replit dev).
@@ -292,6 +316,7 @@ function App() {
         </Switch>
       </WouterRouter>
     </TooltipProvider>
+    </AnalyticsProvider>
   );
 }
 

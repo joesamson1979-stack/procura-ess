@@ -14,9 +14,34 @@ const et = {
   },
 
   cookie: {
-    notice: 'See veebisait kasutab autentimiseks ja põhifunktsioonideks vajalikke seansiküpsiseid. Analüütika- ega turundusküpsiseid ei kasutata.',
+    notice: 'See veebisait kasutab autentimiseks ja põhifunktsioonideks vajalikke seansiküpsiseid.',
     policyLink: 'Küpsisepoliitika',
     ok: 'OK',
+  },
+
+  consent: {
+    bannerAriaLabel:  'Küpsiste nõusolek',
+    bannerTitle:      'Kasutame küpsiseid teie kogemuse parandamiseks',
+    bannerBody:       'Kasutame olulisi küpsiseid autentimiseks ja saidi toimimiseks. Teie nõusolekul kasutame ka Google Analytics 4, et mõõta, kuidas külastajad saiti kasutavad — isikuandmeid ei saadeta Google\'ile.',
+    acceptAnalytics:  'Nõustun analüütikaga',
+    rejectAnalytics:  'Keeldun analüütikast',
+    settingsLink:     'Küpsiste seaded',
+    manageLink:       'Halda eelistusi',
+    settingsTitle:    'Küpsiste eelistused',
+    settingsIntro:    'Valige, milliseid valikulisi küpsiseid lubate. Vajalikud küpsised on alati lubatud — sait ei tööta ilma nendeta.',
+    policyLink:       'Küpsiste kasutamise põhimõtted',
+    savePreferences:  'Salvesta eelistused',
+    cancel:           'Tühista',
+    alwaysOn:         'Alati sees',
+    withdrawNote:     'Saate oma analüütika eelistusi igal ajal muuta jaluses oleva küpsiste seadete lingi kaudu.',
+    necessary: {
+      label: 'Vajalikud',
+      desc:  'Autentimiseks ja saidi toimimiseks vajalikud küpsised. Neid ei saa keelata.',
+    },
+    analytics: {
+      label: 'Analüütika (Google Analytics 4)',
+      desc:  'Aitab meil mõista, kuidas külastajad Procura ESSi kasutavad. Isikuandmeid, e-posti aadresse ega vormi sisu ei koguta. Aktiivne ainult teie nõusolekul.',
+    },
   },
 
   layout: {

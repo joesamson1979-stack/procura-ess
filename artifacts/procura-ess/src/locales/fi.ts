@@ -14,9 +14,34 @@ const fi = {
   },
 
   cookie: {
-    notice: 'Tämä sivusto käyttää välttämättömiä istuntoevästeita todennukseen ja perustoimintoihin. Analytiikka- tai markkinointievästeitä ei käytetä.',
+    notice: 'Tämä sivusto käyttää välttämättömiä istuntoevästeita todennukseen ja perustoimintoihin.',
     policyLink: 'Evästekäytäntö',
     ok: 'OK',
+  },
+
+  consent: {
+    bannerAriaLabel:  'Evästeiden hyväksyminen',
+    bannerTitle:      'Käytämme evästeitä kokemuksesi parantamiseen',
+    bannerBody:       'Käytämme välttämättömiä evästeitä tunnistautumiseen ja sivuston toimintoihin. Luvallasi käytämme myös Google Analytics 4 -palvelua sivuston käytön mittaamiseen — henkilötietoja ei lähetetä Googlelle.',
+    acceptAnalytics:  'Hyväksy analytiikka',
+    rejectAnalytics:  'Hylkää analytiikka',
+    settingsLink:     'Evästeasetukset',
+    manageLink:       'Hallinnoi asetuksia',
+    settingsTitle:    'Evästeasetukset',
+    settingsIntro:    'Valitse, mitkä valinnaiset evästeet hyväksyt. Välttämättömät evästeet ovat aina käytössä — sivusto ei toimi ilman niitä.',
+    policyLink:       'Evästekäytäntö',
+    savePreferences:  'Tallenna asetukset',
+    cancel:           'Peruuta',
+    alwaysOn:         'Aina päällä',
+    withdrawNote:     'Voit muuttaa analytiikka-asetuksia milloin tahansa alatunnisteessa olevasta Evästeasetukset-linkistä.',
+    necessary: {
+      label: 'Välttämättömät',
+      desc:  'Tunnistautumiseen ja sivuston toimintoihin tarvittavat evästeet. Niitä ei voi poistaa käytöstä.',
+    },
+    analytics: {
+      label: 'Analytiikka (Google Analytics 4)',
+      desc:  'Auttaa meitä ymmärtämään, miten kävijät käyttävät Procura ESSiä, jotta voimme kehittää palvelua. Ei kerätä henkilötietoja, sähköpostiosoitteita eikä lomakesisältöjä. Aktiivinen vain hyväksyessäsi.',
+    },
   },
 
   layout: {

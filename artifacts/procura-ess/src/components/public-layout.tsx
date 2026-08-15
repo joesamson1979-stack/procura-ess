@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect } from "react";
+import { ReactNode, useState } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useTranslation } from "react-i18next";
@@ -11,27 +11,14 @@ import {
   SheetClose,
 } from "@/components/ui/sheet";
 import { LanguageSwitcher } from "@/components/language-switcher";
-
-const COOKIE_NOTICE_KEY = "procura_cookie_notice_dismissed";
+import { ConsentBanner } from "@/components/consent-banner";
+import { CookieSettingsModal } from "@/components/cookie-settings-modal";
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { isAuthenticated: isSignedIn } = useAuth();
   const { t } = useTranslation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [cookieNoticeDismissed, setCookieNoticeDismissed] = useState(true);
-
-  useEffect(() => {
-    try {
-      setCookieNoticeDismissed(!!localStorage.getItem(COOKIE_NOTICE_KEY));
-    } catch {
-      setCookieNoticeDismissed(true);
-    }
-  }, []);
-
-  function dismissCookieNotice() {
-    try { localStorage.setItem(COOKIE_NOTICE_KEY, "1"); } catch {}
-    setCookieNoticeDismissed(true);
-  }
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const navLinks = [
     { href: "/#journeys", label: t("nav.solutions") },
@@ -180,27 +167,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 
       <main className="flex-1">{children}</main>
 
-      {/* ── Cookie / session notice ───────────────────────────────── */}
-      {!cookieNoticeDismissed && (
-        <div className="border-t border-border bg-muted/50 py-3 px-4">
-          <div className="container mx-auto max-w-6xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              {t("cookie.notice")}{" "}
-              <Link href="/cookie-policy" className="text-primary underline hover:no-underline">
-                {t("cookie.policyLink")}
-              </Link>
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="shrink-0 h-7 text-xs"
-              onClick={dismissCookieNotice}
-            >
-              {t("cookie.ok")}
-            </Button>
-          </div>
-        </div>
-      )}
+      {/* ── GDPR consent banner (shown only while consent is undecided) ────── */}
+      <ConsentBanner onSettings={() => setSettingsOpen(true)} />
+
+      {/* ── Cookie preferences modal ──────────────────────────────────────── */}
+      <CookieSettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       {/* ── Footer ─────────────────────────────────────────────────── */}
       <footer className="border-t bg-muted/40 py-12 md:py-16" aria-label={t("layout.ariaLabels.footer")}>
@@ -249,10 +220,17 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 
           <div className="mt-12 pt-8 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
             <p>{t("layout.footer.copyright", { year: new Date().getFullYear() })}</p>
-            <nav aria-label={t("layout.ariaLabels.legalNav")} className="flex gap-4">
+            <nav aria-label={t("layout.ariaLabels.legalNav")} className="flex flex-wrap gap-4 items-center">
               <Link href="/privacy-policy" className="hover:text-foreground transition-colors">{t("layout.footer.privacyPolicy")}</Link>
               <Link href="/terms-of-service" className="hover:text-foreground transition-colors">{t("layout.footer.termsOfService")}</Link>
               <Link href="/cookie-policy" className="hover:text-foreground transition-colors">{t("layout.footer.cookiePolicy")}</Link>
+              {/* Cookie preferences entry point — always accessible */}
+              <button
+                onClick={() => setSettingsOpen(true)}
+                className="hover:text-foreground transition-colors underline hover:no-underline"
+              >
+                {t("consent.manageLink")}
+              </button>
             </nav>
           </div>
         </div>

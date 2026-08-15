@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { PublicLayout } from "@/components/public-layout";
+import { trackEvent } from "@/lib/analytics";
 import { PageMeta } from "@/components/seo/page-meta";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -242,6 +243,8 @@ export default function CommercialRfqForm() {
   const [uploading, setUploading] = useState<Record<string, boolean>>({});
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  // Funnel event — fires once when this form is first visited
+  useEffect(() => { trackEvent({ name: "rfq_started", params: { rfq_type: "commercial" } }); }, []);
   const [error, setError] = useState<string | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
   const [draftSaveFailed, setDraftSaveFailed] = useState(false);
@@ -384,6 +387,7 @@ export default function CommercialRfqForm() {
     }
     setUploading(p => ({ ...p, [slotId]: true }));
     setUploadErrors(p => { const n = { ...p }; delete n[slotId]; return n; });
+    if (slotId === "interval_data") trackEvent({ name: "interval_upload_started" });
     try {
       const urlRes = await fetch("/api/rfqs/upload-url", {
         method: "POST",
@@ -398,6 +402,7 @@ export default function CommercialRfqForm() {
         const filtered = prev.filter(a => a.slotId !== slotId);
         return [...filtered, { slotId, label, objectPath, name: file.name, contentType: ct, size: file.size }];
       });
+      if (slotId === "interval_data") trackEvent({ name: "interval_upload_completed" });
     } catch (err: any) {
       setUploadErrors(p => ({ ...p, [slotId]: err.message || "Upload failed" }));
     } finally {
@@ -445,6 +450,7 @@ export default function CommercialRfqForm() {
         throw new Error(data.error || "Submission failed");
       }
       const data = await res.json();
+      trackEvent({ name: "rfq_submitted", params: { rfq_type: "commercial" } });
       // Clear draft on success
       try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
       if (isAuthenticated) {

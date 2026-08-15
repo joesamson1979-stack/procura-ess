@@ -12,8 +12,10 @@
  * {returnObjects:true}. Non-text metadata (colors, hrefs) remains in
  * TIER_META/REPORT_ICONS constants.
  */
+import { useEffect } from "react";
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
+import { trackEvent } from "@/lib/analytics";
 import { PublicLayout } from "@/components/public-layout";
 import { PageMeta, organizationLd, breadcrumbLd } from "@/components/seo/page-meta";
 import { Button } from "@/components/ui/button";
@@ -83,6 +85,8 @@ const REPORT_ICONS = [
 
 export default function FeasibilityReportPage() {
   const { t } = useTranslation();
+  // Fire once on mount — no-op if analytics consent is absent
+  useEffect(() => { trackEvent({ name: "feasibility_report_view" }); }, []);
 
   // ── Locale arrays (returned as plain JS arrays at runtime) ─────────────────
   const tTiers = t("feasibility.report.tiers", { returnObjects: true }) as readonly {

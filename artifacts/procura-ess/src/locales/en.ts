@@ -14,11 +14,37 @@ const en = {
     getAQuote:      'Get a Quote',
   },
 
-  // ── Cookie notice ──────────────────────────────────────────────────────────
+  // ── Cookie / consent banner (legacy key kept for compat; banner now uses consent.*) ──
   cookie: {
-    notice:     'This site uses essential session cookies for authentication and core functionality. No analytics or marketing cookies are used.',
+    notice:     'This site uses essential session cookies for authentication and core functionality.',
     policyLink: 'Cookie Policy',
     ok:         'OK',
+  },
+
+  // ── Analytics consent banner & settings modal ─────────────────────────────
+  consent: {
+    bannerAriaLabel:  'Cookie consent',
+    bannerTitle:      'We use cookies to improve your experience',
+    bannerBody:       'We use essential cookies for authentication and site functionality. With your permission, we also use Google Analytics 4 to measure how visitors use this site — no personal data is sent to Google.',
+    acceptAnalytics:  'Accept analytics',
+    rejectAnalytics:  'Reject analytics',
+    settingsLink:     'Cookie settings',
+    manageLink:       'Manage preferences',
+    settingsTitle:    'Cookie Preferences',
+    settingsIntro:    'Choose which optional cookies you allow. Necessary cookies are always active — the site cannot function without them.',
+    policyLink:       'Cookie Policy',
+    savePreferences:  'Save preferences',
+    cancel:           'Cancel',
+    alwaysOn:         'Always on',
+    withdrawNote:     'You can change your analytics preference at any time using Cookie settings in the footer.',
+    necessary: {
+      label: 'Necessary',
+      desc:  'Essential session cookies for authentication and site functionality. Cannot be disabled.',
+    },
+    analytics: {
+      label: 'Analytics (Google Analytics 4)',
+      desc:  'Helps us understand how visitors use Procura ESS so we can improve the service. Uses Google Analytics 4 with privacy-safe settings. No personal data, email addresses, or form content is collected. Active only when you accept.',
+    },
   },
 
   // ── Layout aria-labels and footer legal copy ───────────────────────────────
@@ -237,7 +263,7 @@ const en = {
       },
       cookie: {
         title:       'Cookie Policy — Procura ESS™',
-        description: 'Procura ESS cookie policy. We use only essential session cookies. No analytics or marketing cookies are deployed on this platform.',
+        description: 'Procura ESS cookie policy. We use essential session cookies and, with your consent, Google Analytics 4. Learn what we collect, your rights, and how to manage or withdraw consent.',
       },
     },
     feasibility: {

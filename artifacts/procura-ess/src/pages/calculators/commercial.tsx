@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PublicLayout } from "@/components/public-layout";
 import { PageMeta } from "@/components/seo/page-meta";
 import { useTranslation } from "react-i18next";
+import { trackEvent } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -101,6 +102,8 @@ function ScenarioCard({ s }: { s: ScenarioResult }) {
 }
 
 export default function CommercialCalculatorPage() {
+  // Fire once on mount — no-op if analytics consent is absent
+  useEffect(() => { trackEvent({ name: "calculator_view", params: { calculator_type: "commercial" } }); }, []);
   const [showFaq, setShowFaq] = useState(false);
 
   // Inputs

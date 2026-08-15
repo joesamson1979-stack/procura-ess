@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
+import { trackEvent } from "@/lib/analytics";
 import { PublicLayout } from "@/components/public-layout";
 import { PageMeta } from "@/components/seo/page-meta";
 import { useTranslation } from "react-i18next";
@@ -223,6 +224,8 @@ export default function InstallerRegisterPage() {
   useEffect(() => {
     if (!isLoading && !isAuthenticated) login();
   }, [isLoading, isAuthenticated, login]);
+  // Funnel event — fires once when the registration form is mounted
+  useEffect(() => { trackEvent({ name: "installer_application_started" }); }, []);
 
   // ─── Draft: Restore from server on sign-in ────────────────────────────────
   useEffect(() => {
@@ -444,6 +447,7 @@ export default function InstallerRegisterPage() {
         } catch {}
       }
 
+      trackEvent({ name: "installer_application_submitted" });
       setSubmitted(data.applicationNumber);
     } catch (e: any) {
       setError(e.message || "Submission failed. Please try again.");

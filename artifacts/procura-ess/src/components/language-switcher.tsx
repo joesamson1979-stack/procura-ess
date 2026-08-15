@@ -4,6 +4,7 @@
  */
 import { Globe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { trackEvent } from '@/lib/analytics';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +27,7 @@ export function LanguageSwitcher({ compact = false, onSwitch }: LanguageSwitcher
   function handleSwitch(next: Locale) {
     if (next === locale) return;
     onSwitch?.();
+    trackEvent({ name: "language_changed", params: { locale: next } });
     switchLocale(next);
   }
 

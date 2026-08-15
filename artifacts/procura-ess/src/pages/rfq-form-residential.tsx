@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
+import { trackEvent } from "@/lib/analytics";
 import { PublicLayout } from "@/components/public-layout";
 import { PageMeta } from "@/components/seo/page-meta";
 import { useTranslation } from "react-i18next";
@@ -232,6 +233,8 @@ export default function ResidentialRfqForm() {
   const [error, setError] = useState<string | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
   const [draftSaveFailed, setDraftSaveFailed] = useState(false);
+  // Funnel event — fires once when this form is first visited
+  useEffect(() => { trackEvent({ name: "rfq_started", params: { rfq_type: "residential" } }); }, []);
 
   // Snap state
   const [calculatorSnap, setCalculatorSnap] = useState<CalculatorSnap | null>(null);
@@ -472,6 +475,7 @@ export default function ResidentialRfqForm() {
         throw new Error(data.error || "Submission failed");
       }
       const data = await res.json();
+      trackEvent({ name: "rfq_submitted", params: { rfq_type: "residential" } });
       localStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(SNAP_KEY);
       if (isAuthenticated) {

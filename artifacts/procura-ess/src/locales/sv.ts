@@ -14,9 +14,34 @@ const sv = {
   },
 
   cookie: {
-    notice: 'Den här webbplatsen använder nödvändiga sessionscookies för autentisering och grundläggande funktionalitet. Inga analys- eller marknadsföringscookies används.',
+    notice: 'Den här webbplatsen använder nödvändiga sessionscookies för autentisering och grundläggande funktionalitet.',
     policyLink: 'Cookiepolicy',
     ok: 'OK',
+  },
+
+  consent: {
+    bannerAriaLabel:  'Cookiesamtycke',
+    bannerTitle:      'Vi använder cookies för att förbättra din upplevelse',
+    bannerBody:       'Vi använder nödvändiga cookies för autentisering och sidfunktioner. Med ditt tillstånd använder vi även Google Analytics 4 för att mäta hur besökare använder webbplatsen — inga personuppgifter skickas till Google.',
+    acceptAnalytics:  'Acceptera analys',
+    rejectAnalytics:  'Avvisa analys',
+    settingsLink:     'Cookie-inställningar',
+    manageLink:       'Hantera inställningar',
+    settingsTitle:    'Cookie-inställningar',
+    settingsIntro:    'Välj vilka valfria cookies du tillåter. Nödvändiga cookies är alltid aktiva — webbplatsen fungerar inte utan dem.',
+    policyLink:       'Cookiepolicy',
+    savePreferences:  'Spara inställningar',
+    cancel:           'Avbryt',
+    alwaysOn:         'Alltid aktiv',
+    withdrawNote:     'Du kan ändra dina analytikinställningar när som helst via Cookie-inställningar i sidfoten.',
+    necessary: {
+      label: 'Nödvändiga',
+      desc:  'Nödvändiga cookies för autentisering och sidfunktioner. Dessa kan inte inaktiveras.',
+    },
+    analytics: {
+      label: 'Analys (Google Analytics 4)',
+      desc:  'Hjälper oss förstå hur besökare använder Procura ESS. Inga personuppgifter, e-postadresser eller formulärinnehåll samlas in. Aktiv endast när du accepterar.',
+    },
   },
 
   layout: {
