@@ -1616,8 +1616,8 @@ export function assessConfidence(
   if (!interval || interval.coverageMonths <= 0) {
     missing.push("Actual interval consumption data (≥12 months; 15-minute resolution preferred, hourly accepted as preliminary)");
     if (!tariffProvided) missing.push("Site tariff data (energy tariff and network demand charge)");
-    notes.push("Result is an Indicative Opportunity screen based on defaults/estimates — suitable for deciding whether to gather data, not for investment decisions.");
-    return { level: "indicative", label: "Indicative Opportunity", missingForNextLevel: missing, notes };
+    notes.push("Result is an Indicative Screening based on archetype defaults and manual estimates — suitable for deciding whether to gather site data, not for investment decisions.");
+    return { level: "indicative", label: "Indicative Screening", missingForNextLevel: missing, notes };
   }
 
   // Interval data exists — investment grade only if validation passed AND
@@ -1657,7 +1657,7 @@ export function assessConfidence(
   if (inputs.dataCentre) {
     gradeBlockers.push(
       "Data Centre archetype — specialist power-systems and critical-facilities engineering review required before any investment decision. " +
-      "Automated analysis cannot substitute for engineering sign-off. Maximum automated confidence: Detailed Feasibility / Advanced Engineering Review Required.",
+      "Automated analysis cannot substitute for engineering sign-off. Maximum automated confidence: Site-Specific Assessment / Advanced Engineering Review Required.",
     );
     // IT load × PUE vs site peak demand consistency
     const facilityKw = inputs.dataCentre.itLoadKw * inputs.dataCentre.pue;
@@ -1675,17 +1675,17 @@ export function assessConfidence(
   }
 
   if (gradeBlockers.length === 0) {
-    notes.push("Investment-grade: based on ~12 months of validated actual interval data plus confirmed tariff/project assumptions. Market revenues remain estimates, not guarantees.");
-    return { level: "investment_grade", label: "Investment-Grade Analysis", missingForNextLevel: [], notes };
+    notes.push("Procurement-grade: based on ~12 months of validated actual interval data plus confirmed tariff/project assumptions. Market revenues remain estimates, not guarantees.");
+    return { level: "investment_grade", label: "Procurement-Grade Assessment", missingForNextLevel: [], notes };
   }
 
   const isDataCentre = !!inputs.dataCentre;
   const detailedLabel = isDataCentre
-    ? "Detailed Feasibility / Advanced Engineering Review Required"
-    : "Detailed Feasibility";
+    ? "Site-Specific Assessment / Advanced Engineering Review Required"
+    : "Site-Specific Assessment";
   const detailedNote = isDataCentre
-    ? "Advanced Engineering Review Required: Data Centre results are capped at Detailed Feasibility. Specialist engineering and site-engineering review is required before investment decisions."
-    : "Detailed Feasibility: real but incomplete data — a useful basis for scoping, not yet for an investment decision.";
+    ? "Advanced Engineering Review Required: Data Centre results are capped at Site-Specific Assessment. Specialist engineering and site-engineering review is required before investment decisions."
+    : "Site-Specific Assessment: real but incomplete data — a useful basis for scoping, not yet for an investment decision.";
   notes.push(detailedNote);
   return { level: "detailed", label: detailedLabel, missingForNextLevel: gradeBlockers, notes };
 }

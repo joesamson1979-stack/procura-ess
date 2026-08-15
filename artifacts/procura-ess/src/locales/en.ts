@@ -226,6 +226,30 @@ const en = {
         description: 'Procura ESS cookie policy. We use only essential session cookies. No analytics or marketing cookies are deployed on this platform.',
       },
     },
+    feasibility: {
+      report: {
+        title:       'Professional BESS Feasibility Report — Procura ESS™',
+        description: 'Commission a Professional C&I Battery Storage Feasibility Report: validated load profile, Conservative/Base/Upside revenue stack, NPV/IRR/payback, data-quality score, and procurement specification. Provisional €199–€249.',
+      },
+    },
+  },
+
+  // ── Feasibility product page ────────────────────────────────────────────────
+  feasibility: {
+    report: {
+      hero: {
+        h1:          'From Indicative Screening to a Decision-Ready Feasibility Report',
+        description: 'Your free Indicative Screening shows whether a project is worth pursuing. A Professional Feasibility Report documents exactly what to build, at what cost, and what each revenue stream is realistically worth — modelled on your actual site data.',
+      },
+      ladder: {
+        heading:    'The Data Quality Ladder',
+        subheading: 'Each tier builds on the one below. The economics do not change — confidence in the numbers does.',
+      },
+      included: {
+        heading:    'What\'s in a Professional Feasibility Report',
+        subheading: 'A structured, documented analysis of your project — not a generic template.',
+      },
+    },
   },
 
 } as const;

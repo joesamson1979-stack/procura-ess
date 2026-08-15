@@ -19,6 +19,7 @@ import {
   Info, AlertTriangle, ChevronDown, ChevronUp, TrendingUp,
   Zap, Building2, Calculator, ExternalLink, Upload,
   BarChart2, Shield, AlertCircle, DollarSign, CheckCircle2,
+  FileText, ChevronRight,
 } from "lucide-react";
 import {
   calculateIndustrial, computeCapex, computeGridCapitalBenefit,
@@ -305,7 +306,7 @@ function BankabilityMeter({ b }: { b: ReturnType<typeof calculateIndustrial>["ba
         ))}
       </div>
       <p className="text-xs text-muted-foreground italic border-t pt-2">
-        Internal screening indicator only. Not a credit rating, investment grade assessment or recommendation.
+        Internal screening indicator only. Not a credit rating, investment-grade assessment, or recommendation.
         Scores reflect data entered and modeled assumptions — not independent due diligence.
       </p>
     </div>
@@ -484,7 +485,7 @@ export default function IndustrialCalculatorPage() {
             reserve market analysis and optimal sizing. For projects where precision matters.
           </p>
           <p className="text-primary-foreground/60 text-xs mt-3 max-w-2xl">
-            All results are indicative investment-screening estimates based on entered assumptions. 
+            All results are indicative screening estimates based on entered assumptions. 
             Actual project economics depend on market prices, network tariffs, reserve clearing, battery 
             performance, dispatch strategy, prequalification outcomes and regulatory changes. 
             Not engineering design or financial advice.
@@ -503,7 +504,7 @@ export default function IndustrialCalculatorPage() {
           <p className="text-xs text-muted-foreground mb-4">
             {ARCHETYPE_ASSUMPTIONS_NOTE} Assumption set <span className="font-mono">{ARCHETYPE_ASSUMPTIONS_VERSION}</span>.
             Selecting an archetype pre-fills typical load, tariff and revenue-stream defaults for an Indicative Opportunity screen —
-            it never substitutes for actual interval data, which is required for an investment-grade result.
+            it never substitutes for actual interval data, which is required for a Procurement-Grade Assessment.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             {SITE_ARCHETYPES.map(a => (
@@ -1201,7 +1202,7 @@ export default function IndustrialCalculatorPage() {
           {result.confidence.missingForNextLevel.length > 0 && (
             <div className="mt-2">
               <p className="text-xs font-semibold text-foreground/70 mb-1">
-                To reach {result.confidence.level === "indicative" ? "Detailed Feasibility / Investment-Grade Analysis" : "Investment-Grade Analysis"}, provide:
+                To reach {result.confidence.level === "indicative" ? "Site-Specific Assessment / Procurement-Grade Assessment" : "Procurement-Grade Assessment"}, provide:
               </p>
               <ul className="space-y-1">
                 {result.confidence.missingForNextLevel.map((m, i) => (
@@ -1211,6 +1212,67 @@ export default function IndustrialCalculatorPage() {
             </div>
           )}
         </div>
+
+        {/* ── Funnel tier upsell ───────────────────────────────────────────── */}
+        {result.confidence.level === "indicative" && (
+          <div className="border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 rounded-2xl p-5">
+            <div className="flex items-start gap-3">
+              <ChevronRight className="w-5 h-5 text-amber-700 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-amber-900 dark:text-amber-200 mb-1">Unlock Site-Specific Assessment</p>
+                <p className="text-sm text-amber-800 dark:text-amber-300 mb-3">
+                  These results use archetype defaults. Upload 12 months of real metered interval data and confirm your tariff details to run the model on your actual site profile — typically improving accuracy from ±30–50% to ±15–20%.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" className="border-amber-700 text-amber-800 hover:bg-amber-100 dark:text-amber-300 dark:border-amber-600"
+                    onClick={() => document.getElementById("interval-upload")?.scrollIntoView({ behavior: "smooth" })}>
+                    Upload Interval Data ↓
+                  </Button>
+                  <Button size="sm" variant="ghost" asChild className="text-amber-700 dark:text-amber-300 hover:bg-amber-100/50">
+                    <Link href={`${BASE}/feasibility/report`}>See what a Professional Report adds →</Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        {result.confidence.level === "detailed" && (
+          <div className="border border-blue-200 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-800 rounded-2xl p-5">
+            <div className="flex items-start gap-3">
+              <ChevronRight className="w-5 h-5 text-blue-700 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-blue-900 dark:text-blue-200 mb-1">Ready for a Professional Feasibility Report?</p>
+                <p className="text-sm text-blue-800 dark:text-blue-300 mb-3">
+                  Your site-specific data is loaded. Commission a Professional Report to document the full analysis — measured load profile, Conservative/Base/Upside revenue stack, NPV/IRR/payback, data-quality score, and procurement specification — in a format suitable for internal investment review.
+                </p>
+                <Button size="sm" asChild>
+                  <Link href={`${BASE}/feasibility/report`}>See Professional Report →</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+        {result.confidence.level === "investment_grade" && (
+          <div className="border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 rounded-2xl p-5">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-green-700 dark:text-green-400 flex-shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-green-900 dark:text-green-200 mb-1">Procurement-Grade — Ready for Competitive Tendering?</p>
+                <p className="text-sm text-green-800 dark:text-green-300 mb-3">
+                  Your analysis is based on validated site data. Submit your project for competitive sealed procurement, or document the analysis in a Professional Report first.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" asChild>
+                    <Link href={`${BASE}/feasibility/report`}>Professional Report →</Link>
+                  </Button>
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href={`${BASE}/quote-request?type=commercial`}>Start Procurement →</Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── Key Metrics Bar ──────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
@@ -1580,13 +1642,13 @@ export default function IndustrialCalculatorPage() {
         )}
 
         {/* ── Interval Data Upload & Validation ─────────────────────────────── */}
-        <div className="bg-card border border-border rounded-2xl p-6">
-          <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><Upload className="w-5 h-5 text-primary" />Actual Interval Data — Required for Investment-Grade Results</h2>
+        <div id="interval-upload" className="bg-card border border-border rounded-2xl p-6">
+          <h2 className="font-bold text-lg mb-1 flex items-center gap-2"><Upload className="w-5 h-5 text-primary" />Actual Interval Data — Required for Site-Specific and Procurement-Grade Assessment</h2>
           <p className="text-xs text-muted-foreground mb-4">
             Upload ~12 months of actual metered consumption. 15-minute resolution preferred;
             hourly accepted as a lower-resolution preliminary input. The file is validated for coverage, completeness,
             duplicates, gaps, DST handling and implausible values. Without validated interval data, results above remain
-            an <strong>Indicative Opportunity</strong> screen based on archetype/manual estimates.
+            an <strong>Indicative Screening</strong> based on archetype/manual estimates.
           </p>
           <div
             className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary/40 hover:bg-primary/5 transition-colors"
@@ -1603,7 +1665,7 @@ export default function IndustrialCalculatorPage() {
               <p className={`text-sm font-semibold mb-2 flex items-center gap-1 ${csvReport.ok ? "text-green-800" : "text-amber-800"}`}>
                 {csvReport.ok ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
                 {csvReport.ok
-                  ? `Validation passed — ${csvReport.resolution === "15min" ? "15-minute" : "hourly"} data, investment-grade eligible`
+                  ? `Validation passed — ${csvReport.resolution === "15min" ? "15-minute" : "hourly"} data, Procurement-Grade Assessment eligible`
                   : "Validation issues found — data usable for Detailed Feasibility only"}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
@@ -1640,8 +1702,8 @@ export default function IndustrialCalculatorPage() {
                 )}
                 <p className="text-xs text-muted-foreground">
                   {measuredDataApplied
-                    ? "The financial model is running on the measured statistics. Editing consumption, peak or load factor by hand reverts to manual inputs and removes investment-grade eligibility."
-                    : "Measured data replaces archetype/manual estimates in the Site & Load tab. Investment-grade status requires the measured statistics to be the active model inputs."}
+                    ? "The financial model is running on the measured statistics. Editing consumption, peak or load factor by hand reverts to manual inputs and removes Procurement-Grade Assessment eligibility."
+                    : "Measured data replaces archetype/manual estimates in the Site & Load tab. Procurement-Grade Assessment requires the measured statistics to be the active model inputs."}
                 </p>
               </div>
             </div>
@@ -1697,14 +1759,39 @@ export default function IndustrialCalculatorPage() {
               </div>
               <div className="bg-muted/40 border border-border rounded-xl p-4 text-xs text-muted-foreground space-y-2">
                 <p className="font-semibold text-foreground">Full disclaimer</p>
-                <p>This tool is an indicative feasibility and investment-screening model for internal planning purposes. Results are based entirely on assumptions entered by the user and do not constitute financial advice, investment recommendations, engineering validation, or a guarantee of future performance.</p>
+                <p>This tool is an indicative feasibility screening model for internal planning purposes. Results are based entirely on assumptions entered by the user and do not constitute financial advice, investment recommendations, engineering validation, or a guarantee of future performance.</p>
                 <p>Actual project outcomes will differ from modeled results depending on: spot market price evolution, reserve market procurement volumes and clearing prices, DSO and Fingrid prequalification outcomes, actual battery chemistry performance and degradation, dispatch strategy and EMS optimisation, financing terms, grid connection costs and timelines, and regulatory or market structure changes.</p>
                 <p>Forward reserve market prices are NOT extrapolated. Historical 2025 Fingrid yearly-market prices are provided for reference only. Revenue projections in years 2–15+ use user-entered assumptions.</p>
-                <p>For investment-grade analysis, commission a full bankability study, independent technical assessment and financial model from qualified professionals.</p>
+                <p>For a Procurement-Grade Assessment or independent bankability study, commission, independent technical assessment and financial model from qualified professionals.</p>
               </div>
             </div>
           )}
         </div>
+
+        {/* ── Professional Report upsell ───────────────────────────────────── */}
+        {result.confidence.level !== "investment_grade" && (
+          <div className="border border-primary/30 bg-primary/5 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-5">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1.5">
+                <FileText className="w-4 h-4 text-primary" />
+                <span className="text-xs font-semibold uppercase tracking-widest text-primary">Professional Assessment</span>
+              </div>
+              <p className="font-semibold text-base mb-1">Get a Professional Feasibility Report</p>
+              <p className="text-sm text-muted-foreground">
+                A structured, documented report based on your actual site data — measured load profile, Conservative/Base/Upside revenue stack, NPV/IRR/payback, data-quality score, and procurement specification.
+                {result.confidence.level === "indicative" && (
+                  <span className="text-amber-700 dark:text-amber-400"> Upload your interval data first to enable site-specific accuracy.</span>
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground/70 mt-1.5">Indicative €199–€249 · Provisional pricing — subject to final validation before activation.</p>
+            </div>
+            <div className="flex-shrink-0">
+              <Button asChild size="sm" variant="outline">
+                <Link href={`${BASE}/feasibility/report`}>See What's Included →</Link>
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* ── CTA ──────────────────────────────────────────────────────────── */}
         <div className="bg-primary text-primary-foreground rounded-2xl p-8 text-center">
@@ -1736,6 +1823,9 @@ export default function IndustrialCalculatorPage() {
               <Link href={`${BASE}/quote-request?type=commercial${archetypeId !== "none" ? `&archetype=${encodeURIComponent(archetypeId)}` : ""}${battery.ratedPowerMW > 0 ? `&kw=${Math.round(battery.ratedPowerMW * 1000)}&kwh=${Math.round(battery.ratedEnergyMWh * 1000)}` : ""}${base.npvEur !== 0 ? `&npv=${Math.round(base.npvEur)}` : ""}`}>
                 Request Industrial BESS Proposal
               </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="border-white/40 text-white hover:bg-white/10 font-semibold">
+              <Link href={`${BASE}/feasibility/report`}>Professional Report</Link>
             </Button>
             <Button asChild variant="outline" size="lg" className="border-white/40 text-white hover:bg-white/10 font-semibold">
               <Link href={`${BASE}/calculators/commercial`}>Commercial Calculator (≤1 MW)</Link>

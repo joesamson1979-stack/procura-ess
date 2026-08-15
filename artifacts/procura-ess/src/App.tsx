@@ -36,6 +36,7 @@ import KnowledgeArticlePage from './pages/knowledge/article';
 import ResidentialCalculatorPage from './pages/calculators/residential';
 import CommercialCalculatorPage from './pages/calculators/commercial';
 import IndustrialCalculatorPage from './pages/calculators/industrial';
+import FeasibilityReportPage from './pages/feasibility/report';
 import PrivacyPolicyPage from './pages/legal/privacy-policy';
 import TermsOfServicePage from './pages/legal/terms-of-service';
 import CookiePolicyPage from './pages/legal/cookie-policy';
@@ -111,6 +112,9 @@ function AppRouter() {
           <Route path="/calculators/residential" component={ResidentialCalculatorPage} />
           <Route path="/calculators/commercial" component={CommercialCalculatorPage} />
           <Route path="/calculators/industrial" component={IndustrialCalculatorPage} />
+
+          {/* Feasibility */}
+          <Route path="/feasibility/report" component={FeasibilityReportPage} />
 
           {/* Legal */}
           <Route path="/privacy-policy" component={PrivacyPolicyPage} />
