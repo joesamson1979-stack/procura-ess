@@ -188,7 +188,7 @@ describe("index.html static meta — banned terminology", () => {
     // Read the raw index.html and check static meta tags do not use "marketplace"
     const fs = await import("fs");
     const path = await import("path");
-    const htmlPath = path.resolve(__dirname, "../../../../index.html");
+    const htmlPath = path.resolve(__dirname, "../../../index.html");
     const html = fs.readFileSync(htmlPath, "utf8");
     // Extract meta content values
     const metaMatches = [...html.matchAll(/content="([^"]+)"/g)].map(m => m[1]);
