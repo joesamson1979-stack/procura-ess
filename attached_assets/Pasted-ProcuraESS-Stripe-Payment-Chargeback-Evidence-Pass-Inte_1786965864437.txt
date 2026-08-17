@@ -1,0 +1,216 @@
+ProcuraESS Stripe Payment + Chargeback Evidence Pass
+
+Integrate Stripe as the payment gateway for ProcuraESS using a secure test/live environment structure. Preserve all existing calculators, benchmark economics, Replit Auth, RFQ flows, tender/award logic, opportunity-fee accounting, localisation, SEO, GA4 consent and existing database integrity.
+
+Payment scope
+
+Implement Stripe payment collection for the paid C&I feasibility products already defined in ProcuraESS:
+
+Free C&I Screening — €0, no payment
+Professional Feasibility Report — use the currently configured product price if one exists; otherwise keep the existing provisional pricing presentation and create the payment architecture without inventing a final production price
+Procurement-Grade Assessment — only enable direct payment if the product already has a fixed approved price; otherwise retain the existing custom-quote workflow
+
+Do not introduce subscriptions unless an existing ProcuraESS product explicitly requires one.
+
+Use Stripe Checkout or the simplest Stripe-hosted payment flow appropriate for V1 rather than building a custom card form.
+
+Secrets / environments
+
+Never hard-code Stripe credentials.
+
+Expect separate Replit secrets for test and production, for example:
+
+STRIPE_TEST_SECRET_KEY
+
+STRIPE_LIVE_SECRET_KEY
+
+STRIPE_TEST_WEBHOOK_SECRET
+
+STRIPE_LIVE_WEBHOOK_SECRET
+
+If Stripe publishable keys are actually required by the chosen hosted integration, use separate test/live publishable-key secrets as well.
+
+Use test credentials in development/preview and live credentials only in the published production environment. Fail closed if a required production payment secret is absent.
+
+Do not expose secret keys to the frontend.
+
+Checkout flow
+
+The customer journey should remain:
+
+Free Screening → Site-Specific Assessment → Professional Feasibility Report → Stripe Checkout → payment confirmation → report workflow → Procurement-Grade Assessment / sealed procurement.
+
+Preserve calculator/RFQ context through checkout. Do not force customers to re-enter project information after payment.
+
+Create a payment record tied to the authenticated user/project or assessment request and record at minimum:
+
+internal payment/reference ID
+Stripe Checkout Session ID
+Stripe PaymentIntent ID where available
+Stripe Customer ID where available
+product/service purchased
+amount
+currency
+payment status
+customer user ID
+RFQ/project/assessment reference
+created/updated timestamps
+refund/dispute status
+
+Payment success pages must never rely solely on a browser redirect to mark an order paid. The authoritative payment state must come from verified Stripe webhook events.
+
+Make webhook processing idempotent so duplicate Stripe events cannot create duplicate payments, reports, invoices, entitlements or fee events.
+
+Stripe webhook events
+
+Implement only the events required for this V1 flow. At minimum handle the appropriate current Stripe events for:
+
+successful Checkout/payment completion
+failed/expired payment where relevant
+refunds
+disputes/chargebacks
+dispute status changes / closure
+
+Verify webhook signatures using the correct environment-specific webhook secret.
+
+Do not trust client-submitted payment IDs or amounts.
+
+Chargeback / dispute documentation layer
+
+Reproduce the same chargeback-evidence philosophy used for Regfortis: ProcuraESS should retain an auditable evidence package for every paid transaction so a Stripe dispute can be answered without reconstructing the case manually.
+
+For each paid feasibility/assessment transaction, capture or reference:
+
+customer identity/account ID
+customer email
+transaction amount/currency/date
+Stripe payment identifiers
+product/service purchased
+timestamp of checkout/payment
+accepted Terms of Service version
+Privacy/Cookie consent state where relevant
+product description shown at purchase
+pricing shown at purchase
+disclaimer text/version shown before payment
+RFQ or assessment request details
+uploaded customer files/data references
+report-generation/request timestamp
+report delivery timestamp
+report download/access events where available
+confirmation email delivery attempt/status
+relevant customer communications stored by the platform
+refund/cancellation requests
+admin notes/actions
+IP/device/browser metadata only where lawful and already available without introducing excessive tracking
+
+Build an append-only or strongly auditable payment/dispute evidence log so material transaction evidence cannot be silently overwritten.
+
+When Stripe reports a dispute, create an internal dispute record linked to the payment and automatically assemble a Chargeback Evidence Pack containing:
+
+transaction summary
+product/service description
+customer/account details
+purchase timeline
+Terms/disclaimer acceptance evidence
+service-delivery/report-access evidence
+customer correspondence timeline where available
+refund/cancellation history
+relevant internal/admin notes
+Stripe dispute metadata and deadline
+
+Provide an admin view showing:
+
+dispute status
+amount
+reason
+Stripe deadline
+evidence completeness checklist
+chronological activity log
+downloadable/exportable evidence summary
+
+Do not automatically submit dispute evidence to Stripe in V1 unless the existing Regfortis implementation already does this safely and there is a clear API contract. Prefer admin review before submission.
+
+Evidence integrity
+
+Store evidence references and timestamps in a way suitable for demonstrating:
+
+what the customer purchased
+what they agreed to
+what ProcuraESS delivered
+when it was delivered/accessed
+what communications occurred
+
+Never fabricate evidence and never regenerate historical terms/pricing from the current website. Persist the version actually shown/accepted at the time of purchase.
+
+Refund handling
+
+Add admin-controlled refund support using Stripe. Record:
+
+full/partial refund
+amount
+reason
+admin actor
+Stripe refund ID
+timestamp
+
+Refund state must propagate to the internal payment record and evidence log.
+
+Customer-facing payment UX
+
+Add clear payment reassurance without overclaiming:
+
+secure payment via Stripe
+exact service being purchased
+price and VAT treatment
+delivery/process expectations
+cancellation/refund terms
+clear feasibility disclaimer
+
+Do not describe ProcuraESS feasibility reports as guaranteed investment returns, financial advice, engineering certification or guaranteed compliance/performance.
+
+VAT / invoicing readiness
+
+Preserve VAT-relevant transaction fields and invoice/customer company details needed for a Finnish/EU business sale. Do not invent tax logic if Stripe Tax or VAT treatment has not yet been configured. Keep tax calculation modular so it can be reviewed separately before production activation.
+
+Security
+
+No card data stored by ProcuraESS
+No Stripe secret exposed to frontend
+Verify all webhook signatures
+Use idempotency protections
+Enforce authenticated ownership of payment/report records
+Enforce admin-only refund/dispute actions
+Rate-limit payment-session creation where appropriate
+Prevent user manipulation of product ID, amount or currency
+
+Testing
+
+Add Stripe test-mode coverage for:
+
+successful payment
+failed/expired checkout
+duplicate webhook delivery
+refund
+dispute opened
+dispute updated/closed
+payment-to-user/project ownership
+unauthorized access
+chargeback evidence-pack creation
+
+Do not send real emails or use live Stripe charges during automated testing.
+
+Run both TypeScript builds and all relevant existing tests. Because this pass touches payments and data integrity, also run the full ProcuraESS regression/E2E release gate after implementation.
+
+Important
+
+Do not activate live charging merely because live keys exist. Complete the implementation first in Stripe test mode, audit it, then report exactly what remains before live-mode activation:
+
+production Stripe secrets
+production webhook endpoint
+webhook signing secret
+approved product prices
+VAT/tax configuration
+refund policy
+final payment E2E test
+
+End with a PASS/PARTIAL/FAIL implementation report and list every Stripe webhook event enabled and why it is required.
