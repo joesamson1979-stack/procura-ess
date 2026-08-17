@@ -27,3 +27,4 @@
 - [i18n + SEO Foundation](i18n-seo-foundation.md) — LOCALES=14 (ALL), ACTIVE_LOCALES=5 (switcher/hreflang/sitemap); PageMeta JSON-LD cleaned on unmount; GLOSSARY.md is canonical English; new pages must add meta keys + SITEMAP_PATHS
 - [E2E seeded data pattern](e2e-seeded-data.md) — bypass rate-limited endpoints via direct pg inserts; hard-won API contract notes for tender/submit, PATCH response shape, award status
 - [GA4 Consent Architecture](ga4-consent-architecture.md) — consent-first GA4; analytics.ts singleton; Consent Mode v2; SPA page-view hook; funnel events; jsdom test setup
+- [Stripe payment integration](stripe-payment-integration.md) — webhook-first architecture; raw body before express.json; lib/db composite requires rebuild; is_charge_refundable not is_charge_refunded in v22+

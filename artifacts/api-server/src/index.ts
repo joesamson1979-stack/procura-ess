@@ -352,6 +352,193 @@ async function applyStartupMigration(): Promise<void> {
     EXCEPTION WHEN others THEN NULL; END $$
   `);
 
+  // ── Stripe payment tables ─────────────────────────────────────────────────
+  //
+  // Each CREATE TABLE statement lists ALL columns from the Drizzle schema so a
+  // fresh deployment gets the full schema.  ALTER TABLE statements follow each
+  // CREATE TABLE to add any columns that may be missing in an existing deployment
+  // where the table was created by an earlier, incomplete migration run.
+  // Every statement is guarded by IF NOT EXISTS / IF NOT EXISTS so it is safe
+  // to run on every boot.
+
+  // stripe_payment_config ────────────────────────────────────────────────────
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS stripe_payment_config (
+      id                   SERIAL PRIMARY KEY,
+      product_key          TEXT NOT NULL UNIQUE,
+      product_name         TEXT NOT NULL,
+      product_description  TEXT NOT NULL DEFAULT '',
+      price_eur_cents      INTEGER NOT NULL DEFAULT 0,
+      currency             TEXT NOT NULL DEFAULT 'EUR',
+      vat_rate_pct         INTEGER NOT NULL DEFAULT 0,
+      terms_version        TEXT NOT NULL DEFAULT 'v1',
+      is_active            BOOLEAN NOT NULL DEFAULT false,
+      notes                TEXT,
+      created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  // Additive columns for existing deployments
+  await db.execute(sql`ALTER TABLE stripe_payment_config ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+  await db.execute(sql`ALTER TABLE stripe_payment_config ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+
+  // Seed default Professional Feasibility Report config if absent
+  await db.execute(sql`
+    INSERT INTO stripe_payment_config (
+      product_key, product_name, product_description,
+      price_eur_cents, currency, vat_rate_pct, terms_version, is_active
+    ) VALUES (
+      'professional_feasibility_report',
+      'Professional Feasibility Report',
+      'Site-specific C&I BESS feasibility assessment, covering financial modelling, grid connection requirements, indicative system sizing and project ROI.',
+      0, 'EUR', 0, 'v1', false
+    )
+    ON CONFLICT (product_key) DO NOTHING
+  `);
+
+  // stripe_payments ──────────────────────────────────────────────────────────
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS stripe_payments (
+      id                           SERIAL PRIMARY KEY,
+      rfq_id                       INTEGER REFERENCES rfqs(id) ON DELETE SET NULL,
+      replit_user_id               TEXT,
+      stripe_checkout_session_id   TEXT UNIQUE,             -- nullable: set after Stripe session created
+      stripe_payment_intent_id     TEXT UNIQUE,
+      stripe_customer_id           TEXT,
+      stripe_charge_id             TEXT,
+      payment_status               TEXT NOT NULL DEFAULT 'pending',
+      stripe_mode                  TEXT NOT NULL DEFAULT 'test',
+      product_key                  TEXT NOT NULL,
+      product_name                 TEXT NOT NULL,
+      product_description          TEXT NOT NULL DEFAULT '',
+      price_eur_cents              INTEGER NOT NULL,
+      charged_total_eur_cents      INTEGER NOT NULL DEFAULT 0,
+      currency                     TEXT NOT NULL DEFAULT 'EUR',
+      vat_rate_pct                 INTEGER NOT NULL DEFAULT 0,
+      terms_version                TEXT NOT NULL,
+      customer_email               TEXT,
+      customer_name                TEXT,
+      rfq_number                   TEXT,
+      refund_status                TEXT NOT NULL DEFAULT 'none',
+      refunded_amount_eur_cents    INTEGER NOT NULL DEFAULT 0,
+      refund_reason                TEXT,
+      stripe_refund_id             TEXT,
+      refunded_at                  TIMESTAMPTZ,
+      refunded_by_admin_id         TEXT,
+      dispute_status               TEXT NOT NULL DEFAULT 'none',
+      stripe_dispute_id            TEXT,
+      customer_ip_address          TEXT,
+      last_stripe_event_id         TEXT,
+      checkout_created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      paid_at                      TIMESTAMPTZ,
+      created_at                   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at                   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  // Additive columns for existing deployments (columns missing from first DDL)
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS replit_user_id TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS stripe_charge_id TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS rfq_number TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS refund_reason TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS stripe_refund_id TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS refunded_by_admin_id TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS customer_ip_address TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS last_stripe_event_id TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+  // charged_total_eur_cents = VAT-inclusive amount sent to Stripe (may differ from price_eur_cents when vatRatePct > 0)
+  await db.execute(sql`ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS charged_total_eur_cents INTEGER NOT NULL DEFAULT 0`);
+  // Allow NULL on stripe_checkout_session_id — payment record is now inserted
+  // before the Stripe session is created to prevent double-charge races.
+  // Existing NOT NULL rows are unaffected (the column already has values).
+  await db.execute(sql`
+    ALTER TABLE stripe_payments
+      ALTER COLUMN stripe_checkout_session_id DROP NOT NULL
+  `);
+
+  // Payment status column on rfqs
+  await db.execute(sql`
+    ALTER TABLE rfqs ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid'
+  `);
+
+  // payment_evidence_events ──────────────────────────────────────────────────
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS payment_evidence_events (
+      id               SERIAL PRIMARY KEY,
+      payment_id       INTEGER NOT NULL REFERENCES stripe_payments(id) ON DELETE CASCADE,
+      rfq_id           INTEGER,
+      replit_user_id   TEXT,
+      event_type       TEXT NOT NULL,
+      payload          JSONB,
+      admin_note       TEXT,
+      stripe_event_id  TEXT UNIQUE,
+      occurred_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  // Additive columns for existing deployments
+  await db.execute(sql`ALTER TABLE payment_evidence_events ADD COLUMN IF NOT EXISTS rfq_id INTEGER`);
+  await db.execute(sql`ALTER TABLE payment_evidence_events ADD COLUMN IF NOT EXISTS replit_user_id TEXT`);
+  await db.execute(sql`ALTER TABLE payment_evidence_events ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+
+  // stripe_disputes ──────────────────────────────────────────────────────────
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS stripe_disputes (
+      id                       SERIAL PRIMARY KEY,
+      payment_id               INTEGER NOT NULL REFERENCES stripe_payments(id) ON DELETE CASCADE,
+      rfq_id                   INTEGER,
+      replit_user_id           TEXT,
+      stripe_dispute_id        TEXT NOT NULL UNIQUE,
+      stripe_charge_id         TEXT,
+      stripe_payment_intent_id TEXT,
+      dispute_status           TEXT NOT NULL,
+      dispute_reason           TEXT,
+      amount_eur_cents         INTEGER NOT NULL,
+      currency                 TEXT NOT NULL DEFAULT 'EUR',
+      stripe_deadline          TIMESTAMPTZ,
+      is_charge_refunded       BOOLEAN NOT NULL DEFAULT false,
+      evidence_submitted       BOOLEAN NOT NULL DEFAULT false,
+      evidence_submitted_at    TIMESTAMPTZ,
+      evidence_pack_json       JSONB,
+      has_transaction_summary  BOOLEAN NOT NULL DEFAULT false,
+      has_tos_acceptance       BOOLEAN NOT NULL DEFAULT false,
+      has_product_description  BOOLEAN NOT NULL DEFAULT false,
+      has_pricing_at_purchase  BOOLEAN NOT NULL DEFAULT false,
+      has_delivery_evidence    BOOLEAN NOT NULL DEFAULT false,
+      has_customer_comms       BOOLEAN NOT NULL DEFAULT false,
+      has_refund_history       BOOLEAN NOT NULL DEFAULT false,
+      has_admin_notes          BOOLEAN NOT NULL DEFAULT false,
+      stripe_dispute_raw       JSONB,
+      admin_notes              TEXT,
+      dispute_created_at       TIMESTAMPTZ NOT NULL,
+      dispute_closed_at        TIMESTAMPTZ,
+      created_at               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at               TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  // Additive columns for existing deployments
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS rfq_id INTEGER`);
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS replit_user_id TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS stripe_charge_id TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS stripe_payment_intent_id TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS evidence_submitted_at TIMESTAMPTZ`);
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS evidence_pack_json JSONB`);
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS stripe_dispute_raw JSONB`);
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS admin_notes TEXT`);
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+  await db.execute(sql`ALTER TABLE stripe_disputes ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+  // Rename evidence_pack → evidence_pack_json if the old column exists (safe no-op if already done)
+  await db.execute(sql`
+    DO $$ BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'stripe_disputes' AND column_name = 'evidence_pack'
+      ) THEN
+        ALTER TABLE stripe_disputes RENAME COLUMN evidence_pack TO evidence_pack_json;
+      END IF;
+    EXCEPTION WHEN others THEN NULL; END $$
+  `);
+
   logger.info("Startup migration complete (idempotent)");
 }
 

@@ -458,7 +458,12 @@ export default function CommercialRfqForm() {
           await fetch(`${BASE}/api/customer-portal/draft/commercial`, { method: 'DELETE', credentials: 'include' });
         } catch (_) {}
       }
-      setLocation(`/rfq/success?rfqNumber=${encodeURIComponent(data.rfqNumber)}`);
+      // Redirect to checkout if a payment is required, otherwise show success
+      if (data.id) {
+        setLocation(`/checkout?rfqId=${encodeURIComponent(data.id)}&rfqNumber=${encodeURIComponent(data.rfqNumber)}`);
+      } else {
+        setLocation(`/rfq/success?rfqNumber=${encodeURIComponent(data.rfqNumber)}`);
+      }
     } catch (e: any) {
       setError(e.message || "Submission failed. Please try again.");
     } finally {

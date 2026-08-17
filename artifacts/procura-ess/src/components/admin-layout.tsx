@@ -4,6 +4,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import {
   Battery, LogOut, LayoutDashboard, FileText, Factory, Box,
   Users, FolderKanban, ClipboardList, Building2, Truck, DatabaseZap, Euro,
+  CreditCard, ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -27,8 +28,11 @@ const SUPPLY_CHAIN_ITEMS = [
 ];
 
 const SETTINGS_ITEMS = [
-  { href: "/admin/market-data", label: "Market Data", icon: DatabaseZap },
-  { href: "/admin/billing",     label: "Billing",     icon: Euro },
+  { href: "/admin/market-data",   label: "Market Data",     icon: DatabaseZap },
+  { href: "/admin/billing",       label: "Billing",         icon: Euro },
+  { href: "/admin/stripe-config", label: "Payment Config",  icon: CreditCard },
+  { href: "/admin/payments",      label: "Payments",        icon: CreditCard },
+  { href: "/admin/disputes",      label: "Disputes",        icon: ShieldAlert },
 ];
 
 function NavSection({ title, items }: { title: string; items: { href: string; label: string; icon: React.ElementType }[] }) {

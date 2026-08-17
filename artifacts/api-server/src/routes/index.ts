@@ -16,6 +16,8 @@ import customerPortalRouter from "./customer-portal";
 import marketDataRouter from "./market-data";
 import feeRouter from "./fee";
 import sitemapRouter from "./sitemap";
+import paymentsRouter from "./payments";
+import adminDisputesRouter from "./admin-disputes";
 
 const router: IRouter = Router();
 
@@ -36,5 +38,7 @@ router.use(customerPortalRouter);
 router.use(marketDataRouter);
 router.use(feeRouter);
 router.use(sitemapRouter);
+router.use(paymentsRouter);
+router.use(adminDisputesRouter);
 
 export default router;

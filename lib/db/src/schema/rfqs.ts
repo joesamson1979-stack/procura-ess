@@ -32,6 +32,13 @@ export const rfqsTable = pgTable("rfqs", {
   clerkUserId: text("clerk_user_id"),
   // Replit Auth user ID (replaces clerkUserId for new submissions)
   replitUserId: text("replit_user_id"),
+  // Payment status for paid feasibility products.
+  // unpaid   — no payment initiated (default; also covers free-tier RFQs)
+  // pending  — Stripe Checkout session open
+  // paid     — payment confirmed via Stripe webhook
+  // refunded — payment refunded
+  // disputed — payment under dispute/chargeback
+  paymentStatus: text("payment_status").notNull().default("unpaid"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

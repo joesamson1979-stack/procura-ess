@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
 import { authMiddleware } from "./middlewares/authMiddleware";
 import router from "./routes";
+import webhooksRouter from "./routes/webhooks";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -68,6 +69,16 @@ app.use(cors({ credentials: true, origin: corsOriginFn }));
 
 // Cookie parser must come before authMiddleware so req.cookies is populated.
 app.use(cookieParser());
+
+// Stripe webhook: must use raw body for signature verification.
+// This route is registered BEFORE express.json() so the raw buffer is preserved.
+// All other routes receive parsed JSON as usual.
+app.use(
+  "/api/webhooks/stripe",
+  express.raw({ type: "application/json" }),
+  webhooksRouter,
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

@@ -943,6 +943,91 @@ const en = {
     },
   },
 
+  // ── Payment ────────────────────────────────────────────────────────────────
+  payment: {
+    checkout: {
+      // Page metadata
+      pageTitle:       'Secure Checkout — Professional Feasibility Report',
+      pageDescription: 'Complete your payment for the Procura ESS Professional C&I BESS Feasibility Report.',
+
+      // Header
+      heading:         'Complete Your Payment',
+      referenceLabel:  'Reference',
+
+      // Status / loading states
+      loading:         'Loading checkout details…',
+      configError:     'Unable to load checkout configuration. Please try again or contact support.',
+      configErrorTitle:'Checkout unavailable',
+      retry:           'Retry',
+      genericError:    'Something went wrong. Please try again or contact support@procuraess.fi.',
+
+      // Not active
+      notActiveTitle:  'Payment Not Yet Available',
+      notActiveBody:   'Online payment for the Professional Feasibility Report is not yet active. Our team will contact you to arrange payment and next steps.',
+
+      // Product card
+      productLabel:    'Professional Service',
+      whatsIncluded:   "What's included",
+      bullet1:         'Site-specific C&I BESS financial model (NPV, IRR, payback)',
+      bullet2:         'Revenue-stacking analysis across FCR-N, peak-shaving, and price arbitrage',
+      bullet3:         'Procurement-grade report reviewed by a qualified BESS engineer',
+
+      // Pricing
+      priceLabel:      'Report fee',
+      priceExVat:      'Report fee (ex. VAT)',
+      vatLine:         'VAT ({{vatPct}}%) — €{{vatAmount}}',
+      exVatNote:       'ex. VAT: €{{amount}}',
+
+      // Disclaimer
+      disclaimer:      'This fee covers the preparation of a site-specific professional feasibility report. It is non-refundable once work on your report has begun (typically within 2 business days of payment).',
+
+      // ToS
+      tosLabel:        'I have read and accept the',
+      tosLink:         'Terms of Service',
+
+      // CTA
+      cta:             'Proceed to Secure Checkout',
+      redirecting:     'Redirecting to Stripe…',
+      securedBy:       'Secured by Stripe',
+      refundNote:      'Questions about refunds? Contact',
+      cancel:          'Not ready yet — return to my submission',
+    },
+    success: {
+      // Page metadata
+      pageTitle:       'Payment Confirmed — Procura ESS',
+      pageDescription: 'Your payment for the Professional Feasibility Report has been confirmed.',
+
+      // Content
+      heading:         'Payment Confirmed',
+      body:            'Thank you — your payment has been received. Our team will begin your Professional Feasibility Report within 2 business days.',
+      referenceLabel:  'Your reference number',
+      referenceNote:   'Quote this number if you contact us about your report.',
+      viewPortal:      'View my portal',
+      whatsNext:       "What happens next",
+      contactNote:     'Questions? Email us at',
+      steps: [
+        { title: 'Payment confirmed',        desc: 'Your payment is secured via Stripe.',                                                    timing: 'Now'           },
+        { title: 'Engineer assigned',        desc: 'A qualified BESS engineer is allocated to your project.',                               timing: '1 business day' },
+        { title: 'Report preparation',       desc: 'Your site-specific feasibility model is built using the data from your C&I submission.', timing: '1–2 days'      },
+        { title: 'Report delivered',         desc: 'You receive your Professional Feasibility Report by email.',                             timing: 'Within 2 days'  },
+        { title: 'Procurement support',      desc: 'Optional: proceed to installer tendering via the Procura ESS platform.',                timing: 'Your choice'    },
+      ],
+    },
+    cancel: {
+      // Page metadata
+      pageTitle:       'Checkout Cancelled — Procura ESS',
+      pageDescription: 'Your checkout was not completed. No charge has been made.',
+
+      // Content
+      heading:         'Checkout Cancelled',
+      body:            'No charge has been made. Your submission is saved — you can return to checkout whenever you\'re ready.',
+      referenceLabel:  'Reference',
+      retryButton:     'Return to checkout',
+      returnHome:      'Return home',
+      contactNote:     'Questions? Email us at',
+    },
+  },
+
   // ── Customer portal ────────────────────────────────────────────────────────
   portal: {
     header: {

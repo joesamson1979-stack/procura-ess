@@ -47,6 +47,12 @@ import TermsOfServicePage from './pages/legal/terms-of-service';
 import CookiePolicyPage from './pages/legal/cookie-policy';
 import MarketDataPage from './pages/admin/market-data';
 import BillingPage from './pages/admin/billing';
+import StripeConfigPage from './pages/admin/stripe-config';
+import PaymentsPage from './pages/admin/payments';
+import DisputesPage from './pages/admin/disputes';
+import CheckoutPage from './pages/checkout';
+import PaymentSuccessPage from './pages/payment-success';
+import PaymentCancelPage from './pages/payment-cancel';
 import NotFound from './pages/not-found';
 
 const queryClient = new QueryClient();
@@ -190,6 +196,25 @@ function AppRouter() {
           <Route path="/admin/market-data">
             <AdminGuard><MarketDataPage /></AdminGuard>
           </Route>
+          <Route path="/admin/stripe-config">
+            <AdminGuard><StripeConfigPage /></AdminGuard>
+          </Route>
+          <Route path="/admin/payments/:id">
+            <AdminGuard><PaymentsPage /></AdminGuard>
+          </Route>
+          <Route path="/admin/payments">
+            <AdminGuard><PaymentsPage /></AdminGuard>
+          </Route>
+          <Route path="/admin/disputes/:id">
+            <AdminGuard><DisputesPage /></AdminGuard>
+          </Route>
+          <Route path="/admin/disputes">
+            <AdminGuard><DisputesPage /></AdminGuard>
+          </Route>
+
+          <Route path="/checkout" component={CheckoutPage} />
+          <Route path="/payment/success" component={PaymentSuccessPage} />
+          <Route path="/payment/cancel" component={PaymentCancelPage} />
 
           <Route component={NotFound} />
         </Switch>

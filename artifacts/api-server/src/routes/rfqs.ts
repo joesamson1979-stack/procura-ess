@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { rfqSubmitLimiter, rfqUploadUrlLimiter } from "../lib/rate-limit";
 import { sendEmail, rfqConfirmationEmail } from "../lib/email";
 import { eq, sql, desc } from "drizzle-orm";
-import { db, rfqsTable, projectsTable } from "@workspace/db";
+import { db, rfqsTable, projectsTable, stripePaymentConfig } from "@workspace/db";
 import {
   ListRfqsQueryParams,
   CreateRfqBody,
@@ -204,6 +204,26 @@ router.post("/rfqs/:id/qualify", requireAdminAuth, async (req, res): Promise<voi
   if (!rfq) {
     res.status(404).json({ error: "RFQ not found" });
     return;
+  }
+
+  // ── Payment gate ──────────────────────────────────────────────────────────
+  // If payment is configured and active, the RFQ must have paymentStatus=paid.
+  // When isActive=false (or no config row exists) the gate is bypassed so that
+  // existing admin workflows continue unaffected during pre-activation setup.
+  const [paymentConfig] = await db
+    .select({ isActive: stripePaymentConfig.isActive })
+    .from(stripePaymentConfig)
+    .where(eq(stripePaymentConfig.productKey, "professional_feasibility_report"));
+
+  if (paymentConfig?.isActive) {
+    const paymentStatus = (rfq as any).paymentStatus ?? "unpaid";
+    if (paymentStatus !== "paid") {
+      res.status(402).json({
+        error: "Payment required. The Professional Feasibility Report fee must be collected before this RFQ can be qualified.",
+        paymentStatus,
+      });
+      return;
+    }
   }
 
   // Check for existing project
