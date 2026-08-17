@@ -978,7 +978,7 @@ const en = {
       inReview:  { label: 'In Review',      description: 'Your specification is being reviewed. We may reach out if we have questions before inviting installers.' },
       active:    { label: 'Active',         description: "Verified installers have been invited to quote. You'll be notified by email when quotes are ready to view." },
       completed: { label: 'Completed',      description: 'Your project is complete. Thank you for using Procura ESS™.' },
-      rejected:  { label: 'Not Progressed', description: "We're unable to progress this request at this time. Contact hello@procuraess.fi if you have questions." },
+      rejected:  { label: 'Not Progressed', description: "We're unable to progress this request at this time. Contact support@procuraess.fi if you have questions." },
     },
   },
 

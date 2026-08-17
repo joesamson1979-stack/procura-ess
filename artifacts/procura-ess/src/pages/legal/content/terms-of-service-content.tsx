@@ -102,7 +102,7 @@ function TermsEn() {
         <h2 className="text-xl font-semibold mb-3">12. Contact</h2>
         <p className="text-muted-foreground text-sm">
           Legal and general enquiries:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:support@procuraess.fi" className="text-primary underline">support@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -202,7 +202,7 @@ function TermsFi() {
         <h2 className="text-xl font-semibold mb-3">12. Yhteystiedot</h2>
         <p className="text-muted-foreground text-sm">
           Juridiset ja yleiset tiedustelut:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:support@procuraess.fi" className="text-primary underline">support@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -302,7 +302,7 @@ function TermsSv() {
         <h2 className="text-xl font-semibold mb-3">12. Kontakt</h2>
         <p className="text-muted-foreground text-sm">
           Juridiska och allmänna förfrågningar:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:support@procuraess.fi" className="text-primary underline">support@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -402,7 +402,7 @@ function TermsEt() {
         <h2 className="text-xl font-semibold mb-3">12. Kontakt</h2>
         <p className="text-muted-foreground text-sm">
           Juriidilised ja üldised päringud:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:support@procuraess.fi" className="text-primary underline">support@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -503,7 +503,7 @@ function TermsDa() {
         <h2 className="text-xl font-semibold mb-3">12. Kontakt</h2>
         <p className="text-muted-foreground text-sm">
           Juridiske og generelle henvendelser:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:support@procuraess.fi" className="text-primary underline">support@procuraess.fi</a>
         </p>
       </section>
     </div>

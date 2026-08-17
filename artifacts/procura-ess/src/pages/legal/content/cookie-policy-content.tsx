@@ -87,7 +87,7 @@ function CookieEn() {
         <h2 className="text-xl font-semibold mb-3">9. Contact</h2>
         <p className="text-muted-foreground text-sm">
           Cookie and privacy questions:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -173,7 +173,7 @@ function CookieFi() {
         <h2 className="text-xl font-semibold mb-3">9. Yhteystiedot</h2>
         <p className="text-muted-foreground text-sm">
           Evästeitä ja tietosuojaa koskevat kysymykset:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -259,7 +259,7 @@ function CookieSv() {
         <h2 className="text-xl font-semibold mb-3">9. Kontakt</h2>
         <p className="text-muted-foreground text-sm">
           Frågor om cookies och integritet:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -344,7 +344,7 @@ function CookieEt() {
         <h2 className="text-xl font-semibold mb-3">9. Kontakt</h2>
         <p className="text-muted-foreground text-sm">
           Küpsiste ja privaatsusega seotud küsimused:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -429,7 +429,7 @@ function CookieDa() {
         <h2 className="text-xl font-semibold mb-3">9. Kontakt</h2>
         <p className="text-muted-foreground text-sm">
           Spørgsmål om cookies og privatliv:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>

@@ -918,7 +918,7 @@ const da = {
       inReview:  { label: 'Til gennemgang', description: 'Din specifikation behandles. Vi kontakter dig muligvis, hvis vi har spørgsmål inden installatørerne inviteres.' },
       active:    { label: 'Aktiv',          description: 'Verificerede installatører er inviteret til at byde. Du underrettes via e-mail, når tilbuddene er klar.' },
       completed: { label: 'Afsluttet',      description: 'Dit projekt er afsluttet. Tak fordi du brugte Procura ESS™.' },
-      rejected:  { label: 'Ej videre',      description: 'Vi kan i øjeblikket ikke gå videre med denne anmodning. Kontakt hello@procuraess.fi, hvis du har spørgsmål.' },
+      rejected:  { label: 'Ej videre',      description: 'Vi kan i øjeblikket ikke gå videre med denne anmodning. Kontakt support@procuraess.fi, hvis du har spørgsmål.' },
     },
   },
 };

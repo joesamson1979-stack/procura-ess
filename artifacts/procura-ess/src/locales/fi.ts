@@ -927,7 +927,7 @@ const fi = {
       inReview:  { label: 'Käsittelyssä',  description: 'Spesifikaatiotasi käsitellään. Saatamme olla yhteydessä, jos meillä on kysyttävää ennen asentajien kutsumista.' },
       active:    { label: 'Aktiivinen',    description: 'Varmennetut asentajat on kutsuttu tarjoamaan. Saat sähköposti-ilmoituksen, kun tarjoukset ovat valmiita.' },
       completed: { label: 'Valmis',        description: 'Projektisi on valmis. Kiitos, että käytit Procura ESS™ -palvelua.' },
-      rejected:  { label: 'Ei etene',      description: 'Emme pysty viemään tätä pyyntöä eteenpäin tällä hetkellä. Ota yhteyttä osoitteeseen hello@procuraess.fi, jos sinulla on kysyttävää.' },
+      rejected:  { label: 'Ei etene',      description: 'Emme pysty viemään tätä pyyntöä eteenpäin tällä hetkellä. Ota yhteyttä osoitteeseen support@procuraess.fi, jos sinulla on kysyttävää.' },
     },
   },
 };

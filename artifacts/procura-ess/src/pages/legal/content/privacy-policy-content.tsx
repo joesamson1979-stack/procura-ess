@@ -13,7 +13,7 @@ const CONTROLLER_BLOCK = (
     <p><strong>Procura ESS™</strong></p>
     <p>Business ID: 3469684-3</p>
     <p>Finland</p>
-    <p>Contact: <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a></p>
+    <p>Contact: <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a></p>
   </div>
 );
 
@@ -55,7 +55,7 @@ function PrivacyEn() {
         <RightsList locale="en" />
         <p className="mt-3 text-sm text-muted-foreground">
           To exercise any of these rights, contact us at{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>.
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>.
           You also have the right to lodge a complaint with the Finnish Data Protection Ombudsman
           (Tietosuojavaltuutettu,{" "}
           <a href="https://tietosuoja.fi" target="_blank" rel="noopener noreferrer" className="text-primary underline">tietosuoja.fi</a>).
@@ -83,7 +83,7 @@ function PrivacyEn() {
         <h2 className="text-xl font-semibold mb-3">11. Contact</h2>
         <p className="text-muted-foreground text-sm">
           For any privacy-related questions or to exercise your rights:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -128,7 +128,7 @@ function PrivacyFi() {
         <RightsList locale="fi" />
         <p className="mt-3 text-sm text-muted-foreground">
           Oikeuksien käyttämiseksi ota yhteyttä:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>.
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>.
           Sinulla on myös oikeus tehdä valitus tietosuojavaltuutetulle{" "}
           (<a href="https://tietosuoja.fi" target="_blank" rel="noopener noreferrer" className="text-primary underline">tietosuoja.fi</a>).
         </p>
@@ -155,7 +155,7 @@ function PrivacyFi() {
         <h2 className="text-xl font-semibold mb-3">11. Yhteystiedot</h2>
         <p className="text-muted-foreground text-sm">
           Tietosuojaan liittyvät kysymykset tai oikeuksien käyttäminen:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -200,7 +200,7 @@ function PrivacySv() {
         <RightsList locale="sv" />
         <p className="mt-3 text-sm text-muted-foreground">
           För att utöva dessa rättigheter, kontakta oss på{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>.
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>.
           Du har även rätt att inge klagomål till den finska dataskyddsombudsmannen{" "}
           (<a href="https://tietosuoja.fi" target="_blank" rel="noopener noreferrer" className="text-primary underline">tietosuoja.fi</a>).
         </p>
@@ -227,7 +227,7 @@ function PrivacySv() {
         <h2 className="text-xl font-semibold mb-3">11. Kontakt</h2>
         <p className="text-muted-foreground text-sm">
           För frågor om integritet eller för att utöva dina rättigheter:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -272,7 +272,7 @@ function PrivacyEt() {
         <RightsList locale="et" />
         <p className="mt-3 text-sm text-muted-foreground">
           Õiguste kasutamiseks võtke meiega ühendust:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>.
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>.
           Teil on ka õigus esitada kaebus Soome andmekaitseinspektorile{" "}
           (<a href="https://tietosuoja.fi" target="_blank" rel="noopener noreferrer" className="text-primary underline">tietosuoja.fi</a>).
         </p>
@@ -299,7 +299,7 @@ function PrivacyEt() {
         <h2 className="text-xl font-semibold mb-3">11. Kontakt</h2>
         <p className="text-muted-foreground text-sm">
           Privaatsusega seotud küsimused või õiguste kasutamine:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>
@@ -344,7 +344,7 @@ function PrivacyDa() {
         <RightsList locale="da" />
         <p className="mt-3 text-sm text-muted-foreground">
           For at udøve dine rettigheder, kontakt os på{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>.
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>.
           Du har også ret til at indgive en klage til den finske databeskyttelsesombudsmand{" "}
           (<a href="https://tietosuoja.fi" target="_blank" rel="noopener noreferrer" className="text-primary underline">tietosuoja.fi</a>).
         </p>
@@ -371,7 +371,7 @@ function PrivacyDa() {
         <h2 className="text-xl font-semibold mb-3">11. Kontakt</h2>
         <p className="text-muted-foreground text-sm">
           Spørgsmål om privatlivets fred eller udøvelse af rettigheder:{" "}
-          <a href="mailto:hello@procuraess.fi" className="text-primary underline">hello@procuraess.fi</a>
+          <a href="mailto:privacy@procuraess.fi" className="text-primary underline">privacy@procuraess.fi</a>
         </p>
       </section>
     </div>

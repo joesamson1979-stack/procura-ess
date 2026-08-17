@@ -918,7 +918,7 @@ const sv = {
       inReview:  { label: 'Under granskning', description: 'Din specifikation behandlas. Vi kan ta kontakt om vi har frågor innan installatörerna bjuds in.' },
       active:    { label: 'Aktiv',        description: 'Verifierade installatörer har bjudits in att offerera. Du meddelas via e-post när offerterna är klara.' },
       completed: { label: 'Slutförd',     description: 'Ditt projekt är slutfört. Tack för att du använde Procura ESS™.' },
-      rejected:  { label: 'Ej vidare',    description: 'Vi kan för närvarande inte gå vidare med denna förfrågan. Kontakta hello@procuraess.fi om du har frågor.' },
+      rejected:  { label: 'Ej vidare',    description: 'Vi kan för närvarande inte gå vidare med denna förfrågan. Kontakta support@procuraess.fi om du har frågor.' },
     },
   },
 };

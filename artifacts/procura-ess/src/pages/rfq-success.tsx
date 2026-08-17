@@ -114,8 +114,8 @@ export default function RfqSuccessPage() {
 
           <p className="text-center text-xs text-muted-foreground mt-6">
             {t("rfqSuccess.questions")}{" "}
-            <a href="mailto:hello@procuraess.fi" className="underline hover:text-foreground transition-colors">
-              hello@procuraess.fi
+            <a href="mailto:support@procuraess.fi" className="underline hover:text-foreground transition-colors">
+              support@procuraess.fi
             </a>
           </p>
         </div>

@@ -164,7 +164,7 @@ export function rfqConfirmationEmail(opts: {
     <a href="${opts.portalUrl}" class="cta">View My Quotes →</a>
     <p style="font-size:13px; color:#9ca3af; margin-top:16px;">Keep your reference number handy: <strong>${escHtml(opts.rfqNumber)}</strong></p>
   `);
-  return { to: "", subject, html: body }; // caller sets `to`
+  return { to: "", subject, html: body, replyTo: "support@procuraess.fi" }; // caller sets `to`
 }
 
 /** Tender invitation — sent to the installer when invited to a project. */
@@ -203,7 +203,7 @@ export function tenderInvitationEmail(opts: {
     <hr class="divider" />
     <p style="font-size:13px; color:#9ca3af;">If you do not wish to tender for this project, you can decline through the portal. No action required if you intend to submit.</p>
   `);
-  return { to: opts.installerEmail, subject, html: body };
+  return { to: opts.installerEmail, subject, html: body, replyTo: "support@procuraess.fi" };
 }
 
 /**
@@ -329,7 +329,7 @@ export function awardCustomerEmail(opts: {
     <p>The selected installer will be in contact with you directly to confirm the project timeline and arrange next steps. You can also log in to your portal at any time to view the project details.</p>
     <a href="${opts.portalUrl}" class="cta">View My Project →</a>
     <hr class="divider" />
-    <p style="font-size:13px; color:#9ca3af;">If you have any questions about your project, please contact us at <a href="mailto:hello@procuraess.fi" style="color:#002366;">hello@procuraess.fi</a>. Keep your project reference handy: <strong>${escHtml(opts.projectNumber)}</strong></p>
+    <p style="font-size:13px; color:#9ca3af;">If you have any questions about your project, please contact us at <a href="mailto:support@procuraess.fi" style="color:#002366;">support@procuraess.fi</a>. Keep your project reference handy: <strong>${escHtml(opts.projectNumber)}</strong></p>
   `);
   return { to: opts.customerEmail, subject, html: body };
 }
