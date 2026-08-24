@@ -38,8 +38,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 group outline-none flex-shrink-0" aria-label={t("layout.ariaLabels.home")}>
-            <ProcuraLogo className="hidden md:block w-[180px] h-auto" />
-            <ProcuraLogo compact className="md:hidden w-9 h-9" />
+            <ProcuraLogo className="hidden md:block w-[243px] h-auto" />
+            <ProcuraLogo compact className="md:hidden w-[48.6px] h-[48.6px]" />
           </Link>
 
           {/* Desktop nav */}
