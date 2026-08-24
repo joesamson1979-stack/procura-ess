@@ -1,0 +1,27 @@
+{
+  "brand": "ProcuraESS",
+  "writtenName": "ProcuraESS",
+  "logoWordmark": "PROCURAESS",
+  "font": {
+    "family": "Nimbus Sans",
+    "fallback": "Arial, sans-serif",
+    "weight": 300,
+    "trackingEm": 0.082
+  },
+  "shape": {
+    "markAspectRatio": "1:1",
+    "cornerRadiusPercent": 22
+  },
+  "color": {
+    "accent": "#16856B",
+    "samsonNavy": "#0B1F2A",
+    "white": "#FFFFFF",
+    "black": "#111111",
+    "lightCanvas": "#F4F7F8"
+  },
+  "minimumWidthPx": {
+    "wordmark": 180,
+    "lockup": 220
+  },
+  "descriptor": "INDEPENDENT ENERGY STORAGE PROCUREMENT"
+}

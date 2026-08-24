@@ -2,7 +2,7 @@ import { ReactNode, useState } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useTranslation } from "react-i18next";
-import { Battery, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -13,6 +13,7 @@ import {
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ConsentBanner } from "@/components/consent-banner";
 import { CookieSettingsModal } from "@/components/cookie-settings-modal";
+import { ProcuraLogo } from "@/components/procura-logo";
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { isAuthenticated: isSignedIn } = useAuth();
@@ -37,10 +38,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 group outline-none flex-shrink-0" aria-label={t("layout.ariaLabels.home")}>
-            <div className="bg-primary text-primary-foreground p-1.5 rounded-md" aria-hidden>
-              <Battery className="w-5 h-5" />
-            </div>
-            <span className="font-bold text-lg tracking-tight">Procura ESS™</span>
+            <ProcuraLogo className="hidden md:block w-[180px] h-auto" />
+            <ProcuraLogo compact className="md:hidden w-9 h-9" />
           </Link>
 
           {/* Desktop nav */}
@@ -96,14 +95,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   <div className="flex items-center justify-between px-5 py-4 border-b border-border">
                     <Link
                       href="/"
-                      className="flex items-center gap-2"
+                      className="flex items-center"
                       onClick={() => setMobileOpen(false)}
                       aria-label={t("layout.ariaLabels.home")}
                     >
-                      <div className="bg-primary text-primary-foreground p-1.5 rounded-md" aria-hidden>
-                        <Battery className="w-4 h-4" />
-                      </div>
-                      <span className="font-bold tracking-tight">Procura ESS™</span>
+                      <ProcuraLogo className="w-[180px] h-auto" />
                     </Link>
                     <SheetClose asChild>
                       <button aria-label={t("layout.ariaLabels.closeMenu")} className="p-1 text-muted-foreground hover:text-foreground">
@@ -179,10 +175,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
             <div className="col-span-1 md:col-span-2">
               <Link href="/" className="flex items-center gap-2 mb-4" aria-label={t("layout.ariaLabels.home")}>
-                <div className="bg-foreground text-background p-1.5 rounded-md" aria-hidden>
-                  <Battery className="w-5 h-5" />
-                </div>
-                <span className="font-bold text-lg">Procura ESS™</span>
+                <ProcuraLogo variant="black" className="w-[220px] h-auto" />
               </Link>
               <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
                 {t("footer.tagline")}
@@ -219,7 +212,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="mt-12 pt-8 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
-            <p>{t("layout.footer.copyright", { year: new Date().getFullYear() })}</p>
+            <p>{t("layout.footer.copyright", { year: new Date().getFullYear() }).replace("Procura ESS™", "ProcuraESS")}</p>
             <nav aria-label={t("layout.ariaLabels.legalNav")} className="flex flex-wrap gap-4 items-center">
               <Link href="/privacy-policy" className="hover:text-foreground transition-colors">{t("layout.footer.privacyPolicy")}</Link>
               <Link href="/terms-of-service" className="hover:text-foreground transition-colors">{t("layout.footer.termsOfService")}</Link>

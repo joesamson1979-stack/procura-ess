@@ -2,12 +2,13 @@ import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@workspace/replit-auth-web";
 import {
-  Battery, LogOut, LayoutDashboard, FileText, Factory, Box,
+  LogOut, LayoutDashboard, FileText, Factory, Box,
   Users, FolderKanban, ClipboardList, Building2, Truck, DatabaseZap, Euro,
   CreditCard, ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { ProcuraLogo } from "@/components/procura-logo";
 
 const PROCUREMENT_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -68,13 +69,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen bg-muted/30">
       {/* Sidebar */}
-      <aside className="w-64 flex-shrink-0 bg-sidebar border-r border-sidebar-border flex flex-col">
+      <aside className="w-72 flex-shrink-0 bg-sidebar border-r border-sidebar-border flex flex-col">
         <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
           <Link href="/admin" className="flex items-center gap-2 group outline-none">
-            <div className="bg-sidebar-primary text-sidebar-primary-foreground p-1.5 rounded-md">
-              <Battery className="w-5 h-5" />
-            </div>
-            <span className="font-bold text-lg text-sidebar-foreground tracking-tight">Procura ESS</span>
+            <ProcuraLogo variant="inverse" className="w-[220px] h-auto" />
           </Link>
         </div>
 

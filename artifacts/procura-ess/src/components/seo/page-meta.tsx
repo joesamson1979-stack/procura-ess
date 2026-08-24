@@ -18,7 +18,8 @@ import {
 } from '@/lib/locale';
 
 const SITE_URL = 'https://procuraess.fi';
-const SITE_NAME = 'Procura ESS™';
+const SITE_NAME = 'ProcuraESS';
+const SOCIAL_CARD_URL = `${SITE_URL}/brand/social/procuraess-social-card-1200x630.png`;
 
 // ── DOM helpers ───────────────────────────────────────────────────────────────
 
@@ -97,6 +98,7 @@ export function PageMeta({
   jsonLd,
 }: PageMetaProps) {
   const { locale } = useLocale();
+  const brandedTitle = title.replace('Procura ESS™', SITE_NAME).replace('Procura ESS', SITE_NAME);
 
   // Stringify jsonLd for stable dep comparison — prevents stale schema when
   // navigating between articles or pages with dynamic schema objects.
@@ -111,22 +113,24 @@ export function PageMeta({
     const alts = hreflangAlternates(stripped, SITE_URL);
 
     // ── Title & basic meta ───────────────────────────────────────────────────
-    document.title = title;
+    document.title = brandedTitle;
     setMeta('description', description);
     setMeta('robots', noindex ? 'noindex, nofollow' : 'index, follow');
 
     // ── Open Graph ───────────────────────────────────────────────────────────
-    setOg('og:title', title);
+    setOg('og:title', brandedTitle);
     setOg('og:description', description);
     setOg('og:type', ogType);
     setOg('og:url', canonical);
     setOg('og:site_name', SITE_NAME);
     setOg('og:locale', OG_LOCALES[locale]);
+    setOg('og:image', SOCIAL_CARD_URL);
 
     // ── Twitter / X card ─────────────────────────────────────────────────────
-    setMeta('twitter:card', 'summary');
-    setMeta('twitter:title', title);
+    setMeta('twitter:card', 'summary_large_image');
+    setMeta('twitter:title', brandedTitle);
     setMeta('twitter:description', description);
+    setMeta('twitter:image', SOCIAL_CARD_URL);
 
     // ── Canonical ────────────────────────────────────────────────────────────
     setLink('canonical', canonical);
@@ -148,19 +152,19 @@ export function PageMeta({
     return () => { removeJsonLd(); };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, description, locale, noindex, ogType, jsonLdString]);
+  }, [brandedTitle, description, locale, noindex, ogType, jsonLdString]);
 
   return null;
 }
 
 // ── Reusable structured-data builders ────────────────────────────────────────
 
-/** schema.org Organization for Procura ESS™. */
+/** schema.org Organization for ProcuraESS. */
 export function organizationLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'Procura ESS™',
+    name: 'ProcuraESS',
     url: SITE_URL,
     logo: `${SITE_URL}/logo.svg`,
     description:
@@ -175,7 +179,7 @@ export function organizationLd() {
   };
 }
 
-/** schema.org WebSite for Procura ESS™. inLanguage reflects ACTIVE_LOCALES. */
+/** schema.org WebSite for ProcuraESS. inLanguage reflects ACTIVE_LOCALES. */
 export function websiteLd() {
   return {
     '@context': 'https://schema.org',
