@@ -212,7 +212,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="mt-12 pt-8 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
-            <p>{t("layout.footer.copyright", { year: new Date().getFullYear() }).replace("Procura ESS™", "ProcuraESS")}</p>
+            <p>{t("layout.footer.copyright", { year: new Date().getFullYear() }).replace("Procura ESS™", "PROCURA-ESS")}</p>
             <nav aria-label={t("layout.ariaLabels.legalNav")} className="flex flex-wrap gap-4 items-center">
               <Link href="/privacy-policy" className="hover:text-foreground transition-colors">{t("layout.footer.privacyPolicy")}</Link>
               <Link href="/terms-of-service" className="hover:text-foreground transition-colors">{t("layout.footer.termsOfService")}</Link>

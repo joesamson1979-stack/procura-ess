@@ -25,7 +25,7 @@ const marks: Record<LogoVariant, string> = {
 export function ProcuraLogo({
   variant = "primary",
   compact = false,
-  alt = "ProcuraESS",
+  alt = "PROCURA-ESS",
   ...props
 }: ProcuraLogoProps) {
   return (

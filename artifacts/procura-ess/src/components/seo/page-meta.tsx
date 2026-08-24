@@ -18,7 +18,7 @@ import {
 } from '@/lib/locale';
 
 const SITE_URL = 'https://procuraess.fi';
-const SITE_NAME = 'ProcuraESS';
+const SITE_NAME = 'PROCURA-ESS';
 const SOCIAL_CARD_URL = `${SITE_URL}/brand/social/procuraess-social-card-1200x630.png`;
 
 // ── DOM helpers ───────────────────────────────────────────────────────────────
@@ -159,7 +159,7 @@ export function PageMeta({
 
 // ── Reusable structured-data builders ────────────────────────────────────────
 
-/** schema.org Organization for ProcuraESS. */
+/** schema.org Organization for PROCURA-ESS. */
 export function organizationLd() {
   return {
     '@context': 'https://schema.org',
@@ -179,7 +179,7 @@ export function organizationLd() {
   };
 }
 
-/** schema.org WebSite for ProcuraESS. inLanguage reflects ACTIVE_LOCALES. */
+/** schema.org WebSite for PROCURA-ESS. inLanguage reflects ACTIVE_LOCALES. */
 export function websiteLd() {
   return {
     '@context': 'https://schema.org',
