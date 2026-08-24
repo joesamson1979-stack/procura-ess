@@ -6,11 +6,11 @@ Independent specification, transparent procurement and sealed-bid comparison for
 
 ## Shared Samson digital-business system
 
-- Wordmark: uppercase Nimbus Sans Light-style construction, 300 weight, wide tracking.
+- Wordmark: Nimbus Sans Light-style construction, 300 weight, wide tracking.
 - Monogram: one white initial in a rounded square with a 22% corner radius.
 - Shared neutrals: Samson Navy `#0B1F2A` and White `#FFFFFF`.
 - Brand accent: `#16856B`.
-- Normal written name: **ProcuraESS**. The all-caps form is reserved for logo artwork.
+- Written and logo name: **ProcuraESS**. Preserve the supplied capitalization exactly.
 
 ## Clear space and minimum size
 
