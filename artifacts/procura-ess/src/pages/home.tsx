@@ -82,24 +82,24 @@ export default function HomePage() {
               title={t("home.journeys.ci.title")}
               description={t("home.journeys.ci.description")}
               cta={t("home.journeys.ci.cta")} href="/calculators/industrial"
-              accentClass="bg-[#fbf4e0] border-[#dfbd9c] dark:bg-[#3d3022] dark:border-[#dfbd9c]/50"
-              iconClass="bg-[#dfbd9c] text-[#1e180d] dark:bg-[#bd8274] dark:text-[#1e180d]" />
+              accentClass="bg-amber-50 border-amber-200 dark:bg-amber-950/30 dark:border-amber-800/50"
+              iconClass="bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-400" />
             {/* Residential */}
             <JourneyCard
               icon={Home} badge={t("home.journeys.res.badge")}
               title={t("home.journeys.res.title")}
               description={t("home.journeys.res.description")}
               cta={t("home.journeys.res.cta")} href="/quote-request"
-              accentClass="bg-[#fffcf8] border-[#dfbd9c] dark:bg-[#2c2419] dark:border-[#dfbd9c]/50"
-              iconClass="bg-[#fbf4e0] text-[#1e180d] dark:bg-[#3d3022] dark:text-[#fbf4e0]" />
+              accentClass="bg-blue-50 border-blue-200 dark:bg-blue-950/30 dark:border-blue-800/50"
+              iconClass="bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-400" />
             {/* Installers */}
             <JourneyCard
               icon={HardHat} badge={t("home.journeys.installer.badge")}
               title={t("home.journeys.installer.title")}
               description={t("home.journeys.installer.description")}
               cta={t("home.journeys.installer.cta")} href="/installer/register"
-              accentClass="bg-[#fbf4e0] border-[#dfbd9c] dark:bg-[#3d3022] dark:border-[#dfbd9c]/50"
-              iconClass="bg-[#bd8274] text-[#1e180d] dark:bg-[#8f5d54] dark:text-[#fbf4e0]" />
+              accentClass="bg-emerald-50 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-800/50"
+              iconClass="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400" />
           </div>
         </div>
       </section>
@@ -237,7 +237,7 @@ function JourneyCard({
   return (
     <div className={`group flex flex-col p-8 border-2 rounded-xl hover:shadow-lg transition-all duration-200 ${accentClass} ${primary ? "ring-1 ring-amber-300 dark:ring-amber-700" : ""}`}>
       {primary && (
-        <div className="text-xs font-bold uppercase tracking-widest text-[#bd8274] dark:text-[#dfbd9c] mb-3">
+        <div className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-amber-400 mb-3">
           {primaryLabel}
         </div>
       )}
