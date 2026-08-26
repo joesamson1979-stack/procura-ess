@@ -25,6 +25,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     { href: "/#journeys", label: t("nav.solutions") },
     { href: "/#process",  label: t("nav.howItWorks") },
     { href: "/knowledge", label: t("nav.learn") },
+    { href: "/professional-resources", label: "Professional resources" },
     { href: "/calculators/residential", label: t("nav.calculate") },
     { href: "/calculators/industrial",  label: t("nav.ciFeasibility") },
     { href: "/#network",  label: t("nav.forInstallers") },
@@ -195,6 +196,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               <h2 className="font-semibold mb-4 text-foreground text-sm">{t("footer.learn.heading")}</h2>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li><Link href="/knowledge" className="hover:text-foreground transition-colors">{t("footer.learn.making")}</Link></li>
+                <li><Link href="/professional-resources" className="hover:text-foreground transition-colors">Professional resources</Link></li>
                 <li><Link href="/calculators/residential" className="hover:text-foreground transition-colors">{t("footer.learn.residential")}</Link></li>
                 <li><Link href="/calculators/commercial" className="hover:text-foreground transition-colors">{t("footer.learn.commercial")}</Link></li>
                 <li><Link href="/calculators/industrial" className="hover:text-foreground transition-colors">{t("footer.learn.ci")}</Link></li>

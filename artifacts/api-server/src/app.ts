@@ -6,6 +6,7 @@ import { authMiddleware } from "./middlewares/authMiddleware";
 import router from "./routes";
 import webhooksRouter from "./routes/webhooks";
 import { logger } from "./lib/logger";
+import sitemapRouter from "./routes/sitemap";
 
 const app: Express = express();
 
@@ -85,6 +86,9 @@ app.use(express.urlencoded({ extended: true }));
 // Replit Auth session middleware — loads req.user from the session cookie.
 app.use(authMiddleware);
 
+// The API service owns this exact root path through artifact routing. Keeping
+// the same router under /api below preserves the legacy endpoint consistently.
+app.use("/", sitemapRouter);
 app.use("/api", router);
 
 export default app;

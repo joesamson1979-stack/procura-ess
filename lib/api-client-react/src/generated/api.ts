@@ -43,6 +43,9 @@ import type {
   Product,
   ProductInput,
   ProductUpdate,
+  PublicEditorialContributor,
+  PublicEditorialOrganisation,
+  PublicEditorialResource,
   Quote,
   QuoteInput,
   QuoteItem,
@@ -92,7 +95,6 @@ export const getHealthCheckUrl = () => {
 
   return `/api/healthz`
 }
-
 /**
  * Returns server health status
  * @summary Health check
@@ -156,13 +158,6 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-
-
-
-
-
-
 export const getListRfqsUrl = (params?: ListRfqsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -240,13 +235,6 @@ export function useListRfqs<TData = Awaited<ReturnType<typeof listRfqs>>, TError
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-
-
-
-
-
-
 export const getCreateRfqUrl = () => {
 
 
@@ -3249,3 +3237,458 @@ export const useLogoutMobileSession = <TError = ErrorType<unknown>,
       return useMutation(getLogoutMobileSessionMutationOptions(options));
     }
 
+export const getListPublicEditorialResourcesUrl = () => {
+
+
+
+
+  return `/api/public/editorial/resources`
+}
+
+/**
+ * @summary List approved, substantive professional resources
+ */
+export const listPublicEditorialResources = async ( options?: Parameters<typeof customFetch>[1]): Promise<PublicEditorialResource[]> => {
+
+  return customFetch<PublicEditorialResource[]>(getListPublicEditorialResourcesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicEditorialResourcesQueryKey = () => {
+    return [
+    `/api/public/editorial/resources`
+    ] as const;
+    }
+
+
+export const getListPublicEditorialResourcesQueryOptions = <TData = Awaited<ReturnType<typeof listPublicEditorialResources>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicEditorialResources>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicEditorialResourcesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicEditorialResources>>> = ({ signal }) => listPublicEditorialResources({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicEditorialResources>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPublicEditorialResourcesQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicEditorialResources>>>
+export type ListPublicEditorialResourcesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List approved, substantive professional resources
+ */
+
+export function useListPublicEditorialResources<TData = Awaited<ReturnType<typeof listPublicEditorialResources>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicEditorialResources>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPublicEditorialResourcesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPublicEditorialResourceUrl = (slug: string,) => {
+
+
+
+
+  return `/api/public/editorial/resources/${slug}`
+}
+
+/**
+ * @summary Get one approved, substantive professional resource
+ */
+export const getPublicEditorialResource = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicEditorialResource> => {
+
+  return customFetch<PublicEditorialResource>(getGetPublicEditorialResourceUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicEditorialResourceQueryKey = (slug: string,) => {
+    return [
+    `/api/public/editorial/resources/${slug}`
+    ] as const;
+    }
+
+
+export const getGetPublicEditorialResourceQueryOptions = <TData = Awaited<ReturnType<typeof getPublicEditorialResource>>, TError = ErrorType<void>>(slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicEditorialResource>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicEditorialResourceQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicEditorialResource>>> = ({ signal }) => getPublicEditorialResource(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicEditorialResource>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicEditorialResourceQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicEditorialResource>>>
+export type GetPublicEditorialResourceQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get one approved, substantive professional resource
+ */
+
+export function useGetPublicEditorialResource<TData = Awaited<ReturnType<typeof getPublicEditorialResource>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicEditorialResource>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicEditorialResourceQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListPublicEditorialOrganisationsUrl = () => {
+
+
+
+
+  return `/api/public/editorial/organisations`
+}
+
+/**
+ * @summary List approved, substantive organisation profiles
+ */
+export const listPublicEditorialOrganisations = async ( options?: Parameters<typeof customFetch>[1]): Promise<PublicEditorialOrganisation[]> => {
+
+  return customFetch<PublicEditorialOrganisation[]>(getListPublicEditorialOrganisationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicEditorialOrganisationsQueryKey = () => {
+    return [
+    `/api/public/editorial/organisations`
+    ] as const;
+    }
+
+
+export const getListPublicEditorialOrganisationsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicEditorialOrganisations>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicEditorialOrganisations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicEditorialOrganisationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicEditorialOrganisations>>> = ({ signal }) => listPublicEditorialOrganisations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicEditorialOrganisations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPublicEditorialOrganisationsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicEditorialOrganisations>>>
+export type ListPublicEditorialOrganisationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List approved, substantive organisation profiles
+ */
+
+export function useListPublicEditorialOrganisations<TData = Awaited<ReturnType<typeof listPublicEditorialOrganisations>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicEditorialOrganisations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPublicEditorialOrganisationsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPublicEditorialOrganisationUrl = (slug: string,) => {
+
+
+
+
+  return `/api/public/editorial/organisations/${slug}`
+}
+
+/**
+ * @summary Get one approved, substantive organisation profile
+ */
+export const getPublicEditorialOrganisation = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicEditorialOrganisation> => {
+
+  return customFetch<PublicEditorialOrganisation>(getGetPublicEditorialOrganisationUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicEditorialOrganisationQueryKey = (slug: string,) => {
+    return [
+    `/api/public/editorial/organisations/${slug}`
+    ] as const;
+    }
+
+
+export const getGetPublicEditorialOrganisationQueryOptions = <TData = Awaited<ReturnType<typeof getPublicEditorialOrganisation>>, TError = ErrorType<void>>(slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicEditorialOrganisation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicEditorialOrganisationQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicEditorialOrganisation>>> = ({ signal }) => getPublicEditorialOrganisation(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicEditorialOrganisation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicEditorialOrganisationQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicEditorialOrganisation>>>
+export type GetPublicEditorialOrganisationQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get one approved, substantive organisation profile
+ */
+
+export function useGetPublicEditorialOrganisation<TData = Awaited<ReturnType<typeof getPublicEditorialOrganisation>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicEditorialOrganisation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicEditorialOrganisationQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListPublicEditorialContributorsUrl = () => {
+
+
+
+
+  return `/api/public/editorial/contributors`
+}
+
+/**
+ * @summary List approved, substantive contributor profiles
+ */
+export const listPublicEditorialContributors = async ( options?: Parameters<typeof customFetch>[1]): Promise<PublicEditorialContributor[]> => {
+
+  return customFetch<PublicEditorialContributor[]>(getListPublicEditorialContributorsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicEditorialContributorsQueryKey = () => {
+    return [
+    `/api/public/editorial/contributors`
+    ] as const;
+    }
+
+
+export const getListPublicEditorialContributorsQueryOptions = <TData = Awaited<ReturnType<typeof listPublicEditorialContributors>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicEditorialContributors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicEditorialContributorsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicEditorialContributors>>> = ({ signal }) => listPublicEditorialContributors({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicEditorialContributors>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPublicEditorialContributorsQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicEditorialContributors>>>
+export type ListPublicEditorialContributorsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List approved, substantive contributor profiles
+ */
+
+export function useListPublicEditorialContributors<TData = Awaited<ReturnType<typeof listPublicEditorialContributors>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPublicEditorialContributors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPublicEditorialContributorsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPublicEditorialContributorUrl = (slug: string,) => {
+
+
+
+
+  return `/api/public/editorial/contributors/${slug}`
+}
+
+/**
+ * @summary Get one approved, substantive contributor profile
+ */
+export const getPublicEditorialContributor = async (slug: string, options?: Parameters<typeof customFetch>[1]): Promise<PublicEditorialContributor> => {
+
+  return customFetch<PublicEditorialContributor>(getGetPublicEditorialContributorUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicEditorialContributorQueryKey = (slug: string,) => {
+    return [
+    `/api/public/editorial/contributors/${slug}`
+    ] as const;
+    }
+
+
+export const getGetPublicEditorialContributorQueryOptions = <TData = Awaited<ReturnType<typeof getPublicEditorialContributor>>, TError = ErrorType<void>>(slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicEditorialContributor>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicEditorialContributorQueryKey(slug);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicEditorialContributor>>> = ({ signal }) => getPublicEditorialContributor(slug, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicEditorialContributor>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicEditorialContributorQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicEditorialContributor>>>
+export type GetPublicEditorialContributorQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get one approved, substantive contributor profile
+ */
+
+export function useGetPublicEditorialContributor<TData = Awaited<ReturnType<typeof getPublicEditorialContributor>>, TError = ErrorType<void>>(
+ slug: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicEditorialContributor>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicEditorialContributorQueryOptions(slug,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

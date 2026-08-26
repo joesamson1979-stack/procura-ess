@@ -1021,6 +1021,88 @@ paths:
               schema:
                 $ref: '#/components/schemas/LogoutSuccess'
 
+  /public/editorial/resources:
+    get:
+      tags: [Editorial]
+      operationId: listPublicEditorialResources
+      summary: List approved, substantive professional resources
+      responses:
+        '200':
+          description: Public resource projections only; never includes outreach or contact data.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PublicEditorialResource' }
+  /public/editorial/resources/{slug}:
+    get:
+      tags: [Editorial]
+      operationId: getPublicEditorialResource
+      summary: Get one approved, substantive professional resource
+      parameters:
+        - $ref: '#/components/parameters/EditorialSlug'
+      responses:
+        '200':
+          description: Public resource projection.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicEditorialResource' }
+        '404': { description: Resource is not eligible for public exposure. }
+  /public/editorial/organisations:
+    get:
+      tags: [Editorial]
+      operationId: listPublicEditorialOrganisations
+      summary: List approved, substantive organisation profiles
+      responses:
+        '200':
+          description: Public organisation projections only.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PublicEditorialOrganisation' }
+  /public/editorial/organisations/{slug}:
+    get:
+      tags: [Editorial]
+      operationId: getPublicEditorialOrganisation
+      summary: Get one approved, substantive organisation profile
+      parameters:
+        - $ref: '#/components/parameters/EditorialSlug'
+      responses:
+        '200':
+          description: Public organisation projection.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicEditorialOrganisation' }
+        '404': { description: Profile is not eligible for public exposure. }
+  /public/editorial/contributors:
+    get:
+      tags: [Editorial]
+      operationId: listPublicEditorialContributors
+      summary: List approved, substantive contributor profiles
+      responses:
+        '200':
+          description: Public contributor projections only.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PublicEditorialContributor' }
+  /public/editorial/contributors/{slug}:
+    get:
+      tags: [Editorial]
+      operationId: getPublicEditorialContributor
+      summary: Get one approved, substantive contributor profile
+      parameters:
+        - $ref: '#/components/parameters/EditorialSlug'
+      responses:
+        '200':
+          description: Public contributor projection.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicEditorialContributor' }
+        '404': { description: Profile is not eligible for public exposure. }
+
 components:
   securitySchemes:
     clerkAuth:
@@ -1042,8 +1124,68 @@ components:
       description: Browser session cookie.
       schema:
         type: string
+    EditorialSlug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
 
   schemas:
+    PublicEditorialLink:
+      type: object
+      required: [label, url, classification]
+      properties:
+        label: { type: string }
+        url: { type: string, format: uri }
+        classification: { type: string, enum: [editorial, ugc, sponsored, affiliate] }
+        rel: { type: ['string', 'null'] }
+        disclosure: { type: string }
+    PublicEditorialResource:
+      type: object
+      required: [id, slug, title, excerpt, body, category, resourceType, links, status]
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        title: { type: string }
+        excerpt: { type: string }
+        body: { type: string, description: Plain text; HTML is never returned. }
+        category: { type: string }
+        resourceType: { type: string }
+        links:
+          type: array
+          items: { $ref: '#/components/schemas/PublicEditorialLink' }
+        disclosure: { type: ['string', 'null'] }
+        status: { type: string, enum: [approved, published] }
+        publishedAt: { type: ['string', 'null'], format: date-time }
+    PublicEditorialOrganisation:
+      type: object
+      required: [id, slug, name, summary, body, status]
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        name: { type: string }
+        summary: { type: string }
+        body: { type: string, description: Plain text; HTML is never returned. }
+        websiteUrl: { type: ['string', 'null'], format: uri }
+        disclosure: { type: ['string', 'null'] }
+        status: { type: string, enum: [approved, published] }
+        publishedAt: { type: ['string', 'null'], format: date-time }
+    PublicEditorialContributor:
+      type: object
+      required: [id, slug, displayName, roleTitle, bio, expertise, status]
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        displayName: { type: string }
+        roleTitle: { type: string }
+        bio: { type: string, description: Plain text; HTML is never returned. }
+        expertise: { type: string }
+        websiteUrl: { type: ['string', 'null'], format: uri }
+        disclosure: { type: ['string', 'null'] }
+        status: { type: string, enum: [approved, published] }
+        publishedAt: { type: ['string', 'null'], format: date-time }
     HealthStatus:
       type: object
       properties:

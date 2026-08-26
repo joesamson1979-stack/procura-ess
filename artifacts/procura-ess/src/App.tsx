@@ -53,6 +53,9 @@ import DisputesPage from './pages/admin/disputes';
 import CheckoutPage from './pages/checkout';
 import PaymentSuccessPage from './pages/payment-success';
 import PaymentCancelPage from './pages/payment-cancel';
+import ProfessionalResourcesPage from './pages/professional-resources';
+import ProfessionalResourceDetailPage from './pages/professional-resource-detail';
+import EditorialWorkspacePage from './pages/admin/editorial';
 import NotFound from './pages/not-found';
 
 const queryClient = new QueryClient();
@@ -136,6 +139,8 @@ function AppRouter() {
           {/* Knowledge centre */}
           <Route path="/knowledge" component={KnowledgeCentrePage} />
           <Route path="/knowledge/:slug" component={KnowledgeArticlePage} />
+          <Route path="/professional-resources" component={ProfessionalResourcesPage} />
+          <Route path="/professional-resources/:kind/:slug" component={ProfessionalResourceDetailPage} />
 
           {/* Calculators */}
           <Route path="/calculators/residential" component={ResidentialCalculatorPage} />
@@ -210,6 +215,9 @@ function AppRouter() {
           </Route>
           <Route path="/admin/disputes">
             <AdminGuard><DisputesPage /></AdminGuard>
+          </Route>
+          <Route path="/admin/editorial">
+            <AdminGuard><EditorialWorkspacePage /></AdminGuard>
           </Route>
 
           <Route path="/checkout" component={CheckoutPage} />

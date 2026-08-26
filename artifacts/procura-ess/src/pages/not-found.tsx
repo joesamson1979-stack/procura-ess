@@ -2,12 +2,14 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Home, ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { PageMeta } from "@/components/seo/page-meta";
 
 export default function NotFound() {
   const { t } = useTranslation();
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-b from-muted/30 to-background px-4">
+      <PageMeta title="Page not found — Procura ESS™" description="The requested Procura ESS page could not be found." noindex />
       <div className="text-center max-w-md">
         <p className="text-8xl font-bold text-primary/20 select-none mb-2">404</p>
         <h1 className="text-2xl font-bold text-foreground mb-3">{t("notFound.heading")}</h1>

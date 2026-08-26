@@ -19,3 +19,4 @@ export * from "./stripe-payments";
 export * from "./payment-evidence-events";
 export * from "./stripe-disputes";
 export * from "./auth";
+export * from "./editorial";

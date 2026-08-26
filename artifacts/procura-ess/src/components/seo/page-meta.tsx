@@ -71,7 +71,13 @@ function upsertJsonLd(data: object | object[]) {
     document.head.appendChild(el);
   }
   const arr = Array.isArray(data) ? data : [data];
-  el.textContent = JSON.stringify(arr.length === 1 ? arr[0] : arr);
+  // Never let user-managed profile/resource text terminate the script element.
+  el.textContent = JSON.stringify(arr.length === 1 ? arr[0] : arr)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 }
 
 function removeJsonLd() {

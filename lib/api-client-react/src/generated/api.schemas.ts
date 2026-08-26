@@ -5,6 +5,99 @@
  * Procura ESS API specification
  * OpenAPI spec version: 0.1.0
  */
+export type PublicEditorialLinkClassification = typeof PublicEditorialLinkClassification[keyof typeof PublicEditorialLinkClassification];
+
+
+export const PublicEditorialLinkClassification = {
+  editorial: 'editorial',
+  ugc: 'ugc',
+  sponsored: 'sponsored',
+  affiliate: 'affiliate',
+} as const;
+
+export interface PublicEditorialLink {
+  label: string;
+  url: string;
+  classification: PublicEditorialLinkClassification;
+  /** @nullable */
+  rel?: string | null;
+  disclosure?: string;
+}
+
+export type PublicEditorialResourceStatus = typeof PublicEditorialResourceStatus[keyof typeof PublicEditorialResourceStatus];
+
+
+export const PublicEditorialResourceStatus = {
+  approved: 'approved',
+  published: 'published',
+} as const;
+
+export interface PublicEditorialResource {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  /** Plain text; HTML is never returned. */
+  body: string;
+  category: string;
+  resourceType: string;
+  links: PublicEditorialLink[];
+  /** @nullable */
+  disclosure?: string | null;
+  status: PublicEditorialResourceStatus;
+  /** @nullable */
+  publishedAt?: string | null;
+}
+
+export type PublicEditorialOrganisationStatus = typeof PublicEditorialOrganisationStatus[keyof typeof PublicEditorialOrganisationStatus];
+
+
+export const PublicEditorialOrganisationStatus = {
+  approved: 'approved',
+  published: 'published',
+} as const;
+
+export interface PublicEditorialOrganisation {
+  id: number;
+  slug: string;
+  name: string;
+  summary: string;
+  /** Plain text; HTML is never returned. */
+  body: string;
+  /** @nullable */
+  websiteUrl?: string | null;
+  /** @nullable */
+  disclosure?: string | null;
+  status: PublicEditorialOrganisationStatus;
+  /** @nullable */
+  publishedAt?: string | null;
+}
+
+export type PublicEditorialContributorStatus = typeof PublicEditorialContributorStatus[keyof typeof PublicEditorialContributorStatus];
+
+
+export const PublicEditorialContributorStatus = {
+  approved: 'approved',
+  published: 'published',
+} as const;
+
+export interface PublicEditorialContributor {
+  id: number;
+  slug: string;
+  displayName: string;
+  roleTitle: string;
+  /** Plain text; HTML is never returned. */
+  bio: string;
+  expertise: string;
+  /** @nullable */
+  websiteUrl?: string | null;
+  /** @nullable */
+  disclosure?: string | null;
+  status: PublicEditorialContributorStatus;
+  /** @nullable */
+  publishedAt?: string | null;
+}
+
 export interface HealthStatus {
   status: string;
 }

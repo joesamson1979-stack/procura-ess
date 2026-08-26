@@ -5,7 +5,17 @@
  * Procura ESS API specification
  * OpenAPI spec version: 0.1.0
  */
-import * as zod from 'zod';
+import * as zodBase from 'zod';
+
+// Orval currently emits Zod v4 convenience helpers while this workspace uses
+// Zod v3. Keep this local compatibility surface in generated output so the
+// generated schemas remain executable as well as type-safe.
+const zod = {
+  ...zodBase,
+  int: () => zodBase.number().int(),
+  email: () => zodBase.string().email(),
+  url: () => zodBase.string().url(),
+};
 
 
 /**
@@ -27,7 +37,7 @@ export const ListRfqsQueryParams = zod.object({
 })
 
 export const ListRfqsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "rfqNumber": zod.string(),
   "status": zod.string(),
   "company": zod.string(),
@@ -66,7 +76,7 @@ export const ListRfqsResponse = zod.array(ListRfqsResponseItem)
 export const CreateRfqBody = zod.object({
   "company": zod.string().min(1),
   "contactName": zod.string().min(1),
-  "email": zod.string().email(),
+  "email": zod.email(),
   "phone": zod.string().min(1),
   "municipality": zod.string().min(1),
   "projectType": zod.string().min(1),
@@ -83,7 +93,7 @@ export const CreateRfqBody = zod.object({
 })
 
 export const CreateRfqResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "rfqNumber": zod.string(),
   "status": zod.string(),
   "company": zod.string(),
@@ -116,7 +126,7 @@ export const GetRfqParams = zod.object({
 })
 
 export const GetRfqResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "rfqNumber": zod.string(),
   "status": zod.string(),
   "company": zod.string(),
@@ -154,7 +164,7 @@ export const UpdateRfqBody = zod.object({
 })
 
 export const UpdateRfqResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "rfqNumber": zod.string(),
   "status": zod.string(),
   "company": zod.string(),
@@ -183,15 +193,15 @@ export const UpdateRfqResponse = zod.object({
  * @summary Get admin dashboard statistics
  */
 export const GetAdminStatsResponse = zod.object({
-  "totalRfqs": zod.number().int(),
-  "newRfqs": zod.number().int(),
-  "inReviewRfqs": zod.number().int(),
-  "quotedRfqs": zod.number().int(),
-  "wonRfqs": zod.number().int(),
-  "totalInstallers": zod.number().int(),
-  "totalProducts": zod.number().int(),
-  "totalManufacturers": zod.number().int(),
-  "totalSuppliers": zod.number().int()
+  "totalRfqs": zod.int(),
+  "newRfqs": zod.int(),
+  "inReviewRfqs": zod.int(),
+  "quotedRfqs": zod.int(),
+  "wonRfqs": zod.int(),
+  "totalInstallers": zod.int(),
+  "totalProducts": zod.int(),
+  "totalManufacturers": zod.int(),
+  "totalSuppliers": zod.int()
 })
 
 
@@ -203,7 +213,7 @@ export const GetRfqActivityQueryParams = zod.object({
 })
 
 export const GetRfqActivityResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "rfqNumber": zod.string(),
   "status": zod.string(),
   "company": zod.string(),
@@ -233,7 +243,7 @@ export const GetRfqActivityResponse = zod.array(GetRfqActivityResponseItem)
  * @summary List all manufacturers
  */
 export const ListManufacturersResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "country": zod.string(),
   "website": zod.string().nullish(),
@@ -261,7 +271,7 @@ export const CreateManufacturerBody = zod.object({
 })
 
 export const CreateManufacturerResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "country": zod.string(),
   "website": zod.string().nullish(),
@@ -280,7 +290,7 @@ export const GetManufacturerParams = zod.object({
 })
 
 export const GetManufacturerResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "country": zod.string(),
   "website": zod.string().nullish(),
@@ -310,7 +320,7 @@ export const UpdateManufacturerBody = zod.object({
 })
 
 export const UpdateManufacturerResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "country": zod.string(),
   "website": zod.string().nullish(),
@@ -340,10 +350,10 @@ export const ListProductsQueryParams = zod.object({
 })
 
 export const ListProductsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "category": zod.string(),
-  "manufacturerId": zod.number().int(),
+  "manufacturerId": zod.int(),
   "manufacturerName": zod.string().nullish(),
   "description": zod.string().nullish(),
   "capacityKwh": zod.number().nullish(),
@@ -364,17 +374,17 @@ export const ListProductsResponse = zod.array(ListProductsResponseItem)
 export const CreateProductBody = zod.object({
   "name": zod.string().min(1),
   "category": zod.string().min(1),
-  "manufacturerId": zod.number().int(),
+  "manufacturerId": zod.int(),
   "description": zod.string().optional(),
   "capacityKwh": zod.number().optional(),
   "powerKw": zod.number().optional()
 })
 
 export const CreateProductResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "category": zod.string(),
-  "manufacturerId": zod.number().int(),
+  "manufacturerId": zod.int(),
   "manufacturerName": zod.string().nullish(),
   "description": zod.string().nullish(),
   "capacityKwh": zod.number().nullish(),
@@ -392,10 +402,10 @@ export const GetProductParams = zod.object({
 })
 
 export const GetProductResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "category": zod.string(),
-  "manufacturerId": zod.number().int(),
+  "manufacturerId": zod.int(),
   "manufacturerName": zod.string().nullish(),
   "description": zod.string().nullish(),
   "capacityKwh": zod.number().nullish(),
@@ -418,17 +428,17 @@ export const UpdateProductParams = zod.object({
 export const UpdateProductBody = zod.object({
   "name": zod.string().min(1).optional(),
   "category": zod.string().optional(),
-  "manufacturerId": zod.number().int().optional(),
+  "manufacturerId": zod.int().optional(),
   "description": zod.string().optional(),
   "capacityKwh": zod.number().optional(),
   "powerKw": zod.number().optional()
 })
 
 export const UpdateProductResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "category": zod.string(),
-  "manufacturerId": zod.number().int(),
+  "manufacturerId": zod.int(),
   "manufacturerName": zod.string().nullish(),
   "description": zod.string().nullish(),
   "capacityKwh": zod.number().nullish(),
@@ -452,7 +462,7 @@ export const DeleteProductResponse = zod.void()
  * @summary List all suppliers (admin)
  */
 export const ListSuppliersResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "country": zod.string(),
   "contactEmail": zod.string().nullish(),
@@ -482,7 +492,7 @@ export const CreateSupplierBody = zod.object({
 })
 
 export const CreateSupplierResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "country": zod.string(),
   "contactEmail": zod.string().nullish(),
@@ -502,7 +512,7 @@ export const GetSupplierParams = zod.object({
 })
 
 export const GetSupplierResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "country": zod.string(),
   "contactEmail": zod.string().nullish(),
@@ -531,7 +541,7 @@ export const UpdateSupplierBody = zod.object({
 })
 
 export const UpdateSupplierResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "country": zod.string(),
   "contactEmail": zod.string().nullish(),
@@ -557,7 +567,7 @@ export const DeleteSupplierResponse = zod.void()
  * @summary List all installers (admin)
  */
 export const ListInstallersResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "municipality": zod.string(),
   "region": zod.string().nullish(),
@@ -589,7 +599,7 @@ export const CreateInstallerBody = zod.object({
 })
 
 export const CreateInstallerResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "municipality": zod.string(),
   "region": zod.string().nullish(),
@@ -610,7 +620,7 @@ export const GetInstallerParams = zod.object({
 })
 
 export const GetInstallerResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "municipality": zod.string(),
   "region": zod.string().nullish(),
@@ -641,7 +651,7 @@ export const UpdateInstallerBody = zod.object({
 })
 
 export const UpdateInstallerResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "municipality": zod.string(),
   "region": zod.string().nullish(),
@@ -678,8 +688,8 @@ export const ListQuotesQueryParams = zod.object({
 })
 
 export const ListQuotesResponseItem = zod.object({
-  "id": zod.number().int(),
-  "rfqId": zod.number().int(),
+  "id": zod.int(),
+  "rfqId": zod.int(),
   "quoteNumber": zod.string(),
   "status": zod.enum(['Draft', 'Sent', 'Accepted', 'Rejected', 'Cancelled']),
   "notes": zod.string().nullish(),
@@ -697,7 +707,7 @@ export const ListQuotesResponse = zod.array(ListQuotesResponseItem)
  * @summary Create a quote for an RFQ (admin)
  */
 export const CreateQuoteBody = zod.object({
-  "rfqId": zod.number().int(),
+  "rfqId": zod.int(),
   "notes": zod.string().optional(),
   "terms": zod.string().optional(),
   "validUntil": zod.string().optional(),
@@ -706,8 +716,8 @@ export const CreateQuoteBody = zod.object({
 })
 
 export const CreateQuoteResponse = zod.object({
-  "id": zod.number().int(),
-  "rfqId": zod.number().int(),
+  "id": zod.int(),
+  "rfqId": zod.int(),
   "quoteNumber": zod.string(),
   "status": zod.enum(['Draft', 'Sent', 'Accepted', 'Rejected', 'Cancelled']),
   "notes": zod.string().nullish(),
@@ -728,8 +738,8 @@ export const GetQuoteParams = zod.object({
 })
 
 export const GetQuoteResponse = zod.object({
-  "id": zod.number().int(),
-  "rfqId": zod.number().int(),
+  "id": zod.int(),
+  "rfqId": zod.int(),
   "quoteNumber": zod.string(),
   "status": zod.enum(['Draft', 'Sent', 'Accepted', 'Rejected', 'Cancelled']),
   "notes": zod.string().nullish(),
@@ -741,11 +751,11 @@ export const GetQuoteResponse = zod.object({
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
   "items": zod.array(zod.object({
-  "id": zod.number().int(),
-  "quoteId": zod.number().int(),
-  "productId": zod.number().int(),
+  "id": zod.int(),
+  "quoteId": zod.int(),
+  "productId": zod.int(),
   "productName": zod.string().nullish(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "unitCost": zod.number().nullish(),
   "freightCost": zod.number().nullish(),
   "unitPrice": zod.number().nullish(),
@@ -773,8 +783,8 @@ export const UpdateQuoteBody = zod.object({
 })
 
 export const UpdateQuoteResponse = zod.object({
-  "id": zod.number().int(),
-  "rfqId": zod.number().int(),
+  "id": zod.int(),
+  "rfqId": zod.int(),
   "quoteNumber": zod.string(),
   "status": zod.enum(['Draft', 'Sent', 'Accepted', 'Rejected', 'Cancelled']),
   "notes": zod.string().nullish(),
@@ -805,11 +815,11 @@ export const ListQuoteItemsParams = zod.object({
 })
 
 export const ListQuoteItemsResponseItem = zod.object({
-  "id": zod.number().int(),
-  "quoteId": zod.number().int(),
-  "productId": zod.number().int(),
+  "id": zod.int(),
+  "quoteId": zod.int(),
+  "productId": zod.int(),
   "productName": zod.string().nullish(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "unitCost": zod.number().nullish(),
   "freightCost": zod.number().nullish(),
   "unitPrice": zod.number().nullish(),
@@ -828,8 +838,8 @@ export const CreateQuoteItemParams = zod.object({
 })
 
 export const CreateQuoteItemBody = zod.object({
-  "productId": zod.number().int(),
-  "quantity": zod.number().int(),
+  "productId": zod.int(),
+  "quantity": zod.int(),
   "unitCost": zod.number().optional(),
   "freightCost": zod.number().optional(),
   "unitPrice": zod.number().optional(),
@@ -837,11 +847,11 @@ export const CreateQuoteItemBody = zod.object({
 })
 
 export const CreateQuoteItemResponse = zod.object({
-  "id": zod.number().int(),
-  "quoteId": zod.number().int(),
-  "productId": zod.number().int(),
+  "id": zod.int(),
+  "quoteId": zod.int(),
+  "productId": zod.int(),
   "productName": zod.string().nullish(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "unitCost": zod.number().nullish(),
   "freightCost": zod.number().nullish(),
   "unitPrice": zod.number().nullish(),
@@ -860,7 +870,7 @@ export const UpdateQuoteItemParams = zod.object({
 })
 
 export const UpdateQuoteItemBody = zod.object({
-  "quantity": zod.number().int().optional(),
+  "quantity": zod.int().optional(),
   "unitCost": zod.number().optional(),
   "freightCost": zod.number().optional(),
   "unitPrice": zod.number().optional(),
@@ -868,11 +878,11 @@ export const UpdateQuoteItemBody = zod.object({
 })
 
 export const UpdateQuoteItemResponse = zod.object({
-  "id": zod.number().int(),
-  "quoteId": zod.number().int(),
-  "productId": zod.number().int(),
+  "id": zod.int(),
+  "quoteId": zod.int(),
+  "productId": zod.int(),
   "productName": zod.string().nullish(),
-  "quantity": zod.number().int(),
+  "quantity": zod.int(),
   "unitCost": zod.number().nullish(),
   "freightCost": zod.number().nullish(),
   "unitPrice": zod.number().nullish(),
@@ -903,7 +913,7 @@ export const GetCurrentAuthUserHeader = zod.object({
 export const GetCurrentAuthUserResponse = zod.object({
   "user": zod.union([zod.object({
   "id": zod.string(),
-  "email": zod.string().email().nullable(),
+  "email": zod.email().nullable(),
   "firstName": zod.string().nullable(),
   "lastName": zod.string().nullable(),
   "profileImageUrl": zod.string().nullable(),
@@ -928,7 +938,7 @@ export const BeginBrowserLoginResponse = zod.void()
 export const HandleBrowserLoginCallbackQueryParams = zod.object({
   "code": zod.coerce.string().optional(),
   "state": zod.coerce.string().optional(),
-  "iss": zod.string().url().optional()
+  "iss": zod.url().optional()
 })
 
 export const HandleBrowserLoginCallbackResponse = zod.void()
@@ -963,7 +973,7 @@ export const LogoutBrowserSessionResponse = zod.void()
 export const ExchangeMobileAuthorizationCodeBody = zod.object({
   "code": zod.string().min(1),
   "code_verifier": zod.string().min(1),
-  "redirect_uri": zod.string().url().min(1),
+  "redirect_uri": zod.url().min(1),
   "state": zod.string().min(1),
   "nonce": zod.string().min(1).optional()
 })
@@ -982,6 +992,144 @@ export const LogoutMobileSessionHeader = zod.object({
 
 export const LogoutMobileSessionResponse = zod.object({
   "success": zod.literal(true)
+})
+
+
+/**
+ * @summary List approved, substantive professional resources
+ */
+export const ListPublicEditorialResourcesResponseItem = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "excerpt": zod.string(),
+  "body": zod.string().describe('Plain text; HTML is never returned.'),
+  "category": zod.string(),
+  "resourceType": zod.string(),
+  "links": zod.array(zod.object({
+  "label": zod.string(),
+  "url": zod.url(),
+  "classification": zod.enum(['editorial', 'ugc', 'sponsored', 'affiliate']),
+  "rel": zod.string().nullish(),
+  "disclosure": zod.string().optional()
+})),
+  "disclosure": zod.string().nullish(),
+  "status": zod.enum(['approved', 'published']),
+  "publishedAt": zod.coerce.date().nullish()
+})
+export const ListPublicEditorialResourcesResponse = zod.array(ListPublicEditorialResourcesResponseItem)
+
+
+/**
+ * @summary Get one approved, substantive professional resource
+ */
+export const getPublicEditorialResourcePathSlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+
+
+export const GetPublicEditorialResourceParams = zod.object({
+  "slug": zod.coerce.string().regex(getPublicEditorialResourcePathSlugRegExp)
+})
+
+export const GetPublicEditorialResourceResponse = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "excerpt": zod.string(),
+  "body": zod.string().describe('Plain text; HTML is never returned.'),
+  "category": zod.string(),
+  "resourceType": zod.string(),
+  "links": zod.array(zod.object({
+  "label": zod.string(),
+  "url": zod.url(),
+  "classification": zod.enum(['editorial', 'ugc', 'sponsored', 'affiliate']),
+  "rel": zod.string().nullish(),
+  "disclosure": zod.string().optional()
+})),
+  "disclosure": zod.string().nullish(),
+  "status": zod.enum(['approved', 'published']),
+  "publishedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary List approved, substantive organisation profiles
+ */
+export const ListPublicEditorialOrganisationsResponseItem = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "body": zod.string().describe('Plain text; HTML is never returned.'),
+  "websiteUrl": zod.url().nullish(),
+  "disclosure": zod.string().nullish(),
+  "status": zod.enum(['approved', 'published']),
+  "publishedAt": zod.coerce.date().nullish()
+})
+export const ListPublicEditorialOrganisationsResponse = zod.array(ListPublicEditorialOrganisationsResponseItem)
+
+
+/**
+ * @summary Get one approved, substantive organisation profile
+ */
+export const getPublicEditorialOrganisationPathSlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+
+
+export const GetPublicEditorialOrganisationParams = zod.object({
+  "slug": zod.coerce.string().regex(getPublicEditorialOrganisationPathSlugRegExp)
+})
+
+export const GetPublicEditorialOrganisationResponse = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "body": zod.string().describe('Plain text; HTML is never returned.'),
+  "websiteUrl": zod.url().nullish(),
+  "disclosure": zod.string().nullish(),
+  "status": zod.enum(['approved', 'published']),
+  "publishedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary List approved, substantive contributor profiles
+ */
+export const ListPublicEditorialContributorsResponseItem = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "displayName": zod.string(),
+  "roleTitle": zod.string(),
+  "bio": zod.string().describe('Plain text; HTML is never returned.'),
+  "expertise": zod.string(),
+  "websiteUrl": zod.url().nullish(),
+  "disclosure": zod.string().nullish(),
+  "status": zod.enum(['approved', 'published']),
+  "publishedAt": zod.coerce.date().nullish()
+})
+export const ListPublicEditorialContributorsResponse = zod.array(ListPublicEditorialContributorsResponseItem)
+
+
+/**
+ * @summary Get one approved, substantive contributor profile
+ */
+export const getPublicEditorialContributorPathSlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+
+
+export const GetPublicEditorialContributorParams = zod.object({
+  "slug": zod.coerce.string().regex(getPublicEditorialContributorPathSlugRegExp)
+})
+
+export const GetPublicEditorialContributorResponse = zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "displayName": zod.string(),
+  "roleTitle": zod.string(),
+  "bio": zod.string().describe('Plain text; HTML is never returned.'),
+  "expertise": zod.string(),
+  "websiteUrl": zod.url().nullish(),
+  "disclosure": zod.string().nullish(),
+  "status": zod.enum(['approved', 'published']),
+  "publishedAt": zod.coerce.date().nullish()
 })
 
 

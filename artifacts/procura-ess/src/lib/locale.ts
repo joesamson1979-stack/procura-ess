@@ -157,6 +157,7 @@ export const SITEMAP_PATHS = [
   { path: '/calculators/commercial',  changefreq: 'monthly', priority: 0.8 },
   { path: '/quote-request',           changefreq: 'monthly', priority: 0.8 },
   { path: '/knowledge',               changefreq: 'weekly',  priority: 0.7 },
+  { path: '/professional-resources',  changefreq: 'weekly',  priority: 0.7 },
   { path: '/knowledge/vpp-demand-response',        changefreq: 'monthly', priority: 0.6 },
   { path: '/knowledge/battery-sizing-guide',       changefreq: 'monthly', priority: 0.6 },
   { path: '/knowledge/battery-brands-comparison',  changefreq: 'monthly', priority: 0.6 },

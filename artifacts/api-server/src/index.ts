@@ -539,6 +539,155 @@ async function applyStartupMigration(): Promise<void> {
     EXCEPTION WHEN others THEN NULL; END $$
   `);
 
+  // ── Editorial authority workspace ─────────────────────────────────────────
+  // These tables are deliberately separate from procurement, customer, and
+  // payment data. Public routes select only approved substantive fields.
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS editorial_resources (
+      id SERIAL PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      excerpt TEXT NOT NULL,
+      body TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Professional guidance',
+      resource_type TEXT NOT NULL DEFAULT 'guide',
+      status TEXT NOT NULL DEFAULT 'draft',
+      substantive BOOLEAN NOT NULL DEFAULT FALSE,
+      verification_note TEXT,
+      disclosure TEXT,
+      outbound_links JSONB NOT NULL DEFAULT '[]'::jsonb,
+      reviewer_id TEXT,
+      reviewed_at TIMESTAMPTZ,
+      published_at TIMESTAMPTZ,
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS editorial_organisations (
+      id SERIAL PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      body TEXT NOT NULL,
+      website_url TEXT,
+      status TEXT NOT NULL DEFAULT 'draft',
+      substantive BOOLEAN NOT NULL DEFAULT FALSE,
+      verified_at TIMESTAMPTZ,
+      verification_note TEXT,
+      disclosure TEXT,
+      reviewer_id TEXT,
+      reviewed_at TIMESTAMPTZ,
+      published_at TIMESTAMPTZ,
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS editorial_contributors (
+      id SERIAL PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      role_title TEXT NOT NULL,
+      bio TEXT NOT NULL,
+      expertise TEXT NOT NULL,
+      website_url TEXT,
+      status TEXT NOT NULL DEFAULT 'draft',
+      substantive BOOLEAN NOT NULL DEFAULT FALSE,
+      verified_at TIMESTAMPTZ,
+      verification_note TEXT,
+      disclosure TEXT,
+      reviewer_id TEXT,
+      reviewed_at TIMESTAMPTZ,
+      published_at TIMESTAMPTZ,
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS editorial_contacts (
+      id SERIAL PRIMARY KEY,
+      organisation_id INTEGER,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      role_title TEXT,
+      lawful_basis TEXT NOT NULL,
+      consent_at TIMESTAMPTZ,
+      notes TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS editorial_outreach (
+      id SERIAL PRIMARY KEY,
+      contact_id INTEGER,
+      target_type TEXT NOT NULL DEFAULT 'content',
+      target_resource_id INTEGER,
+      target_title TEXT NOT NULL,
+      target_url TEXT,
+      asset_type TEXT NOT NULL DEFAULT 'editorial_resource',
+      outreach_status TEXT NOT NULL DEFAULT 'planned',
+      follow_up_date DATE,
+      contribution_status TEXT NOT NULL DEFAULT 'not_discussed',
+      earned_coverage_url TEXT,
+      link_status TEXT NOT NULL DEFAULT 'unknown',
+      link_classification TEXT NOT NULL DEFAULT 'editorial',
+      disclosure TEXT,
+      notes TEXT,
+      reviewer_id TEXT,
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS editorial_revisions (
+      id SERIAL PRIMARY KEY,
+      entity_type TEXT NOT NULL,
+      entity_id INTEGER NOT NULL,
+      snapshot JSONB NOT NULL,
+      change_reason TEXT,
+      changed_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS editorial_audit_events (
+      id SERIAL PRIMARY KEY,
+      entity_type TEXT NOT NULL,
+      entity_id INTEGER NOT NULL,
+      action TEXT NOT NULL,
+      from_status TEXT,
+      to_status TEXT,
+      metadata JSONB,
+      actor_id TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS editorial_indexnow_runs (
+      id SERIAL PRIMARY KEY,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL,
+      url_count INTEGER NOT NULL DEFAULT 0,
+      response_code INTEGER,
+      error_code TEXT,
+      submitted_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS editorial_resources_status_idx ON editorial_resources(status, substantive)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS editorial_organisations_status_idx ON editorial_organisations(status, substantive)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS editorial_contributors_status_idx ON editorial_contributors(status, substantive)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS editorial_audit_entity_idx ON editorial_audit_events(entity_type, entity_id, created_at)`);
+
   logger.info("Startup migration complete (idempotent)");
 }
 

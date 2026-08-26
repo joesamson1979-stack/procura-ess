@@ -18,6 +18,7 @@ import feeRouter from "./fee";
 import sitemapRouter from "./sitemap";
 import paymentsRouter from "./payments";
 import adminDisputesRouter from "./admin-disputes";
+import editorialRouter from "./editorial";
 
 const router: IRouter = Router();
 
@@ -40,5 +41,6 @@ router.use(feeRouter);
 router.use(sitemapRouter);
 router.use(paymentsRouter);
 router.use(adminDisputesRouter);
+router.use(editorialRouter);
 
 export default router;
