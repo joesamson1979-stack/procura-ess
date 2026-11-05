@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "aE265li-44W52QAgWTPQc"
+uri = "file://attached_assets/installers_export.csv"
+type = "table"
+title = "Production installers export"
+description = "Full production installers table: 0 records; CSV contains all 10 column headers."
+logical_id = "60695f4d-f108-48cf-a77d-e058e2c9e767"
+content_hash = "sha256:1ff488a5a93c28f64686f921203df1544b3a26d75d26613e560b6731858ea384"
+size = 92
+mtime_ms = 1793865985744
+storage_uri = "gcs://replit-rams-assets-archer/rams/assets/repl:82656207-cc29-43e7-99b1-84b0cf4f18f0/60695f4d-f108-48cf-a77d-e058e2c9e767/57c8d9f5-a55f-492b-99aa-b99d4ac315fa"
+storage_version_token = "1793865986791736"
+content_type = "text/csv"
