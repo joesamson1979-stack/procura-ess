@@ -47,3 +47,7 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Private development database exports
+/attached_assets/installers_dev_export.csv
+/attached_assets/installers_dev_legacy_export.csv

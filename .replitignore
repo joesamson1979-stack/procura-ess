@@ -3,3 +3,7 @@
 
 # No need to store the pnpm store twice.
 .local
+
+# Private development database exports must not be published
+attached_assets/installers_dev_export.csv
+attached_assets/installers_dev_legacy_export.csv
