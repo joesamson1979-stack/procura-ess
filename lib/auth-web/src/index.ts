@@ -1,2 +1,2 @@
-export { useAuth, setAuthBasePath } from './use-auth';
+export { useAuth, setAuthBasePath, setAuthLocalePrefixes, buildLoginUrl } from './use-auth';
 export type { AuthUser } from './use-auth';

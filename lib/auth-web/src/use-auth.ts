@@ -28,6 +28,57 @@ export function setAuthBasePath(basePath: string): void {
   appBasePath = basePath.replace(/\/+$/, '');
 }
 
+/**
+ * Locale segments the host app mounts sub-routers on, e.g. `['fi', 'sv']`.
+ *
+ * This hook cannot read the app's locale context — it is deliberately
+ * router-agnostic — but the login page it navigates to exists once per locale
+ * sub-router. Without the list, a visitor on `/fi/portal` who hits the auth
+ * wall is sent to the default-locale `/login` and loses their language until
+ * after sign-in. Declared explicitly rather than guessed from the path: a
+ * two-letter first segment is not reliably a locale.
+ *
+ * Empty (the default) means the app has no locale prefixes, which is correct
+ * for a single-language app and leaves the previous behaviour untouched.
+ */
+let appLocalePrefixes: readonly string[] = [];
+
+/**
+ * Declares the locale prefixes the SPA mounts sub-routers on, excluding the
+ * default locale, which is served unprefixed. Call once, before first render.
+ */
+export function setAuthLocalePrefixes(prefixes: readonly string[]): void {
+  appLocalePrefixes = prefixes.map((prefix) => prefix.replace(/^\/+|\/+$/g, '')).filter(Boolean);
+}
+
+/**
+ * Builds the URL that sends a visitor to the login page and back again.
+ *
+ * Exported for tests; `login()` calls it with the live `window.location`.
+ *
+ * The locale segment of the current path is carried onto the login page, so
+ * `/fi/portal` bounces to `/fi/login` rather than the default-locale `/login`.
+ * `returnTo` keeps the full original path, locale prefix included, so the
+ * post-sign-in landing is the page the visitor actually asked for.
+ */
+export function buildLoginUrl(options: {
+  pathname: string;
+  search: string;
+  basePath: string;
+  localePrefixes: readonly string[];
+}): string {
+  const { pathname, search, basePath, localePrefixes } = options;
+
+  // The part of the path below the app's mount point — where a locale segment,
+  // if there is one, is the first thing.
+  const inApp = basePath && pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname;
+  const firstSegment = inApp.split('/')[1] ?? '';
+  const localeSegment = localePrefixes.includes(firstSegment) ? `/${firstSegment}` : '';
+
+  const returnTo = encodeURIComponent(pathname + search);
+  return `${basePath}${localeSegment}/login?returnTo=${returnTo}`;
+}
+
 export function useAuth(): AuthState {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -65,8 +116,12 @@ export function useAuth(): AuthState {
    * reachable from anywhere in the app.
    */
   const login = useCallback(() => {
-    const returnTo = window.location.pathname + window.location.search;
-    window.location.href = `${appBasePath}/login?returnTo=${encodeURIComponent(returnTo)}`;
+    window.location.href = buildLoginUrl({
+      pathname: window.location.pathname,
+      search: window.location.search,
+      basePath: appBasePath,
+      localePrefixes: appLocalePrefixes,
+    });
   }, []);
 
   /**

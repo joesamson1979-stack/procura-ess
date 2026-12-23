@@ -16,7 +16,7 @@ import { CookieSettingsModal } from "@/components/cookie-settings-modal";
 import { ProcuraLogo } from "@/components/procura-logo";
 
 export function PublicLayout({ children }: { children: ReactNode }) {
-  const { isAuthenticated: isSignedIn } = useAuth();
+  const { isAuthenticated: isSignedIn, login } = useAuth();
   const { t } = useTranslation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -69,6 +69,20 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             >
               {t("nav.installerLogin")}
             </Link>
+            {/*
+              The only route into /login from the UI. A button rather than a
+              Link because login() carries the current page as returnTo and
+              keeps the locale prefix — both of which a static href would drop.
+            */}
+            {!isSignedIn && (
+              <button
+                type="button"
+                onClick={login}
+                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2"
+              >
+                {t("nav.signIn")}
+              </button>
+            )}
             <Button asChild size="sm" className="font-semibold">
               <Link href="/quote-request">{t("nav.getAQuote")}</Link>
             </Button>
@@ -140,6 +154,18 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                     >
                       {t("nav.installerLogin")}
                     </Link>
+                    {!isSignedIn && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileOpen(false);
+                          login();
+                        }}
+                        className="px-3 py-2.5 rounded-lg text-left text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                      >
+                        {t("nav.signIn")}
+                      </button>
+                    )}
 
                     {/* Language switcher in mobile sheet */}
                     <div className="px-3 py-1">

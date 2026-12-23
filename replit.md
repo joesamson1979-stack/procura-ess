@@ -51,7 +51,7 @@ A Finnish B2B energy-storage sourcing and procurement platform. Helps installers
 - **Clerk auth via proxy**: Clerk middleware runs on the shared Express API server. Frontend uses `publishableKeyFromHost` from `@clerk/react/internal` to resolve the publishable key per hostname, so the same build works across dev and prod.
 - **RFQ number generation**: Sequential per calendar year in format `RFQ-YYYY-NNNN`, generated at insert time using a COUNT query scoped to the year.
 - **Supplier data is admin-only**: All `/suppliers` routes require auth; the public API has no supplier pricing exposure by design.
-- **OpenAPI spec patch**: Orval v8 emits `z.int()` and `z.email()` which don't exist in zod v4. After codegen, the generated `lib/api-zod/src/generated/api.ts` must be patched with sed: `sed -i 's/zod\.int()/zod.number().int()/g'` and `sed -i 's/zod\.email()/zod.string().email()/g'`. Do this after every codegen run.
+- **OpenAPI spec patch**: Orval v8 emits the top-level helpers `z.int()`, `z.email()` and `z.url()`, which were only added in zod 4. This workspace is on zod 3.25.76 (the `zod` catalog entry in `pnpm-workspace.yaml`), where the same constraints are spelled `z.number().int()`, `z.string().email()` and `z.string().url()`. All three substitutions are applied automatically by `lib/api-spec/scripts/patch-zod-helpers.mjs`, which `pnpm --filter @workspace/api-spec run codegen` runs after orval; there is nothing to do by hand. The script runs *after* orval's prettier pass on purpose — patching earlier lets prettier rewrap the longer calls, and the generated file then no longer matches the one in git.
 
 ## Product
 
@@ -67,7 +67,7 @@ _Populate as needed._
 
 ## Gotchas
 
-- **After every codegen run**, patch the generated zod file: `sed -i 's/zod\.int()/zod.number().int()/g' lib/api-zod/src/generated/api.ts && sed -i 's/zod\.email()/zod.string().email()/g' lib/api-zod/src/generated/api.ts`
+- **Codegen is `pnpm --filter @workspace/api-spec run codegen` and nothing else.** It runs orval, then rewrites all three zod-4-only helpers (`zod.int()` → `zod.number().int()`, `zod.email()` → `zod.string().email()`, `zod.url()` → `zod.string().url()`), then typechecks. Running `orval` on its own skips the rewrite and leaves 79 `TS2339` errors`
 - **Do not expose supplier pricing** — `supplier_products.cost_price`, `discount_percent`, `margin_percent` and `quote_items.unit_cost` are internal. Never add them to the public OpenAPI spec.
 - **Clerk proxy middleware** must be mounted BEFORE `cors()` and `express.json()` in app.ts (it streams raw bytes).
 

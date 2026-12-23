@@ -10,6 +10,7 @@ const en = {
     ciFeasibility:  'C&I Feasibility',
     forInstallers:  'For Installers',
     installerLogin: 'Installer Login',
+    signIn:         'Sign in',
     myQuotes:       'My Quotes',
     getAQuote:      'Get a Quote',
   },

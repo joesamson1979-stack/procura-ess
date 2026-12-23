@@ -9,6 +9,7 @@ const da = {
     ciFeasibility:  'E&I gennemførlighed',
     forInstallers:  'Til installatører',
     installerLogin: 'Installatørportal',
+    signIn:         'Log ind',
     myQuotes:       'Mine tilbud',
     getAQuote:      'Anmod om tilbud',
   },

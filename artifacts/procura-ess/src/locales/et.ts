@@ -9,6 +9,7 @@ const et = {
     ciFeasibility:  'Ärisfääri tasuvus',
     forInstallers:  'Paigaldajatele',
     installerLogin: 'Paigaldaja portaal',
+    signIn:         'Logi sisse',
     myQuotes:       'Minu pakkumised',
     getAQuote:      'Küsi pakkumist',
   },

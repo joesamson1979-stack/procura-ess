@@ -9,6 +9,7 @@ const fi = {
     ciFeasibility:  'T&T-kannattavuus',
     forInstallers:  'Asentajille',
     installerLogin: 'Asentajan kirjautuminen',
+    signIn:         'Kirjaudu sisään',
     myQuotes:       'Tarjoukseni',
     getAQuote:      'Pyydä tarjous',
   },

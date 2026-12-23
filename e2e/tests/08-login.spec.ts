@@ -11,6 +11,11 @@
  *   • The admin demo persona can sign in from /login and reach /admin
  *   • /login shows the demo credentials, so a reviewer can get in unaided
  *   • An unauthenticated hit on /admin is sent to /login carrying returnTo
+ *   • The public header offers a route to /login, so nobody has to type the URL
+ *
+ * The submit button is addressed as the one inside the page's `form`. The
+ * public header carries a "Sign in" control of its own (it is the only link to
+ * this page from the UI), so a page-wide role lookup matches two buttons.
  *
  * The API tests mint their own throwaway credential account directly in the
  * database, exactly as global-setup.ts does, so they do not depend on the demo
@@ -151,7 +156,7 @@ test(
     await page.goto(`${FE}/login`);
     await page.getByLabel("Email").fill(DEMO_ADMIN_EMAIL);
     await page.getByLabel("Password").fill(DEMO_PASSWORD);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.locator("form").getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/admin/);
   },
 );
@@ -175,7 +180,7 @@ test(
     await page.goto(`${FE}/login`);
     await page.getByLabel("Email").fill(DEMO_ADMIN_EMAIL);
     await page.getByLabel("Password").fill("definitely-wrong");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.locator("form").getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByText("Invalid email or password")).toBeVisible();
     await expect(page).toHaveURL(/\/login/);
   },
@@ -189,5 +194,18 @@ test(
     await page.waitForURL(/\/login\?returnTo=/);
     const returnTo = new URL(page.url()).searchParams.get("returnTo");
     expect(returnTo).toContain("/admin/rfqs");
+  },
+);
+
+test(
+  "the public header offers a signed-out visitor a way to the login page @browser",
+  { tag: ["@browser"] },
+  async ({ page }) => {
+    // Without this the demo credentials panel is unreachable: nothing else in
+    // the UI links to /login, so a reviewer would have to guess the URL.
+    await page.goto(`${FE}/`);
+    await page.getByRole("banner").getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL(/\/login\?returnTo=/);
+    await expect(page.getByText(DEMO_ADMIN_EMAIL)).toBeVisible();
   },
 );

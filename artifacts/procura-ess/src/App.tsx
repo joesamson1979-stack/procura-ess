@@ -4,12 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ErrorBoundary } from '@/components/error-boundary';
-import { useAuth, setAuthBasePath } from '@workspace/auth-web';
+import { useAuth, setAuthBasePath, setAuthLocalePrefixes } from '@workspace/auth-web';
 
 // i18n must be initialised before any component that calls useTranslation()
 import '@/lib/i18n';
 import { LocaleProvider } from '@/lib/locale-context';
-import type { Locale } from '@/lib/locale';
+import { LOCALES, DEFAULT_LOCALE, type Locale } from '@/lib/locale';
 
 // Analytics — initialise consent-mode defaults before first render
 import { initAnalytics, trackPageView } from '@/lib/analytics';
@@ -63,8 +63,11 @@ const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 // useAuth() navigates to the login page and to the app root on sign-out. It is
-// router-agnostic and cannot read Vite's base, so it is told once, here.
+// router-agnostic and cannot read Vite's base or the locale sub-router it was
+// called from, so it is told both once, here. The locale prefixes keep a
+// visitor on /fi/… on the Finnish login page instead of the English one.
 setAuthBasePath(basePath);
+setAuthLocalePrefixes(LOCALES.filter((locale) => locale !== DEFAULT_LOCALE));
 
 /**
  * Guards admin routes: redirects unauthenticated users to login,

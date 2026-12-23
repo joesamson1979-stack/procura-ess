@@ -9,6 +9,7 @@ const sv = {
     ciFeasibility:  'N&I-lönsamhet',
     forInstallers:  'För installatörer',
     installerLogin: 'Installatörsportal',
+    signIn:         'Logga in',
     myQuotes:       'Mina offerter',
     getAQuote:      'Begär offert',
   },
