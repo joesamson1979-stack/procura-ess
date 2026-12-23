@@ -1,4 +1,5 @@
 import app from "./app";
+import { applyAuthSchema } from "./lib/auth-schema";
 import { logger } from "./lib/logger";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
@@ -298,33 +299,9 @@ async function applyStartupMigration(): Promise<void> {
   `);
 
   // ── Auth — sessions and users tables ────────────────────────────────────
-  await db.execute(sql`
-    CREATE TABLE IF NOT EXISTS sessions (
-      sid     TEXT PRIMARY KEY,
-      sess    JSONB NOT NULL,
-      expire  TIMESTAMPTZ NOT NULL
-    )
-  `);
-  await db.execute(sql`
-    CREATE INDEX IF NOT EXISTS sessions_expire_idx ON sessions(expire)
-  `);
-  await db.execute(sql`
-    CREATE TABLE IF NOT EXISTS users (
-      id                 TEXT PRIMARY KEY,
-      email              TEXT,
-      first_name         TEXT,
-      last_name          TEXT,
-      profile_image_url  TEXT,
-      password_hash      TEXT,
-      role               TEXT NOT NULL DEFAULT 'user',
-      created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  // Credential login: scrypt hash in `scrypt$<salt>$<key>` form. Nullable so
-  // rows created before credential login (or by the seed before hashing) are
-  // valid; a null hash simply cannot sign in.
-  await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT`);
+  // Lives in lib/auth-schema.ts so the same statements can be applied, and
+  // asserted on, without starting the server.
+  await applyAuthSchema();
 
   // ── Replit Auth — replit_user_id columns on auth-aware tables ──────────
   await db.execute(sql`ALTER TABLE rfqs ADD COLUMN IF NOT EXISTS replit_user_id TEXT`);

@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { installerAppSubmitLimiter, installerAppUploadUrlLimiter } from "../lib/rate-limit";
 import { eq, sql, desc } from "drizzle-orm";
 import { db, installerApplicationsTable, installerAppDraftsTable } from "@workspace/db";
-import { requireAdminAuth, requireAuth } from "../lib/auth";
+import { requireAdminAuth, requireAuth, requireResolvedAuth } from "../lib/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -102,7 +102,9 @@ router.post("/installer-applications/upload-url", installerAppUploadUrlLimiter, 
 });
 
 // POST /installer-applications — public (no auth required, but clerkUserId linked from session if present)
-router.post("/installer-applications", installerAppSubmitLimiter, async (req, res): Promise<void> => {
+// requireResolvedAuth runs ahead of the rate limiter so a failed auth lookup
+// does not also spend one of the caller's hourly submissions.
+router.post("/installer-applications", requireResolvedAuth, installerAppSubmitLimiter, async (req, res): Promise<void> => {
   const {
     companyName, businessId, website, yearsInBusiness,
     contactName, email, phone,

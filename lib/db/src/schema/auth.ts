@@ -17,7 +17,9 @@ export type Session = typeof sessionsTable.$inferSelect;
 /**
  * Application users — one row per account.
  *
- * passwordHash: `scrypt$<salt>$<key>` as produced by lib/password.ts.
+ * passwordHash: `scrypt$<N>$<r>$<p>$<salt>$<key>` as produced by
+ *   lib/password.ts (which also still verifies the original parameterless
+ *   `scrypt$<salt>$<key>` form).
  *   Nullable, so a row may exist without a usable credential; login treats a
  *   null hash as a failed sign-in rather than an open door.
  *

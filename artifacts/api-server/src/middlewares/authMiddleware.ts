@@ -6,6 +6,12 @@
  * unauthenticated — route guards (requireAuth / requireAdminAuth) decide what
  * that means. Nothing here throws on a bad session; a 500 on a stale cookie
  * would lock a user out of the whole site.
+ *
+ * "Not signed in" and "could not tell" are different answers, though, and a
+ * route that writes a row owned by `req.user` has to be able to distinguish
+ * them. When a lookup errors — rather than returning no row — this sets
+ * `req.authLookupFailed`, and a route that would otherwise record an unowned
+ * submission can refuse instead of silently dropping the owner.
  */
 import type { AuthUser } from '@workspace/api-zod';
 import { db, usersTable } from '@workspace/db';
@@ -21,6 +27,12 @@ declare global {
     interface Request {
       isAuthenticated(): this is AuthedRequest;
       user?: User | undefined;
+      /**
+       * True when resolving the session or the `users` row threw, so this
+       * request is unauthenticated only because the answer is unknown. Absent
+       * (not false) on a request that resolved normally or carried no session.
+       */
+      authLookupFailed?: boolean | undefined;
     }
 
     export interface AuthedRequest {
@@ -49,8 +61,11 @@ export async function authMiddleware(
     session = await getSession(sid);
   } catch (err) {
     // Database unreachable (e.g. a cold start). Continue unauthenticated rather
-    // than 500-ing, and leave the session row alone so it survives the blip.
+    // than 500-ing, and leave the session row alone so it survives the blip —
+    // but mark the request, because a caller who presented a session is not the
+    // same as a caller who presented none.
     req.log?.error({ err }, 'Session lookup failed');
+    req.authLookupFailed = true;
     next();
     return;
   }
@@ -72,6 +87,7 @@ export async function authMiddleware(
       .limit(1);
   } catch (err) {
     req.log?.error({ err }, 'User lookup failed');
+    req.authLookupFailed = true;
     next();
     return;
   }

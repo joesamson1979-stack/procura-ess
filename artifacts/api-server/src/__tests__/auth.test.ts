@@ -10,6 +10,9 @@
  * database.
  */
 
+import crypto from 'node:crypto';
+import { promisify } from 'node:util';
+
 import express, { type Express } from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
@@ -18,6 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { db, pool } from '@workspace/db';
 
+import { applyAuthSchema } from '../lib/auth-schema';
 import { createSession, getSession, SESSION_COOKIE } from '../lib/auth';
 import { hashPassword, verifyPassword } from '../lib/password';
 import { authMiddleware } from '../middlewares/authMiddleware';
@@ -370,5 +374,142 @@ describe('POST /api/auth/logout', () => {
   it('returns 204 when there is no session to clear', async () => {
     const res = await request(app).post('/api/auth/logout');
     expect(res.status).toBe(204);
+  });
+});
+
+// ── Fix 1 — a malformed stored email must not half-succeed ───────────────────
+//
+// `users.email` is a nullable TEXT column with no format validation, but the
+// login response is validated with GetCurrentAuthUserResponse, whose `email`
+// is a strict zod.email(). Serialisation therefore has to happen BEFORE the
+// session is minted: validating afterwards signs the caller in (session row
+// written, Set-Cookie on the response) and then reports a 500.
+
+describe('POST /api/auth/login — malformed stored email', () => {
+  it('fails cleanly with no session row and no cookie', async () => {
+    await db.execute(sql`UPDATE users SET email = 'not-an-email' WHERE id = ${ADMIN_ID}`);
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'not-an-email', password: ADMIN_PASSWORD });
+
+    expect(res.status).toBe(500);
+    expect(res.headers['set-cookie']).toBeUndefined();
+
+    const sessions = await db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM sessions`,
+    );
+    expect(sessions.rows[0]!.n).toBe(0);
+  });
+
+  it('does not leak the stored value or the password in the error body', async () => {
+    await db.execute(sql`UPDATE users SET email = 'not-an-email' WHERE id = ${ADMIN_ID}`);
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'not-an-email', password: ADMIN_PASSWORD });
+
+    const body = JSON.stringify(res.body);
+    expect(body).not.toContain(ADMIN_PASSWORD);
+    expect(body).not.toContain('not-an-email');
+  });
+});
+
+// ── Fix 2 — lower(email) uniqueness ─────────────────────────────────────────
+//
+// The login lookup is `lower(email) = lower($1)` with limit(1) and no ORDER BY.
+// Without a matching unique constraint two rows differing only by case make one
+// account unreachable, and which one depends on the query plan.
+
+describe('users — lower(email) uniqueness', () => {
+  beforeEach(async () => {
+    await applyAuthSchema();
+    await db.execute(sql`DELETE FROM users WHERE id LIKE 'dup-%'`);
+  });
+
+  afterAll(async () => {
+    await db.execute(sql`DELETE FROM users WHERE id LIKE 'dup-%'`);
+  });
+
+  it('rejects a second row whose email differs only by case', async () => {
+    await db.execute(
+      sql`INSERT INTO users (id, email) VALUES ('dup-lower', 'dup@example.com')`,
+    );
+
+    await expect(
+      db.execute(
+        sql`INSERT INTO users (id, email) VALUES ('dup-upper', 'DUP@example.com')`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('still allows several rows with no email at all', async () => {
+    await db.execute(sql`INSERT INTO users (id, email) VALUES ('dup-null-a', NULL)`);
+    await db.execute(sql`INSERT INTO users (id, email) VALUES ('dup-null-b', NULL)`);
+
+    const rows = await db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM users WHERE id LIKE 'dup-null-%'`,
+    );
+    expect(rows.rows[0]!.n).toBe(2);
+  });
+
+  it('does not abort the boot when existing rows already collide', async () => {
+    await db.execute(sql`DROP INDEX IF EXISTS users_email_lower_unique`);
+    await db.execute(sql`
+      INSERT INTO users (id, email)
+      VALUES ('dup-lower', 'dup@example.com'), ('dup-upper', 'DUP@example.com')
+    `);
+
+    // The migration must survive: a pre-existing collision is a data problem to
+    // clean up, not a reason to refuse to serve requests.
+    await expect(applyAuthSchema()).resolves.toBeUndefined();
+
+    const before = await db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM pg_indexes WHERE indexname = 'users_email_lower_unique'`,
+    );
+    expect(before.rows[0]!.n).toBe(0);
+
+    // Once the duplicate is gone the next boot creates the index.
+    await db.execute(sql`DELETE FROM users WHERE id = 'dup-upper'`);
+    await applyAuthSchema();
+
+    const after = await db.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM pg_indexes WHERE indexname = 'users_email_lower_unique'`,
+    );
+    expect(after.rows[0]!.n).toBe(1);
+  });
+});
+
+// ── Fix 4 — stored hashes keep working across a cost change ─────────────────
+
+describe('POST /api/auth/login — legacy stored hash', () => {
+  it('signs in an account whose hash predates the parameter-encoded format', async () => {
+    // `scrypt$<salt>$<key>` at the original N=16384, as written before the cost
+    // was raised. Such a row must still be able to sign in.
+    const scryptAsync = promisify(crypto.scrypt) as (
+      password: crypto.BinaryLike,
+      salt: crypto.BinaryLike,
+      keylen: number,
+      options: crypto.ScryptOptions,
+    ) => Promise<Buffer>;
+    const salt = crypto.randomBytes(16);
+    const key = await scryptAsync(ADMIN_PASSWORD, salt, 64, {
+      N: 16384,
+      r: 8,
+      p: 1,
+      maxmem: 64 * 1024 * 1024,
+    });
+    const legacy = `scrypt$${salt.toString('hex')}$${key.toString('hex')}`;
+
+    await db.execute(
+      sql`UPDATE users SET password_hash = ${legacy} WHERE id = ${ADMIN_ID}`,
+    );
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.id).toBe(ADMIN_ID);
   });
 });

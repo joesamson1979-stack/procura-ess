@@ -7,6 +7,8 @@
  *
  * requireAuth    — 401 if no valid session
  * requireAdminAuth — 401 if no session, 403 if not admin
+ * requireResolvedAuth — 503 if the lookup failed, for public write routes that
+ *                       record the signed-in user as the row's owner
  */
 import crypto from 'crypto';
 import type { AuthUser } from '@workspace/api-zod';
@@ -51,19 +53,6 @@ export async function getSession(sid: string): Promise<SessionData | null> {
   return row.sess as unknown as SessionData;
 }
 
-export async function updateSession(
-  sid: string,
-  data: SessionData,
-): Promise<void> {
-  await db
-    .update(sessionsTable)
-    .set({
-      sess: data as unknown as Record<string, unknown>,
-      expire: new Date(Date.now() + SESSION_TTL),
-    })
-    .where(eq(sessionsTable.sid, sid));
-}
-
 export async function deleteSession(sid: string): Promise<void> {
   await db.delete(sessionsTable).where(eq(sessionsTable.sid, sid));
 }
@@ -90,6 +79,37 @@ export function getSessionId(req: Request): string | undefined {
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: 'Unauthorised' });
+    return;
+  }
+  next();
+}
+
+/**
+ * Guards a route that is open to anonymous callers but records `req.user` as
+ * the owner of what it writes.
+ *
+ * `requireAuth` fails closed on an unresolvable session, which is correct for a
+ * guarded route. These routes cannot: to them "no user" is a legitimate
+ * anonymous submission, so an auth lookup that errored would be written as a
+ * row with a NULL owner, answered 2xx, and never appear in the submitter's
+ * portal. On Netlify that is not a rare case — the database scales to zero
+ * after five minutes idle and the first query after wake is this very lookup.
+ *
+ * So a request whose owner could not be determined is refused with 503, and the
+ * caller can retry once the database is awake. A request that genuinely carried
+ * no session is untouched and still goes through.
+ */
+export function requireResolvedAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (req.authLookupFailed === true && !req.isAuthenticated()) {
+    res.set('Retry-After', '5');
+    res.status(503).json({
+      error:
+        'Could not verify your session just now — please try again in a moment.',
+    });
     return;
   }
   next();

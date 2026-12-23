@@ -101,12 +101,35 @@ router.post('/auth/login', async (req: Request, res: Response) => {
     role: user.role,
   };
 
+  // Serialise and validate BEFORE anything is written. `users.email` is a
+  // nullable TEXT column with no format constraint, while the response schema
+  // validates it with a strict `zod.email()`, so a malformed stored address
+  // makes this throw. Validating after createSession would leave the caller
+  // signed in — session row written, `Set-Cookie` already on the response —
+  // and still answer 500: a login that both succeeded and failed.
+  //
+  // A stored address that is not an address is a server-side data fault, not
+  // something the caller got wrong: the credentials were correct. So it is a
+  // 500, not a 401. A 401 would be a lie, and would make the account silently
+  // unloginable with nothing in the logs to say why.
+  let body: unknown;
+  try {
+    body = GetCurrentAuthUserResponse.parse({ user: authUser });
+  } catch (err) {
+    req.log?.error(
+      { err, userId: user.id },
+      'Stored user row failed response validation — no session minted',
+    );
+    res.status(500).json({ error: 'Account record is invalid' });
+    return;
+  }
+
   // A fresh random sid every time: an existing session id presented by the
   // caller is never reused or extended.
   const sid = await createSession({ user: authUser });
   setSessionCookie(res, sid);
 
-  res.status(200).json(GetCurrentAuthUserResponse.parse({ user: authUser }));
+  res.status(200).json(body);
 });
 
 router.post('/auth/logout', async (req: Request, res: Response) => {

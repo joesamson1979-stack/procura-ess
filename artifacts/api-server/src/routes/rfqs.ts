@@ -10,7 +10,7 @@ import {
   UpdateRfqParams,
   UpdateRfqBody,
 } from "@workspace/api-zod";
-import { requireAdminAuth } from "../lib/auth";
+import { requireAdminAuth, requireResolvedAuth } from "../lib/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { normalizeCalculatorSnapshot } from "../lib/calculator-snapshot";
 
@@ -75,7 +75,9 @@ router.post("/rfqs/upload-url", rfqUploadUrlLimiter, async (req, res): Promise<v
 // surveyData and attachments are stored as JSON strings and bypass Zod validation.
 // If the request carries a valid Replit Auth session, replitUserId is stored so the
 // customer portal can retrieve this RFQ later.
-router.post("/rfqs", rfqSubmitLimiter, async (req, res): Promise<void> => {
+// requireResolvedAuth runs ahead of the rate limiter so a failed auth lookup
+// does not also spend one of the caller's hourly submissions.
+router.post("/rfqs", requireResolvedAuth, rfqSubmitLimiter, async (req, res): Promise<void> => {
   const parsed = CreateRfqBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
