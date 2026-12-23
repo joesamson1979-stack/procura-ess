@@ -1,15 +1,18 @@
+/**
+ * Resolves the `sid` cookie (or `Authorization: Bearer <sid>`) into `req.user`.
+ *
+ * Runs on every request. A request with no session, an unknown or expired
+ * session, or a session whose `users` row has since been deleted continues
+ * unauthenticated — route guards (requireAuth / requireAdminAuth) decide what
+ * that means. Nothing here throws on a bad session; a 500 on a stale cookie
+ * would lock a user out of the whole site.
+ */
 import type { AuthUser } from '@workspace/api-zod';
+import { db, usersTable } from '@workspace/db';
+import { eq } from 'drizzle-orm';
 import { type NextFunction, type Request, type Response } from 'express';
-import * as oidc from 'openid-client';
 
-import {
-  clearSession,
-  getOidcConfig,
-  getSession,
-  getSessionId,
-  updateSession,
-  type SessionData,
-} from '../lib/auth';
+import { clearSession, getSession, getSessionId } from '../lib/auth';
 
 declare global {
   namespace Express {
@@ -23,30 +26,6 @@ declare global {
     export interface AuthedRequest {
       user: User;
     }
-  }
-}
-
-async function refreshIfExpired(
-  sid: string,
-  session: SessionData,
-): Promise<SessionData | null> {
-  const now = Math.floor(Date.now() / 1000);
-  if (!session.expires_at || now <= session.expires_at) return session;
-
-  if (!session.refresh_token) return null;
-
-  try {
-    const config = await getOidcConfig();
-    const tokens = await oidc.refreshTokenGrant(config, session.refresh_token);
-    session.access_token = tokens.access_token;
-    session.refresh_token = tokens.refresh_token ?? session.refresh_token;
-    session.expires_at = tokens.expiresIn()
-      ? now + tokens.expiresIn()!
-      : session.expires_at;
-    await updateSession(sid, session);
-    return session;
-  } catch {
-    return null;
   }
 }
 
@@ -65,20 +44,52 @@ export async function authMiddleware(
     return;
   }
 
-  const session = await getSession(sid);
+  let session: Awaited<ReturnType<typeof getSession>>;
+  try {
+    session = await getSession(sid);
+  } catch (err) {
+    // Database unreachable (e.g. a cold start). Continue unauthenticated rather
+    // than 500-ing, and leave the session row alone so it survives the blip.
+    req.log?.error({ err }, 'Session lookup failed');
+    next();
+    return;
+  }
+
   if (!session?.user?.id) {
     await clearSession(res, sid);
     next();
     return;
   }
 
-  const refreshed = await refreshIfExpired(sid, session);
-  if (!refreshed) {
+  // The session blob is a snapshot taken at login. Re-read the row so a
+  // deleted account loses access and a role change takes effect at once.
+  let row: typeof usersTable.$inferSelect | undefined;
+  try {
+    [row] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, session.user.id))
+      .limit(1);
+  } catch (err) {
+    req.log?.error({ err }, 'User lookup failed');
+    next();
+    return;
+  }
+
+  if (!row) {
+    // The account is gone. Destroy the session and clear the cookie.
     await clearSession(res, sid);
     next();
     return;
   }
 
-  req.user = refreshed.user;
+  req.user = {
+    id: row.id,
+    email: row.email,
+    firstName: row.firstName,
+    lastName: row.lastName,
+    profileImageUrl: row.profileImageUrl,
+    role: row.role,
+  };
   next();
 }

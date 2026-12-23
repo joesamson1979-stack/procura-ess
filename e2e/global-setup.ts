@@ -14,8 +14,11 @@
  * All tokens are written to /tmp/procura-e2e-sessions.json so every test
  * can read them.
  *
- * No user rows are inserted: authMiddleware reads only the sessions table,
- * so injected JSONB sessions are sufficient for all API auth tests.
+ * A matching `users` row is inserted for every session. Since the move to
+ * credential login, authMiddleware re-reads the `users` row on each request
+ * (so a deleted or demoted account loses access immediately), which means an
+ * injected session without its user row resolves as unauthenticated. The rows
+ * carry no password hash — these sessions are injected, never signed into.
  */
 
 import pg from "pg";
@@ -70,11 +73,20 @@ async function makeSession(
       profileImageUrl: null,
       role,
     },
-    access_token: "e2e-test-token-not-real",
-    // 2 hours from now — prevents refreshIfExpired from triggering
-    expires_at: Math.floor(Date.now() / 1000) + 7200,
   };
   const expire = new Date(Date.now() + 7_200_000);
+
+  // authMiddleware resolves the session against the `users` table, so the row
+  // has to exist for the injected session to authenticate.
+  await pool.query(
+    `INSERT INTO users (id, email, first_name, last_name, role)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email,
+                                    first_name = EXCLUDED.first_name,
+                                    last_name = EXCLUDED.last_name,
+                                    role = EXCLUDED.role`,
+    [userId, email, firstName, lastName, role]
+  );
 
   await pool.query(
     `INSERT INTO sessions (sid, sess, expire)

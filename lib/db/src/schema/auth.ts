@@ -1,7 +1,7 @@
 import { pgTable, text, jsonb, timestamp } from "drizzle-orm/pg-core";
 
 /**
- * PostgreSQL session store for Replit Auth.
+ * PostgreSQL session store.
  * sid: opaque random hex string (64 chars)
  * sess: full SessionData JSON blob
  * expire: session expiry timestamp
@@ -15,13 +15,15 @@ export const sessionsTable = pgTable("sessions", {
 export type Session = typeof sessionsTable.$inferSelect;
 
 /**
- * Replit Auth users — one row per stable Replit user ID.
- * Upserted on every successful OIDC callback.
+ * Application users — one row per account.
+ *
+ * passwordHash: `scrypt$<salt>$<key>` as produced by lib/password.ts.
+ *   Nullable, so a row may exist without a usable credential; login treats a
+ *   null hash as a failed sign-in rather than an open door.
  *
  * role: 'user' | 'admin'
  *   - Default 'user'.
- *   - Set to 'admin' automatically on first login if the user's email
- *     matches the ADMIN_EMAIL environment variable, or manually via SQL.
+ *   - Set to 'admin' by the demo seed, or manually via SQL.
  */
 export const usersTable = pgTable("users", {
   id: text("id").primaryKey(),
@@ -29,6 +31,7 @@ export const usersTable = pgTable("users", {
   firstName: text("first_name"),
   lastName: text("last_name"),
   profileImageUrl: text("profile_image_url"),
+  passwordHash: text("password_hash"),
   role: text("role").notNull().default("user"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

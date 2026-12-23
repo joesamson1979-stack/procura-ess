@@ -1,5 +1,5 @@
 /**
- * Replit Auth — session management + route middleware.
+ * Session management + route middleware for credential authentication.
  *
  * Session data is stored in the `sessions` PostgreSQL table.
  * Authentication state is set on `req.user` by authMiddleware (see
@@ -13,29 +13,18 @@ import type { AuthUser } from '@workspace/api-zod';
 import { db, sessionsTable } from '@workspace/db';
 import { eq } from 'drizzle-orm';
 import { type Request, type Response, type NextFunction } from 'express';
-import * as client from 'openid-client';
 
-export const ISSUER_URL = process.env.ISSUER_URL ?? 'https://replit.com/oidc';
 export const SESSION_COOKIE = 'sid';
 export const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * Everything the session needs to identify its owner. The row is the single
+ * source of truth for "is this request signed in"; authMiddleware re-reads the
+ * `users` row on each request so a deleted or demoted account takes effect
+ * immediately.
+ */
 export interface SessionData {
   user: AuthUser;
-  access_token: string;
-  refresh_token?: string;
-  expires_at?: number;
-}
-
-let oidcConfig: client.Configuration | null = null;
-
-export async function getOidcConfig(): Promise<client.Configuration> {
-  if (!oidcConfig) {
-    oidcConfig = await client.discovery(
-      new URL(ISSUER_URL),
-      process.env.REPL_ID!,
-    );
-  }
-  return oidcConfig;
 }
 
 export async function createSession(data: SessionData): Promise<string> {

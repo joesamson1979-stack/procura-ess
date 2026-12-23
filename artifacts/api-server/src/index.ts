@@ -297,7 +297,7 @@ async function applyStartupMigration(): Promise<void> {
       WHERE status = 'Awarded'
   `);
 
-  // ── Replit Auth — sessions and users tables ─────────────────────────────
+  // ── Auth — sessions and users tables ────────────────────────────────────
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS sessions (
       sid     TEXT PRIMARY KEY,
@@ -315,11 +315,16 @@ async function applyStartupMigration(): Promise<void> {
       first_name         TEXT,
       last_name          TEXT,
       profile_image_url  TEXT,
+      password_hash      TEXT,
       role               TEXT NOT NULL DEFAULT 'user',
       created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  // Credential login: scrypt hash in `scrypt$<salt>$<key>` form. Nullable so
+  // rows created before credential login (or by the seed before hashing) are
+  // valid; a null hash simply cannot sign in.
+  await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT`);
 
   // ── Replit Auth — replit_user_id columns on auth-aware tables ──────────
   await db.execute(sql`ALTER TABLE rfqs ADD COLUMN IF NOT EXISTS replit_user_id TEXT`);

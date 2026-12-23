@@ -1,51 +1,36 @@
 /**
- * Replit Auth routes: OIDC login, callback, logout, user info, and
- * mobile token exchange.
+ * Credential authentication routes.
  *
- * /login    — starts browser OIDC flow
- * /callback — completes browser OIDC flow, creates session
- * /logout   — destroys session, redirects to OIDC provider end-session
- * /auth/user — returns current user from session (JSON)
- * /mobile-auth/token-exchange — exchanges mobile OIDC code for session token
- * /mobile-auth/logout — destroys mobile session token
+ *   POST /auth/login  — email + password → session cookie
+ *   POST /auth/logout — destroys the session, clears the cookie
+ *   GET  /auth/user   — returns the current user from the session (JSON)
  *
- * Admin auto-promote: if ADMIN_EMAIL env var is set and a user logs in
- * with that email for the first time, they are automatically promoted to
- * role='admin'. No manual SQL required.
+ * Accounts are rows in the `users` table with a scrypt `password_hash`; see
+ * lib/password.ts. Sessions are rows in `sessions` behind an opaque `sid`
+ * cookie; see lib/auth.ts. Everything downstream of `req.user` is unchanged by
+ * how the session was minted.
  */
-import {
-  ExchangeMobileAuthorizationCodeBody,
-  ExchangeMobileAuthorizationCodeResponse,
-  GetCurrentAuthUserResponse,
-  LogoutMobileSessionResponse,
-} from '@workspace/api-zod';
+import { GetCurrentAuthUserResponse } from '@workspace/api-zod';
 import { db, usersTable } from '@workspace/db';
-import { eq } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { Router, type IRouter, type Request, type Response } from 'express';
-import * as oidc from 'openid-client';
 
 import {
   clearSession,
   createSession,
-  deleteSession,
-  getOidcConfig,
   getSessionId,
-  ISSUER_URL,
   SESSION_COOKIE,
   SESSION_TTL,
-  type SessionData,
 } from '../lib/auth';
+import { DUMMY_PASSWORD_HASH, verifyPassword } from '../lib/password';
 
-const OIDC_COOKIE_TTL = 10 * 60 * 1000;
+/**
+ * One message for every failure. A caller must not be able to tell an unknown
+ * email from a known email with the wrong password.
+ */
+const INVALID_CREDENTIALS = 'Invalid email or password';
 
 const router: IRouter = Router();
-
-function getOrigin(req: Request): string {
-  const proto = req.headers['x-forwarded-proto'] || 'https';
-  const host =
-    req.headers['x-forwarded-host'] || req.headers['host'] || 'localhost';
-  return `${proto}://${host}`;
-}
 
 function setSessionCookie(res: Response, sid: string) {
   res.cookie(SESSION_COOKIE, sid, {
@@ -57,101 +42,18 @@ function setSessionCookie(res: Response, sid: string) {
   });
 }
 
-function setOidcCookie(res: Response, name: string, value: string) {
-  res.cookie(name, value, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: OIDC_COOKIE_TTL,
-  });
-}
+function parseLoginBody(
+  body: unknown,
+): { email: string; password: string } | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { email, password } = body as Record<string, unknown>;
+  if (typeof email !== 'string' || typeof password !== 'string') return null;
 
-function getSafeReturnTo(value: unknown): string {
-  if (
-    typeof value !== 'string' ||
-    !value.startsWith('/') ||
-    value.startsWith('//')
-  ) {
-    return '/';
-  }
-  return value;
-}
+  const trimmed = email.trim();
+  if (trimmed.length === 0 || trimmed.length > 320) return null;
+  if (password.length === 0 || password.length > 1024) return null;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function getErrorStatus(
-  value: Record<string, unknown>,
-): number | string | undefined {
-  if (typeof value.status === 'number' || typeof value.status === 'string') {
-    return value.status;
-  }
-  if (
-    typeof value.statusCode === 'number' ||
-    typeof value.statusCode === 'string'
-  ) {
-    return value.statusCode;
-  }
-  return undefined;
-}
-
-function getSafeErrorMetadata(error: unknown) {
-  if (!isRecord(error)) {
-    return { errorName: typeof error };
-  }
-
-  const errorStatus = getErrorStatus(error);
-  const causeStatus = isRecord(error.cause)
-    ? getErrorStatus(error.cause)
-    : undefined;
-
-  return {
-    errorName: error instanceof Error ? error.name : 'Error',
-    errorStatus: errorStatus ?? causeStatus,
-  };
-}
-
-/**
- * Upserts the user row in the `users` table.
- * Auto-promotes to role='admin' if ADMIN_EMAIL env var matches.
- */
-async function upsertUser(claims: Record<string, unknown>) {
-  const userData = {
-    id: claims.sub as string,
-    email: (claims.email as string) || null,
-    firstName: (claims.first_name as string) || null,
-    lastName: (claims.last_name as string) || null,
-    profileImageUrl: (claims.profile_image_url || claims.picture) as
-      | string
-      | null,
-  };
-
-  const [user] = await db
-    .insert(usersTable)
-    .values(userData)
-    .onConflictDoUpdate({
-      target: usersTable.id,
-      set: {
-        ...userData,
-        updatedAt: new Date(),
-      },
-    })
-    .returning();
-
-  // Auto-promote to admin on first login if ADMIN_EMAIL matches
-  const adminEmail = process.env.ADMIN_EMAIL;
-  if (adminEmail && user.email === adminEmail && user.role !== 'admin') {
-    const [promoted] = await db
-      .update(usersTable)
-      .set({ role: 'admin', updatedAt: new Date() })
-      .where(eq(usersTable.id, user.id))
-      .returning();
-    return promoted;
-  }
-
-  return user;
+  return { email: trimmed, password };
 }
 
 router.get('/auth/user', (req: Request, res: Response) => {
@@ -162,185 +64,55 @@ router.get('/auth/user', (req: Request, res: Response) => {
   );
 });
 
-router.get('/login', async (req: Request, res: Response) => {
-  const config = await getOidcConfig();
-  const callbackUrl = `${getOrigin(req)}/api/callback`;
-
-  const returnTo = getSafeReturnTo(req.query.returnTo);
-
-  const state = oidc.randomState();
-  const nonce = oidc.randomNonce();
-  const codeVerifier = oidc.randomPKCECodeVerifier();
-  const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier);
-
-  const redirectTo = oidc.buildAuthorizationUrl(config, {
-    redirect_uri: callbackUrl,
-    scope: 'openid email profile offline_access',
-    code_challenge: codeChallenge,
-    code_challenge_method: 'S256',
-    prompt: 'login consent',
-    state,
-    nonce,
-  });
-
-  setOidcCookie(res, 'code_verifier', codeVerifier);
-  setOidcCookie(res, 'nonce', nonce);
-  setOidcCookie(res, 'state', state);
-  setOidcCookie(res, 'return_to', returnTo);
-
-  res.redirect(redirectTo.href);
-});
-
-// Query params are not validated because the OIDC provider may include
-// parameters not expressed in the schema.
-router.get('/callback', async (req: Request, res: Response) => {
-  const config = await getOidcConfig();
-  const callbackUrl = `${getOrigin(req)}/api/callback`;
-
-  const codeVerifier = req.cookies?.code_verifier;
-  const nonce = req.cookies?.nonce;
-  const expectedState = req.cookies?.state;
-
-  if (!codeVerifier || !expectedState) {
-    res.redirect('/api/login');
+router.post('/auth/login', async (req: Request, res: Response) => {
+  const parsed = parseLoginBody(req.body);
+  if (!parsed) {
+    res.status(400).json({ error: 'Email and password are required' });
     return;
   }
 
-  const currentUrl = new URL(
-    `${callbackUrl}?${new URL(req.url, `http://${req.headers.host}`).searchParams}`,
-  );
+  const { email, password } = parsed;
 
-  let tokens: oidc.TokenEndpointResponse & oidc.TokenEndpointResponseHelpers;
-  try {
-    tokens = await oidc.authorizationCodeGrant(config, currentUrl, {
-      pkceCodeVerifier: codeVerifier,
-      expectedNonce: nonce,
-      expectedState,
-      idTokenExpected: true,
-    });
-  } catch {
-    res.redirect('/api/login');
+  // Case-insensitive lookup: an address typed with different capitalisation is
+  // the same account.
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(sql`lower(${usersTable.email}) = lower(${email})`)
+    .limit(1);
+
+  // Verify against a fixed dummy hash when there is no account or no password,
+  // so the failure path costs the same work as a wrong password and the two
+  // cannot be told apart by response timing.
+  const storedHash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
+  const ok = await verifyPassword(password, storedHash);
+
+  if (!ok || !user?.passwordHash) {
+    res.status(401).json({ error: INVALID_CREDENTIALS });
     return;
   }
 
-  const returnTo = getSafeReturnTo(req.cookies?.return_to);
-
-  res.clearCookie('code_verifier', { path: '/' });
-  res.clearCookie('nonce', { path: '/' });
-  res.clearCookie('state', { path: '/' });
-  res.clearCookie('return_to', { path: '/' });
-
-  const claims = tokens.claims();
-  if (!claims) {
-    res.redirect('/api/login');
-    return;
-  }
-
-  const dbUser = await upsertUser(claims as unknown as Record<string, unknown>);
-
-  const now = Math.floor(Date.now() / 1000);
-  const sessionData: SessionData = {
-    user: {
-      id: dbUser.id,
-      email: dbUser.email,
-      firstName: dbUser.firstName,
-      lastName: dbUser.lastName,
-      profileImageUrl: dbUser.profileImageUrl,
-      role: dbUser.role,
-    },
-    access_token: tokens.access_token,
-    refresh_token: tokens.refresh_token,
-    expires_at: tokens.expiresIn() ? now + tokens.expiresIn()! : claims.exp,
+  const authUser = {
+    id: user.id,
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    profileImageUrl: user.profileImageUrl,
+    role: user.role,
   };
 
-  const sid = await createSession(sessionData);
+  // A fresh random sid every time: an existing session id presented by the
+  // caller is never reused or extended.
+  const sid = await createSession({ user: authUser });
   setSessionCookie(res, sid);
-  res.redirect(returnTo);
+
+  res.status(200).json(GetCurrentAuthUserResponse.parse({ user: authUser }));
 });
 
-router.get('/logout', async (req: Request, res: Response) => {
-  const config = await getOidcConfig();
-  const origin = getOrigin(req);
-  const returnTo = getSafeReturnTo(req.query.returnTo);
-  const postLogoutRedirectUrl = new URL(returnTo, `${origin}/`).href;
-
+router.post('/auth/logout', async (req: Request, res: Response) => {
   const sid = getSessionId(req);
   await clearSession(res, sid);
-
-  const endSessionUrl = oidc.buildEndSessionUrl(config, {
-    client_id: process.env.REPL_ID!,
-    post_logout_redirect_uri: postLogoutRedirectUrl,
-  });
-
-  res.redirect(endSessionUrl.href);
-});
-
-router.post(
-  '/mobile-auth/token-exchange',
-  async (req: Request, res: Response) => {
-    const parsed = ExchangeMobileAuthorizationCodeBody.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Missing or invalid required parameters' });
-      return;
-    }
-
-    const { code, code_verifier, redirect_uri, state, nonce } = parsed.data;
-
-    try {
-      const config = await getOidcConfig();
-
-      const callbackUrl = new URL(redirect_uri);
-      callbackUrl.searchParams.set('code', code);
-      callbackUrl.searchParams.set('state', state);
-      callbackUrl.searchParams.set('iss', ISSUER_URL);
-
-      const tokens = await oidc.authorizationCodeGrant(config, callbackUrl, {
-        pkceCodeVerifier: code_verifier,
-        expectedNonce: nonce ?? undefined,
-        expectedState: state,
-        idTokenExpected: true,
-      });
-
-      const claims = tokens.claims();
-      if (!claims) {
-        res.status(401).json({ error: 'No claims in ID token' });
-        return;
-      }
-
-      const dbUser = await upsertUser(
-        claims as unknown as Record<string, unknown>,
-      );
-
-      const now = Math.floor(Date.now() / 1000);
-      const sessionData: SessionData = {
-        user: {
-          id: dbUser.id,
-          email: dbUser.email,
-          firstName: dbUser.firstName,
-          lastName: dbUser.lastName,
-          profileImageUrl: dbUser.profileImageUrl,
-          role: dbUser.role,
-        },
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token,
-        expires_at: tokens.expiresIn() ? now + tokens.expiresIn()! : claims.exp,
-      };
-
-      const sid = await createSession(sessionData);
-      res.json(ExchangeMobileAuthorizationCodeResponse.parse({ token: sid }));
-    } catch (err) {
-      req.log.error(getSafeErrorMetadata(err), 'Mobile token exchange error');
-      res.status(500).json({ error: 'Token exchange failed' });
-    }
-  },
-);
-
-router.post('/mobile-auth/logout', async (req: Request, res: Response) => {
-  const sid = getSessionId(req);
-  if (sid) {
-    await deleteSession(sid);
-  }
-  res.json(LogoutMobileSessionResponse.parse({ success: true }));
+  res.status(204).end();
 });
 
 export default router;
