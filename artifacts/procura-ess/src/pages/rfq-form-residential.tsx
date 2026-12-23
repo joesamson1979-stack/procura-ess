@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useAuth } from "@workspace/auth-web";
 import { trackEvent } from "@/lib/analytics";
 import { PublicLayout } from "@/components/public-layout";
 import { PageMeta } from "@/components/seo/page-meta";
@@ -247,7 +247,7 @@ export default function ResidentialRfqForm() {
   const [miniKwh, setMiniKwh] = useState(10);
   const [miniCost, setMiniCost] = useState(() => Math.round(baselineInstalledCostInclVat(10) / 100) * 100);
 
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, login } = useAuth();
 
   // ── Locale display labels (English values stored in state; locale labels shown in UI) ──
   const tSteps           = t("rfq.residential.steps",                   { returnObjects: true }) as readonly string[];
@@ -1332,7 +1332,7 @@ export default function ResidentialRfqForm() {
                     <div className="border border-border rounded-xl p-6 text-center bg-muted/30">
                       <p className="font-semibold mb-1">{t("rfq.residential.form.step9.auth.title")}</p>
                       <p className="text-sm text-muted-foreground mb-4">{t("rfq.residential.form.step9.auth.subtitle")}</p>
-                      <Button onClick={() => { window.location.href = `/api/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`; }}>
+                      <Button onClick={login}>
                         {t("rfq.residential.form.step9.auth.cta")}
                       </Button>
                     </div>

@@ -3,7 +3,8 @@
  *
  * API tests (no browser required):
  *   • /api/auth/user returns {user:null} when unauthenticated
- *   • GET /api/login redirects to the Replit OIDC provider
+ *   • The retired OIDC endpoints are gone, and sign-in is the credential
+ *     endpoint the /login page posts to
  *   • Unauthenticated calls to protected API endpoints return 401
  *
  * Browser tests (tagged @browser — run via testing subagent in Replit/NixOS):
@@ -25,12 +26,33 @@ test("GET /api/auth/user without session cookie returns {user: null}", async ({ 
   expect(body).toHaveProperty("user", null);
 });
 
-test("GET /api/login redirects to Replit OIDC provider", async ({ request }) => {
-  // maxRedirects:0 captures the 302 without following it
-  const res = await request.get(`${API}/login`, { maxRedirects: 0 });
-  expect([301, 302, 303, 307, 308]).toContain(res.status());
-  const location = res.headers()["location"] ?? "";
-  expect(location).toMatch(/replit\.com/i);
+/**
+ * Replaces an earlier test that asserted `GET /api/login` redirected to the
+ * Replit OIDC provider. That handshake is gone: sign-in is now a credential
+ * POST from the app's own /login page. The route is asserted absent rather
+ * than deleted silently, so a reappearing OIDC redirect — the one thing that
+ * would mean Replit had crept back in — fails the suite instead of passing
+ * unnoticed.
+ */
+test("the retired OIDC endpoints no longer exist", async ({ request }) => {
+  for (const path of ["/login", "/callback", "/logout", "/mobile-auth/token-exchange"]) {
+    // maxRedirects:0 so a surviving redirect is seen as a 3xx, not followed
+    const res = await request.get(`${API}${path}`, { maxRedirects: 0 });
+    expect(res.status(), `GET ${API}${path} should not exist`).toBe(404);
+    expect(res.headers()["location"] ?? "").toBe("");
+  }
+});
+
+test("POST /api/auth/login refuses an unknown account with the message the login page renders", async ({
+  request,
+}) => {
+  const res = await request.post(`${API}/auth/login`, {
+    data: { email: "no-such-account@procuraess.fi", password: "whatever" },
+  });
+  expect(res.status()).toBe(401);
+  expect(await res.json()).toEqual({ error: "Invalid email or password" });
+  // A refused attempt must not hand out a session.
+  expect(res.headers()["set-cookie"] ?? "").not.toContain("sid=");
 });
 
 test("GET /api/installer-portal/me without auth returns 401", async ({ request }) => {

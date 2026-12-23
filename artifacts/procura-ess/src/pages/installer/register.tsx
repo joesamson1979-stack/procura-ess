@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useAuth } from "@workspace/auth-web";
 import { trackEvent } from "@/lib/analytics";
 import { PublicLayout } from "@/components/public-layout";
 import { PageMeta } from "@/components/seo/page-meta";

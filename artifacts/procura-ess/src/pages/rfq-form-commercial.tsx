@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, UploadCloud, FileCheck2, Calculator } from "lucide-react";
 import { parsePrefillFromSearch, buildSurveyPatch, type PrefillContext } from "@/lib/rfq-prefill";
 import { Progress } from "@/components/ui/progress";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useAuth } from "@workspace/auth-web";
 
 // ─── Options ──────────────────────────────────────────────────────────────────
 
@@ -249,7 +249,7 @@ export default function CommercialRfqForm() {
   const [draftSaved, setDraftSaved] = useState(false);
   const [draftSaveFailed, setDraftSaveFailed] = useState(false);
 
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, login } = useAuth();
 
   // ── Locale display labels (English values stored in state; locale labels shown in UI) ──
   const tSteps          = t("rfq.commercial.steps",                         { returnObjects: true }) as readonly string[];
@@ -1149,7 +1149,7 @@ export default function CommercialRfqForm() {
                     <div className="border border-border rounded-xl p-6 text-center bg-muted/30">
                       <p className="font-semibold mb-1">Sign in to submit your RFQ</p>
                       <p className="text-sm text-muted-foreground mb-4">Your project data is preserved. Sign in to continue — we'll bring you right back.</p>
-                      <Button onClick={() => { window.location.href = `/api/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`; }}>
+                      <Button onClick={login}>
                         Sign in to continue
                       </Button>
                     </div>

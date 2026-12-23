@@ -32,10 +32,31 @@ const INVALID_CREDENTIALS = 'Invalid email or password';
 
 const router: IRouter = Router();
 
-function setSessionCookie(res: Response, sid: string) {
+/**
+ * Whether the `sid` cookie should carry `Secure`.
+ *
+ * It must in production: the cookie is a bearer credential and has no business
+ * travelling in clear. But it cannot be set unconditionally, because a browser
+ * silently *discards* a `Secure` cookie that arrived over plain http. Hard-code
+ * it and local development breaks in the most confusing way available — the
+ * login answers 200 with a `Set-Cookie` visibly on the wire, and the very next
+ * request arrives with no session, as though the credentials had been wrong.
+ *
+ * So the flag follows the connection. In production it is always set: Netlify
+ * terminates TLS and forwards `x-forwarded-proto: https`, which the app's
+ * `trust proxy` setting turns into `req.secure`, so this is belt and braces
+ * rather than a second chance to get it wrong. Outside production it is set
+ * only when the request itself arrived over TLS, which leaves `pnpm dev` and
+ * the Playwright suite on http://localhost working.
+ */
+function shouldUseSecureCookie(req: Request): boolean {
+  return process.env.NODE_ENV === 'production' || req.secure;
+}
+
+function setSessionCookie(req: Request, res: Response, sid: string) {
   res.cookie(SESSION_COOKIE, sid, {
     httpOnly: true,
-    secure: true,
+    secure: shouldUseSecureCookie(req),
     sameSite: 'lax',
     path: '/',
     maxAge: SESSION_TTL,
@@ -127,7 +148,7 @@ router.post('/auth/login', async (req: Request, res: Response) => {
   // A fresh random sid every time: an existing session id presented by the
   // caller is never reused or extended.
   const sid = await createSession({ user: authUser });
-  setSessionCookie(res, sid);
+  setSessionCookie(req, res, sid);
 
   res.status(200).json(body);
 });

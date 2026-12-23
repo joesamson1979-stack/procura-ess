@@ -15,7 +15,7 @@ import { PublicLayout } from "@/components/public-layout";
 import { PageMeta } from "@/components/seo/page-meta";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useAuth } from "@workspace/auth-web";
 import {
   ShieldCheck, CheckCircle2, ArrowRight, AlertCircle, RefreshCw,
   FileText, BarChart2, ClipboardList, Lock,

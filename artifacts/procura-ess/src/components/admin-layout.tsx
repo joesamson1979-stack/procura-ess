@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useAuth } from "@workspace/auth-web";
 import {
   LogOut, LayoutDashboard, FileText, Factory, Box,
   Users, FolderKanban, ClipboardList, Building2, Truck, DatabaseZap, Euro,

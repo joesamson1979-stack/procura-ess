@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ErrorBoundary } from '@/components/error-boundary';
-import { useAuth } from '@workspace/replit-auth-web';
+import { useAuth, setAuthBasePath } from '@workspace/auth-web';
 
 // i18n must be initialised before any component that calls useTranslation()
 import '@/lib/i18n';
@@ -17,6 +17,7 @@ import { AnalyticsProvider } from '@/lib/analytics-context';
 initAnalytics(); // sets Consent Mode v2 defaults; restores persisted preference
 
 import HomePage from './pages/home';
+import LoginPage from './pages/login';
 import RfqFormPage from './pages/rfq-form';
 import RfqSuccessPage from './pages/rfq-success';
 import AdminDashboard from './pages/admin/dashboard';
@@ -60,6 +61,10 @@ import NotFound from './pages/not-found';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+// useAuth() navigates to the login page and to the app root on sign-out. It is
+// router-agnostic and cannot read Vite's base, so it is told once, here.
+setAuthBasePath(basePath);
 
 /**
  * Guards admin routes: redirects unauthenticated users to login,
@@ -122,6 +127,9 @@ function AppRouter() {
       <RoutedErrorBoundary>
         <Switch>
           <Route path="/" component={HomePage} />
+
+          {/* Credential sign-in — replaces the former OIDC redirect */}
+          <Route path="/login" component={LoginPage} />
 
           {/* Quote request — two paths for same form */}
           <Route path="/rfq" component={RfqFormPage} />
@@ -246,7 +254,7 @@ function App() {
     <AnalyticsProvider>
     <TooltipProvider>
       {/*
-        Outer router: bare base path (e.g. "" in prod, "/procura-ess" in Replit dev).
+        Outer router: bare base path ("" when served from the domain root, "/procura-ess" under the dev server).
         Locale sub-routers strip the locale prefix so inner routes see clean paths.
       */}
       <WouterRouter base={basePath}>
